@@ -51,6 +51,16 @@
     <content_attribute id="social-info">mild</content_attribute>
   </content_rating>
   <releases>
+    <release version="0.3.0" date="2026-12-08">
+      <description>
+        <p>commitnote for Linux can now be installed with cpak, next to the Flatpak.</p>
+        <ul>
+          <li>The notes kept from the last session show at once on start</li>
+          <li>Logging in to a GitLab repository that sits in a group works</li>
+          <li>With cpak, the remembered session is stored through cpak's secret storage</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-11-13">
       <description>
         <p>commitnote for Linux now ships as a Flatpak that runs on any desktop with Flatpak, such as GNOME, KDE Plasma, sway or niri.</p>
