@@ -56,6 +56,8 @@ jobs:
           LEVEL: ${{ github.event_name == 'push' && 'error' || 'warning' }}
         run: |
           set -eu
+          # The checkout belongs to the runner's user, not to the container's.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git fetch --quiet --depth 1 origin "$DEFAULT_BRANCH"
           if ! git diff --exit-code FETCH_HEAD HEAD -- cpak.json; then
             echo "::$LEVEL::cpak.json differs from the one on $DEFAULT_BRANCH; a release is cut from a commit that has the same manifest."
