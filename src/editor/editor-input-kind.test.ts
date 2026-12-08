@@ -4,6 +4,7 @@ import {
   createMarkdownEditor,
   type MarkdownEditor,
 } from "./create-markdown-editor";
+import { CARET_REST_MS } from "./editor-input-kind";
 import {
   setVimStatus,
   vimStatusField,
@@ -127,6 +128,71 @@ describe("Note editor input kind", () => {
     moveCaret(at("code"));
 
     expect(inputKindAttributesOf(editor)).toEqual(VERBATIM);
+  });
+
+  describe("while the caret travels without a pointer", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function travelTo(pos: number): void {
+      editor.view.dispatch({ selection: { anchor: pos }, userEvent: "select" });
+    }
+
+    it("keeps the attributes until the caret rests", () => {
+      mount();
+
+      travelTo(at("code"));
+      vi.advanceTimersByTime(CARET_REST_MS - 1);
+      travelTo(at("code", 2));
+      vi.advanceTimersByTime(CARET_REST_MS - 1);
+      expect(inputKindAttributesOf(editor)).toEqual(PROSE);
+
+      vi.advanceTimersByTime(1);
+      expect(inputKindAttributesOf(editor)).toEqual(VERBATIM);
+    });
+
+    it("leaves the attributes alone when the caret only passes through code", () => {
+      mount();
+      const changed = vi.fn();
+      const observer = new MutationObserver(changed);
+      observer.observe(editor.view.contentDOM, {
+        attributeFilter: Object.keys(PROSE),
+      });
+
+      travelTo(at("code"));
+      editor.view.dispatch({});
+      travelTo(at("here"));
+      vi.runAllTimers();
+
+      expect(observer.takeRecords()).toEqual([]);
+      expect(changed).not.toHaveBeenCalled();
+      observer.disconnect();
+    });
+
+    it("follows the caret at once when typing starts", () => {
+      mount();
+
+      travelTo(at("code"));
+      editor.view.dispatch(editor.view.state.replaceSelection("x"));
+
+      expect(inputKindAttributesOf(editor)).toEqual(VERBATIM);
+    });
+
+    it("follows a caret placed by a pointer at once", () => {
+      mount();
+
+      editor.view.dispatch({
+        selection: { anchor: at("code") },
+        userEvent: "select.pointer",
+      });
+
+      expect(inputKindAttributesOf(editor)).toEqual(VERBATIM);
+    });
   });
 
   describe("during a composition", () => {

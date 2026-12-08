@@ -7,7 +7,11 @@ import {
   openNotes,
 } from "./helpers";
 import { expectInputKind } from "./helpers/input-kind";
-import { openDataSecurityAction, openSettings, enableVimMode } from "./helpers/settings";
+import {
+  openDataSecurityAction,
+  openSettings,
+  enableVimMode,
+} from "./helpers/settings";
 import {
   createLink,
   openSharedLinks,
@@ -48,7 +52,10 @@ test("notes app fields choose their input kind", async ({ page }) => {
   await openNotes(page);
   await openWelcome(page);
 
-  await expectInputKind(page.getByRole("textbox", { name: "Note name" }), "prose");
+  await expectInputKind(
+    page.getByRole("textbox", { name: "Note name" }),
+    "prose",
+  );
 
   await clickIntoFirstParagraph(page);
   await expectInputKind(noteEditor(page), "prose");
@@ -66,7 +73,9 @@ test("notes app fields choose their input kind", async ({ page }) => {
     "verbatim",
   );
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("combobox", { name: "Search notes" })).toHaveCount(0);
+  await expect(
+    page.getByRole("combobox", { name: "Search notes" }),
+  ).toHaveCount(0);
 
   const settings = await openSettings(page);
   await expectInputKind(settings.getByLabel("Device name"), "prose");
@@ -137,4 +146,39 @@ test("sharing fields choose their input kind", async ({ page }) => {
       .getByRole("textbox", { name: "Name" }),
     "prose",
   );
+});
+
+test("a caret travelling through code keeps the keyboard until it rests", async ({
+  page,
+}) => {
+  await openNotes(page);
+  await openWelcome(page);
+  await noteEditor(page).getByText("inline code", { exact: true }).click();
+  await expectInputKind(noteEditor(page), "verbatim");
+
+  // Moves the caret the way a keyboard's own caret gestures do: the page sees
+  // only the selection change.
+  const travel = (direction: "backward" | "forward", steps: number) =>
+    noteEditor(page).evaluate(
+      async (content, [direction, steps]) => {
+        const observer = new MutationObserver(() => {});
+        observer.observe(content, {
+          attributeFilter: ["autocapitalize", "autocorrect", "spellcheck"],
+        });
+        for (let step = 0; step < steps; step++) {
+          getSelection()!.modify("move", direction, "character");
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+        await new Promise((resolve) => setTimeout(resolve));
+        return observer.takeRecords().length;
+      },
+      [direction, steps] as const,
+    );
+
+  const intoProse = "inline code".length + 1;
+  expect(await travel("backward", intoProse)).toBe(0);
+  await expectInputKind(noteEditor(page), "prose");
+
+  expect(await travel("forward", intoProse - 3)).toBe(0);
+  await expectInputKind(noteEditor(page), "verbatim");
 });
