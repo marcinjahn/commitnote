@@ -5,9 +5,16 @@
   "description": "Encrypted markdown notes in Git.",
   "version": "0.2.0",
   "image": "ghcr.io/marcinjahn/commitnote@sha256:0000000000000000000000000000000000000000000000000000000000000000",
-  "binaries": ["/usr/bin/commitnote"],
-  "desktop_entries": ["/usr/share/applications/io.github.marcinjahn.commitnote.desktop"],
-  "form_factors": ["desktop", "phone"],
+  "binaries": [
+    "/usr/bin/commitnote"
+  ],
+  "desktop_entries": [
+    "/usr/share/applications/io.github.marcinjahn.commitnote.desktop"
+  ],
+  "form_factors": [
+    "desktop",
+    "phone"
+  ],
   "idle_time": 0,
   "override": {
     "socketWayland": true,
@@ -34,7 +41,15 @@
     "notification": false,
     "openURI": true,
     "hostApplications": false,
-    "hostActions": [{ "provider": "secrets", "capabilities": ["read-owned", "write-owned"] }],
+    "hostActions": [
+      {
+        "provider": "secrets",
+        "capabilities": [
+          "read-owned",
+          "write-owned"
+        ]
+      }
+    ],
     "filePicker": {
       "openFile": true,
       "saveFile": true
@@ -45,16 +60,25 @@
           "name": "io.github.marcinjahn.commitnote",
           "path": "/io/github/marcinjahn/commitnote",
           "interface": "org.gtk.Application",
-          "members": ["Activate", "Open", "CommandLine"]
+          "members": [
+            "Activate",
+            "Open",
+            "CommandLine"
+          ]
         },
         {
           "name": "io.github.marcinjahn.commitnote",
           "path": "/io/github/marcinjahn/commitnote",
           "interface": "org.gtk.Actions",
-          "members": ["Activate", "DescribeAll"]
+          "members": [
+            "Activate",
+            "DescribeAll"
+          ]
         }
       ],
-      "own": ["io.github.marcinjahn.commitnote"]
+      "own": [
+        "io.github.marcinjahn.commitnote"
+      ]
     },
     "network": true,
     "process": false,
