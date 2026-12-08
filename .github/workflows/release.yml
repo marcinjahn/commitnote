@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Version tag to check, such as v1.2.3. A manual run is a dry run that publishes nothing.
+        description: Version tag to check, such as v1.2.3. A manual run is a dry run that releases nothing.
         type: string
         required: true
 
@@ -48,6 +48,20 @@ jobs:
           apps/linux/build-aux/check-versions.py "$version" apps/linux/Cargo.toml "$METAINFO"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      # The release commits the pinned manifest over the one on the default branch, so the two
+      # may differ in nothing the release does not set itself.
+      - name: Check the cpak manifest against the default branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          LEVEL: ${{ github.event_name == 'push' && 'error' || 'warning' }}
+        run: |
+          set -eu
+          git fetch --quiet --depth 1 origin "$DEFAULT_BRANCH"
+          if ! git diff --exit-code FETCH_HEAD HEAD -- cpak.json; then
+            echo "::$LEVEL::cpak.json differs from the one on $DEFAULT_BRANCH; a release is cut from a commit that has the same manifest."
+            [ "$LEVEL" != error ]
+          fi
+
       - name: Generate the release notes
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -81,9 +95,11 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
     with:
       publish: ${{ github.event_name == 'push' }}
       version: ${{ needs.check.outputs.version }}
+      sign: true
 
   assets:
     name: Prepare the release
@@ -154,51 +170,43 @@ jobs:
             --title "commitnote $VERSION" --notes-file release-notes.md \
             assets/commitnote-x86_64.flatpak assets/SHA256SUMS
 
-  # cpak installs from the manifest on the default branch, so the release points it at the new
-  # image and signs the resulting state for the origin.
+  # cpak installs from the manifest on the default branch, so the release commits there the
+  # manifest that the cpak job tested and signed. A dry run stops short of the push.
   cpak-pin:
     name: Pin the cpak image
     needs: [check, cpak, publish]
+    if: ${{ !cancelled() && needs.cpak.result == 'success' && needs.publish.result == (github.event_name == 'push' && 'success' || 'skipped') }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 5
     permissions:
       contents: write
-      packages: write
-      id-token: write
     env:
-      IMAGE: ${{ needs.cpak.outputs.image }}
-      DIGEST: ${{ needs.cpak.outputs.digest }}
       VERSION: ${{ needs.check.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.repository.default_branch }}
-      - uses: ./.github/actions/setup-cpak
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.cpak.outputs.manifest-artifact }}
+          path: ${{ runner.temp }}/cpak
 
       - name: Commit the pinned manifest
+        id: pin
         run: |
           set -eu
-          jq --arg image "$IMAGE@$DIGEST" --arg version "$VERSION" \
-            '.image = $image | .version = $version' cpak.json > "$RUNNER_TEMP/cpak.json"
-          mv "$RUNNER_TEMP/cpak.json" cpak.json
-          cpak validate cpak.json
+          cp "$RUNNER_TEMP/cpak/cpak.json" cpak.json
+          if git diff --quiet -- cpak.json; then
+            echo "cpak.json already holds the pinned manifest."
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "chore(cpak): pin the v$VERSION image" cpak.json
-          git push origin HEAD
+          git show --format=fuller
+          echo "committed=true" >> "$GITHUB_OUTPUT"
 
-      - uses: sigstore/cosign-installer@v4.1.3
-
-      # The state covers the pinned manifest, so it is signed only after the pin is committed.
-      - name: Sign the cpak state
-        working-directory: ${{ runner.temp }}
-        env:
-          CPAK_REGISTRY_USERNAME: ${{ github.actor }}
-          CPAK_REGISTRY_PASSWORD: ${{ github.token }}
-          MANIFEST: ${{ github.workspace }}/cpak.json
-        run: |
-          set -eu
-          origin="github.com/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
-          cpak-sign state --manifest "$MANIFEST" --origin "$origin" --generation "$GITHUB_RUN_NUMBER"
-          cosign sign-blob --yes --new-bundle-format=true --bundle cpak-state.sigstore.json cpak-state
-          cpak-sign attach --image "$IMAGE"
+      - name: Push the pinned manifest
+        if: github.event_name == 'push' && steps.pin.outputs.committed == 'true'
+        run: git push origin HEAD

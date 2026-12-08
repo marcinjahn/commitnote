@@ -242,14 +242,17 @@ To release, say v0.3.0:
    they match, and the entry becomes the release notes.
 2. Push and wait for the Linux workflow to pass.
 3. Dry-run with `gh workflow run release.yml --ref main -f tag=v0.3.0` and check in
-   `gh run list --workflow release.yml` that it ran on the commit you're about to tag.
+   `gh run list --workflow release.yml` that it ran on the commit you're about to tag. A dry run
+   does everything a release does, against a throwaway registry, except create the release and
+   push to main. It does sign the test package, which leaves an entry in the public Sigstore log.
 4. Tag that commit and push only the tag: `jj tag set v0.3.0 -r <commit>`, then
-   `jj git push --tag v0.3.0`.
+   `jj git push --tag v0.3.0`. `cpak.json` on main must still be the one in that commit.
 
 The tag push builds the Flatpak, smoke-tests it and publishes it with its checksum and attestation.
 It also pushes the cpak image (`apps/linux/cpak/Containerfile`, `just linux cpak-build` locally) to
-`ghcr.io/marcinjahn/commitnote`, then commits the new digest to `cpak.json` on main and signs it.
-Tags are never moved; a bad release gets a new patch version.
+`ghcr.io/marcinjahn/commitnote`, installs it with `cpak test`, and signs `cpak.json` pinned to the
+new digest. Once the release exists, that manifest is committed to main, which is where
+`cpak install` reads it. Tags are never moved; a bad release gets a new patch version.
 
 ### iOS app
 

@@ -8,35 +8,34 @@ on:
         type: boolean
         default: false
       version:
-        description: The version the published image is tagged with.
+        description: The version the image is tagged with and the pinned manifest carries; empty keeps the manifest's own.
         type: string
         default: ""
+      sign:
+        description: Sign the state of the pinned manifest and attach the signature to the image.
+        type: boolean
+        default: false
     outputs:
-      image:
-        description: The published image repository, without a tag or digest.
-        value: ${{ jobs.image.outputs.image }}
-      digest:
-        description: The digest of the built image.
-        value: ${{ jobs.image.outputs.digest }}
+      manifest-artifact:
+        description: Name of the artifact that holds the manifest pinned to the built image.
+        value: ${{ jobs.image.outputs.manifest-artifact }}
 
-permissions:
-  contents: read
+# No permissions are set here, so the job runs with the ones its caller grants: publishing needs
+# `packages: write` and signing needs `id-token: write`.
 
 jobs:
   image:
     name: Build and test
     runs-on: ubuntu-26.04
     timeout-minutes: 45
-    permissions:
-      contents: read
-      packages: write
     services:
       registry:
         image: registry:3
         ports: ["5000:5000"]
+    env:
+      MANIFEST_ARTIFACT: cpak-manifest
     outputs:
-      image: ${{ steps.target.outputs.image }}
-      digest: ${{ steps.build.outputs.digest }}
+      manifest-artifact: ${{ env.MANIFEST_ARTIFACT }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-cpak
@@ -88,8 +87,10 @@ jobs:
           platforms: linux/amd64
           tags: ${{ steps.target.outputs.tags }}
           push: true
-          provenance: ${{ inputs.publish }}
-          sbom: ${{ inputs.publish }}
+          # Attestations turn the image into an index. Every build has them, so that a release
+          # is pulled and signed the same way as the builds that came before it.
+          provenance: true
+          sbom: true
           cache-from: type=gha,scope=cpak
           cache-to: type=gha,mode=max,scope=cpak
 
@@ -108,10 +109,13 @@ jobs:
       - name: Pin the manifest to the built image
         env:
           IMAGE: ${{ steps.target.outputs.image }}@${{ steps.build.outputs.digest }}
+          VERSION: ${{ inputs.version }}
         run: |
           set -eu
           mkdir -p "$RUNNER_TEMP/cpak"
-          jq --arg image "$IMAGE" '.image = $image' cpak.json > "$RUNNER_TEMP/cpak/cpak.json"
+          jq --arg image "$IMAGE" --arg version "$VERSION" \
+            '.image = $image | if $version == "" then . else .version = $version end' \
+            cpak.json > "$RUNNER_TEMP/cpak/cpak.json"
           cpak validate "$RUNNER_TEMP/cpak/cpak.json"
 
       # Ubuntu confines unprivileged user namespaces with AppArmor, which cpak needs.
@@ -120,14 +124,31 @@ jobs:
 
       - run: cpak doctor
 
-      # Temporary: cpak v2.14.20 installs and validates the package, then exits 1 while cleaning up
-      # its temp directory (os.RemoveAll fails on the image's 0555 directories). Remove
-      # continue-on-error and the warning step once a cpak release with the fix ships.
       - name: Install and check the package
-        id: cpak-test
-        continue-on-error: true
         run: cpak test "$RUNNER_TEMP/cpak/cpak.json"
 
-      - name: Warn that the package check failed
-        if: steps.cpak-test.outcome == 'failure'
-        run: echo "::warning title=cpak test failed::cpak test exited non-zero. Known cleanup bug in cpak v2.14.20 (permission denied removing its rootfs); check the step log for any other cause."
+      - uses: sigstore/cosign-installer@v4.1.3
+        if: inputs.sign
+
+      # The state covers the pinned manifest and the image digest, so the signature holds for
+      # exactly the manifest uploaded below.
+      - name: Sign the package state
+        if: inputs.sign
+        working-directory: ${{ runner.temp }}/cpak
+        env:
+          CPAK_REGISTRY_USERNAME: ${{ github.actor }}
+          CPAK_REGISTRY_PASSWORD: ${{ github.token }}
+          IMAGE: ${{ steps.target.outputs.image }}
+        run: |
+          set -eu
+          origin="github.com/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          cpak-sign state --manifest cpak.json --origin "$origin" --generation "$GITHUB_RUN_NUMBER"
+          cosign sign-blob --yes --new-bundle-format=true --bundle cpak-state.sigstore.json cpak-state
+          cpak-sign attach --image "$IMAGE"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.MANIFEST_ARTIFACT }}
+          path: ${{ runner.temp }}/cpak/cpak.json
+          if-no-files-found: error
+          retention-days: 30

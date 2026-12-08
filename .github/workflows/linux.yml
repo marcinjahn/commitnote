@@ -148,6 +148,3 @@ jobs:
   cpak:
     name: cpak image
     uses: ./.github/workflows/cpak.yml
-    permissions:
-      contents: read
-      packages: write

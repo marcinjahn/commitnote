@@ -6,10 +6,10 @@ runs:
   steps:
     - shell: sh
       env:
-        CPAK_VERSION: v2.14.20
-        CPAK_SHA256: d8699e4631dbde89f141daba330c8289943951684a06ed4278177792cb57b0b0
-        CPAK_STORAGED_SHA256: 3c0aa52fdd30846baf0a8f78b331ea3d80afaf368218ad50114a613b79923bee
-        CPAK_SIGN_SHA256: 01c3268cdadf41c07f758046d49c36f691be1801b93c4a9be1e4eebe0da12aa6
+        CPAK_VERSION: v2.14.22
+        CPAK_SHA256: ec3a5dee0a20b88d8ca5f54b709dc6a62dbed41d798b9d293ce44fc1e332be08
+        CPAK_STORAGED_SHA256: 418e23c34bf952aa64bb1c3392aa0dbad4e768324c4446860cd22b0a27095524
+        CPAK_SIGN_SHA256: c3844f3df25599e31ebefda803c09523a231e769cf7071565ac69a82400a18ec
       run: |
         set -eu
         dir=$(mktemp -d)
