@@ -373,7 +373,7 @@ final class CommandTests: XCTestCase {
     }
 
     func testVersion3CommandParams() throws {
-        XCTAssertEqual(NativeCoreAPIVersion.current, 11)
+        XCTAssertEqual(NativeCoreAPIVersion.current, 12)
         XCTAssertEqual(
             try params(NodeRename(path: ["a"], name: "b")), try json(#"{"path":["a"],"name":"b"}"#))
         XCTAssertEqual(
@@ -653,9 +653,12 @@ final class CommandTests: XCTestCase {
             try json(#"{"sha":"s","restoreTitle":false}"#))
         XCTAssertEqual(try params(ShareForm(path: ["n"])), try json(#"{"path":["n"]}"#))
         XCTAssertEqual(
-            try params(ShareCreate(path: ["n"], password: "", label: "L")),
-            try json(#"{"path":["n"],"password":"","label":"L"}"#))
+            try params(ShareCreate(path: ["n"], password: "", label: "L", autoUpdate: true)),
+            try json(#"{"path":["n"],"password":"","label":"L","autoUpdate":true}"#))
         XCTAssertEqual(try params(ShareUpdate(id: "i")), try json(#"{"id":"i"}"#))
+        XCTAssertEqual(
+            try params(ShareSetAutoUpdate(id: "i", autoUpdate: false)),
+            try json(#"{"id":"i","autoUpdate":false}"#))
         XCTAssertEqual(
             try params(ShareRename(id: "i", label: "L")), try json(#"{"id":"i","label":"L"}"#))
         XCTAssertEqual(try params(ShareRevoke(id: "i")), try json(#"{"id":"i"}"#))
@@ -745,6 +748,7 @@ final class CommandTests: XCTestCase {
             ).outcome,
             .error(parts: [.text("t"), .link(text: "x", href: "https://e.test")]))
         _ = try result(ShareUpdate.self, "{}")
+        _ = try result(ShareSetAutoUpdate.self, "{}")
         _ = try result(ShareRevoke.self, "{}")
         XCTAssertEqual(
             try result(ShareRename.self, #"{"outcome":{"kind":"ok"}}"#).outcome, .ok)
@@ -793,7 +797,10 @@ final class CommandTests: XCTestCase {
         try roundTrip(ShareCreateOutcome.created(link: "l", password: "p"))
         try roundTrip(ShareRenameOutcome.error(message: "m"))
         try roundTrip(SharedVersionOutcome.readable(name: "n", content: "c", date: "d"))
-        for id in ["copy-link", "copy-password", "update", "view", "open", "rename", "revoke"] {
+        for id in [
+            "copy-link", "copy-password", "update", "auto-update-on", "auto-update-off", "view", "open",
+            "rename", "revoke",
+        ] {
             XCTAssertNotNil(ShareActionID(rawValue: id))
         }
         XCTAssertThrowsError(

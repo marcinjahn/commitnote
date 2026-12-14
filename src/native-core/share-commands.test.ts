@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_SHARE_LABEL_LENGTH } from "../share/share-label";
 import {
+  AUTO_UPDATE_OFF_TEXT,
+  AUTO_UPDATE_ON_TEXT,
   LINK_REVOKED_TEXT,
   SHARE_UNCHANGED_TEXT,
   SHARE_UPDATED_TEXT,
@@ -57,9 +59,16 @@ async function create(
   path: string[],
   password = "",
   label = "",
+  autoUpdate = false,
 ) {
-  return (await ctx.call(core, "share.create", { path, password, label }))
-    .outcome;
+  return (
+    await ctx.call(core, "share.create", {
+      path,
+      password,
+      label,
+      autoUpdate,
+    })
+  ).outcome;
 }
 
 async function createdRow(
@@ -132,6 +141,7 @@ describe("share.create and sharesChanged", () => {
       "copy-link",
       "copy-password",
       "update",
+      "auto-update-on",
       "view",
       "open",
       "rename",
@@ -275,6 +285,76 @@ describe("share.update", () => {
     expect(lastShares().updatingId).toBeNull();
     expect(notices()).toHaveLength(before + 1);
     expect(lastNotice().message).toBe(SHARE_UPDATED_TEXT);
+  });
+});
+
+describe("automatic updates", () => {
+  function onlyRow(): ShareRowView {
+    return lastShares().shares[0]!;
+  }
+
+  it("creates a link that follows the note's saved edits", async () => {
+    const core = await started();
+    expect((await create(core, WELCOME, "", "", true)).kind).toBe("created");
+    await vi.waitFor(() => expect(onlyRow().autoUpdate).toBe(true));
+    expect(onlyRow().actions.map((action) => action.id)).toEqual([
+      "copy-link",
+      "auto-update-off",
+      "view",
+      "open",
+      "rename",
+      "revoke",
+    ]);
+
+    await save(core, WELCOME, "Edited once\n");
+
+    await vi.waitFor(() => expect(onlyRow().date).toMatch(/^Updated /));
+    expect(onlyRow().autoUpdateFailure).toBeNull();
+  });
+
+  it("turns automatic updates on and off for an existing link", async () => {
+    const core = await started();
+    const row = await createdRow(core);
+    expect(row.autoUpdate).toBe(false);
+    await save(core, WELCOME, "Edited once\n");
+
+    await ctx.call(core, "share.setAutoUpdate", { id: row.id, autoUpdate: true });
+
+    expect(lastNotice()).toMatchObject({
+      tone: "success",
+      message: AUTO_UPDATE_ON_TEXT,
+    });
+    await vi.waitFor(() => {
+      expect(onlyRow().autoUpdate).toBe(true);
+      expect(onlyRow().date).toMatch(/^Updated /);
+    });
+
+    await ctx.call(core, "share.setAutoUpdate", {
+      id: row.id,
+      autoUpdate: false,
+    });
+
+    expect(lastNotice().message).toBe(AUTO_UPDATE_OFF_TEXT);
+    await vi.waitFor(() =>
+      expect(onlyRow().actions.map((action) => action.id)).toContain("update"),
+    );
+  });
+
+  it("explains on the row and in a notice why a link fell behind", async () => {
+    const core = await started();
+    expect((await create(core, WELCOME, "", "For Sam", true)).kind).toBe(
+      "created",
+    );
+    await vi.waitFor(() => expect(lastShares().shares).toHaveLength(1));
+    ctx.controls.failNext(REPO, "updateShare", "NotFound");
+
+    await save(core, WELCOME, "Edited once\n");
+
+    await vi.waitFor(() =>
+      expect(onlyRow().autoUpdateFailure).toContain("no longer exists"),
+    );
+    expect(lastNotice()).toMatchObject({ tone: "error" });
+    expect(lastNotice().message).toContain("Couldn't update the link “For Sam”.");
   });
 });
 

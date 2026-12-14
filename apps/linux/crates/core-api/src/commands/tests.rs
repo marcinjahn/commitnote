@@ -131,6 +131,7 @@ fn every_command_has_a_distinct_name() {
         ShareForm::NAME,
         ShareCreate::NAME,
         ShareUpdate::NAME,
+        ShareSetAutoUpdate::NAME,
         ShareRename::NAME,
         ShareRevoke::NAME,
         ShareSharedVersion::NAME,
@@ -1735,6 +1736,7 @@ fn share_commands_have_their_wire_names() {
     assert_eq!(ShareForm::NAME, "share.form");
     assert_eq!(ShareCreate::NAME, "share.create");
     assert_eq!(ShareUpdate::NAME, "share.update");
+    assert_eq!(ShareSetAutoUpdate::NAME, "share.setAutoUpdate");
     assert_eq!(ShareRename::NAME, "share.rename");
     assert_eq!(ShareRevoke::NAME, "share.revoke");
     assert_eq!(ShareSharedVersion::NAME, "share.sharedVersion");
@@ -1753,12 +1755,20 @@ fn share_params_use_camel_case_wire_names() {
             path: path(&["A"]),
             password: "hunter2".into(),
             label: String::new(),
+            auto_update: true,
         }),
-        json!({"path":["A"],"password":"hunter2","label":""})
+        json!({"path":["A"],"password":"hunter2","label":"","autoUpdate":true})
     );
     assert_eq!(
         params_json::<ShareUpdate>(&ShareUpdateParams { id: "g".into() }),
         json!({"id":"g"})
+    );
+    assert_eq!(
+        params_json::<ShareSetAutoUpdate>(&ShareSetAutoUpdateParams {
+            id: "g".into(),
+            auto_update: true
+        }),
+        json!({"id":"g","autoUpdate":true})
     );
     assert_eq!(
         params_json::<ShareRename>(&ShareRenameParams {
@@ -1784,6 +1794,10 @@ fn share_form_and_empty_results_decode() {
         "Share \"Welcome\""
     );
     assert_eq!(decode::<ShareUpdate>("{}"), ShareUpdateResult {});
+    assert_eq!(
+        decode::<ShareSetAutoUpdate>("{}"),
+        ShareSetAutoUpdateResult {}
+    );
     assert_eq!(decode::<ShareRevoke>("{}"), ShareRevokeResult {});
 }
 
@@ -1847,6 +1861,7 @@ fn a_created_share_keeps_its_password_and_link_out_of_debug_output() {
         path: path(&["Welcome"]),
         password: "hunter2".into(),
         label: String::new(),
+        auto_update: false,
     };
     assert!(!format!("{params:?}").contains("hunter2"));
 }

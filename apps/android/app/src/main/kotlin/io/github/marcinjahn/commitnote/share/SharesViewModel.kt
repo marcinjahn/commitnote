@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.marcinjahn.commitnote.app.AppSession
 import io.github.marcinjahn.commitnote.core.api.CoreCommands
 import io.github.marcinjahn.commitnote.core.api.CoreEvent
+import io.github.marcinjahn.commitnote.core.api.ShareAutoUpdateParams
 import io.github.marcinjahn.commitnote.core.api.ShareIdParams
 import io.github.marcinjahn.commitnote.core.api.ShareRenameOutcome
 import io.github.marcinjahn.commitnote.core.api.ShareRenameParams
@@ -57,6 +58,15 @@ open class SharesViewModel(
 
     fun update(row: ShareRowView) {
         launchAction { session.send(CoreCommands.shareUpdate, ShareIdParams(row.id)) }
+    }
+
+    fun setAutoUpdate(
+        row: ShareRowView,
+        autoUpdate: Boolean,
+    ) {
+        launchAction {
+            session.send(CoreCommands.shareSetAutoUpdate, ShareAutoUpdateParams(row.id, autoUpdate))
+        }
     }
 
     fun requestRename(row: ShareRowView) {

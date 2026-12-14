@@ -18,6 +18,12 @@ enum class ShareActionId {
     @SerialName("update")
     UPDATE,
 
+    @SerialName("auto-update-on")
+    AUTO_UPDATE_ON,
+
+    @SerialName("auto-update-off")
+    AUTO_UPDATE_OFF,
+
     @SerialName("view")
     VIEW,
 
@@ -46,6 +52,8 @@ data class ShareRowView(
     val label: String?,
     val date: String,
     val passwordProtected: Boolean,
+    val autoUpdate: Boolean,
+    val autoUpdateFailure: String?,
     val link: String,
     val password: String?,
     val notePath: List<String>?,
@@ -59,6 +67,10 @@ data class ShareCopy(
     val labelField: String,
     val passwordField: String,
     val passwordHint: String,
+    val autoUpdateField: String,
+    val autoUpdateHint: String,
+    val keptUpToDate: String,
+    val notUpToDate: String,
     val create: String,
     val creating: String,
     val createAnother: String,
@@ -173,6 +185,7 @@ data class ShareCreateParams(
     val path: List<String>,
     val password: Secret,
     val label: String,
+    val autoUpdate: Boolean,
 )
 
 @Serializable
@@ -183,6 +196,12 @@ data class ShareCreateResult(
 @Serializable
 data class ShareIdParams(
     val id: String,
+)
+
+@Serializable
+data class ShareAutoUpdateParams(
+    val id: String,
+    val autoUpdate: Boolean,
 )
 
 @Serializable

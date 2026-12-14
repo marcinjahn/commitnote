@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 object NativeCoreApi {
-    const val VERSION = 11
+    const val VERSION = 12
     const val MARKER = "commitnote-native-core"
 }
 
@@ -81,6 +81,7 @@ object CoreNames {
             "share.form",
             "share.create",
             "share.update",
+            "share.setAutoUpdate",
             "share.rename",
             "share.revoke",
             "share.sharedVersion",

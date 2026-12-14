@@ -110,12 +110,13 @@ export function createNativeCore(options: {
     emit,
   });
 
+  const notices = createActionNotices({ app, emit });
   const engineEvents = createEngineEvents({
     app,
     emit,
+    notices,
     now: () => host.clock.now(),
   });
-  const notices = createActionNotices({ app, emit });
   const settingsEvents = createSettingsEvents({ host, app, emit });
 
   const drafts = createDraftCommands({

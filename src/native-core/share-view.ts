@@ -1,5 +1,6 @@
 import type { ForgeId } from "../forge/repo-coordinates";
 import { formatShareLink } from "../share/share-link";
+import type { ShareAutoUpdaterState } from "../share/share-auto-updater";
 import { sortedShares, type ShareIndex } from "../share/share-index";
 import type { WorkingTree } from "../sync/working-tree";
 import { shareMenuItems } from "../ui/share/share-menu";
@@ -11,9 +12,11 @@ import {
   CREATING_LINK_LABEL,
   describeShareDate,
   describeShareError,
+  KEPT_UP_TO_DATE_LABEL,
   LINK_COPIED_TEXT,
   LOADING_SHARED_VERSION_TEXT,
   messageText,
+  NOT_UP_TO_DATE_LABEL,
   PASSWORD_COPIED_TEXT,
   PASSWORD_PROTECTED_LABEL,
   RENAME_LINK_CONFIRM,
@@ -23,6 +26,8 @@ import {
   REVOKE_LINK_MESSAGE,
   REVOKE_LINK_TITLE,
   shareActionsLabel,
+  SHARE_AUTO_UPDATE_FIELD,
+  SHARE_AUTO_UPDATE_HINT,
   SHARE_LABEL_FIELD,
   SHARE_LINK_LABEL,
   SHARE_PASSWORD_FIELD,
@@ -42,6 +47,10 @@ export function shareCopy(forgeId: ForgeId): ShareCopy {
     labelField: SHARE_LABEL_FIELD,
     passwordField: SHARE_PASSWORD_FIELD,
     passwordHint: SHARE_PASSWORD_HINT,
+    autoUpdateField: SHARE_AUTO_UPDATE_FIELD,
+    autoUpdateHint: SHARE_AUTO_UPDATE_HINT,
+    keptUpToDate: KEPT_UP_TO_DATE_LABEL,
+    notUpToDate: NOT_UP_TO_DATE_LABEL,
     create: CREATE_LINK_LABEL,
     creating: CREATING_LINK_LABEL,
     createAnother: CREATE_ANOTHER_LINK_LABEL,
@@ -72,22 +81,32 @@ export function buildSharesView(input: {
   readonly shares: ShareIndex | null;
   readonly tree: WorkingTree | null;
   readonly updatingId: string | null;
+  readonly autoUpdateFailures: ShareAutoUpdaterState["failures"];
   readonly forgeId: ForgeId;
   readonly linkBase: string;
 }): CoreEvents["sharesChanged"] {
-  const { shares, tree, updatingId, forgeId, linkBase } = input;
+  const { shares, tree, updatingId, autoUpdateFailures, forgeId, linkBase } =
+    input;
   const writable = shares?.writable ?? false;
   const rows: ShareRowView[] =
     shares === null
       ? []
       : sortedShares(shares).map((entry) => {
           const { title } = shareRowTitle(entry);
+          const failure = entry.autoUpdate
+            ? autoUpdateFailures.get(entry.id)
+            : undefined;
           return {
             id: entry.id,
             title,
             label: entry.label,
             date: describeShareDate(entry),
             passwordProtected: entry.password !== null,
+            autoUpdate: entry.autoUpdate,
+            autoUpdateFailure:
+              failure === undefined
+                ? null
+                : messageText(describeShareError(failure.error, forgeId)),
             link: formatShareLink(linkBase, entry.locator, entry.linkSecret),
             password: entry.password,
             notePath:
@@ -97,18 +116,12 @@ export function buildSharesView(input: {
               canOpen: canOpenShare(entry, tree),
               writable,
               updating: updatingId !== null,
-            }).flatMap((item) =>
-              item.id === "auto-update-on" || item.id === "auto-update-off"
-                ? []
-                : [
-                    {
-                      id: item.id,
-                      label: item.label,
-                      disabled: item.disabled ?? false,
-                      destructive: item.destructive ?? false,
-                    },
-                  ],
-            ),
+            }).map((item) => ({
+              id: item.id,
+              label: item.label,
+              disabled: item.disabled ?? false,
+              destructive: item.destructive ?? false,
+            })),
           };
         });
   return {

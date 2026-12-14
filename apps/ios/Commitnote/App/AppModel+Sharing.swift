@@ -21,11 +21,13 @@ extension AppModel {
         }
     }
 
-    func createShare(path: [String], password: String, label: String) async -> ShareCreateOutcome? {
+    func createShare(
+        path: [String], password: String, label: String, autoUpdate: Bool
+    ) async -> ShareCreateOutcome? {
         await flushEdits()
         do {
             let outcome = try await send(
-                ShareCreate(path: path, password: password, label: label)
+                ShareCreate(path: path, password: password, label: label, autoUpdate: autoUpdate)
             ).outcome
             switch outcome {
             case .created: haptics.play(.actionFinished(succeeded: true))
@@ -47,6 +49,16 @@ extension AppModel {
             } catch {
                 showError(error)
                 haptics.play(.actionFinished(succeeded: false))
+            }
+        }
+    }
+
+    func setShareAutoUpdate(id: String, to autoUpdate: Bool) {
+        Task {
+            do {
+                _ = try await send(ShareSetAutoUpdate(id: id, autoUpdate: autoUpdate))
+            } catch {
+                showError(error)
             }
         }
     }

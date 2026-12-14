@@ -146,6 +146,128 @@ class CoreEventTest {
     }
 
     @Test
+    fun `sharesChanged decodes automatic updates, their failure and their actions`() {
+        val decoded =
+            event(
+                """{"kind":"event","event":"sharesChanged","payload":{"shares":[""" +
+                    """{"id":"s1","title":"Plan","label":null,"date":"Updated today",""" +
+                    """"passwordProtected":false,"autoUpdate":true,""" +
+                    """"autoUpdateFailure":"The link no longer exists.",""" +
+                    """"link":"https://s/1","password":null,"notePath":["Plan"],""" +
+                    """"menuLabel":"Actions for Plan","actions":[""" +
+                    """{"id":"auto-update-off","label":"Stop keeping up to date",""" +
+                    """"disabled":false,"destructive":false}]},""" +
+                    """{"id":"s2","title":"Todo","label":"For Sam","date":"Shared today",""" +
+                    """"passwordProtected":true,"autoUpdate":false,"autoUpdateFailure":null,""" +
+                    """"link":"https://s/2","password":"pw","notePath":null,""" +
+                    """"menuLabel":"Actions for For Sam","actions":[""" +
+                    """{"id":"update","label":"Update to current version",""" +
+                    """"disabled":true,"destructive":false},""" +
+                    """{"id":"auto-update-on","label":"Keep up to date",""" +
+                    """"disabled":false,"destructive":false}]}],""" +
+                    """"unreadable":null,"updatingId":"s1","copy":{""" +
+                    """"explanation":"e","labelField":"l","passwordField":"p",""" +
+                    """"passwordHint":"h","autoUpdateField":"Keep up to date",""" +
+                    """"autoUpdateHint":"ah","keptUpToDate":"Kept up to date",""" +
+                    """"notUpToDate":"Not up to date","create":"c","creating":"cg",""" +
+                    """"createAnother":"ca","shareLink":"sl","sharePassword":"sp",""" +
+                    """"sharedLinksTitle":"t","sharedLinksEmpty":"em",""" +
+                    """"passwordProtected":"pp","updating":"u","linkCopied":"lc",""" +
+                    """"passwordCopied":"pc",""" +
+                    """"revoke":{"title":"rt","message":"rm","confirmLabel":"rc"},""" +
+                    """"rename":{"title":"nt","fieldLabel":"nf","confirmLabel":"nc"},""" +
+                    """"sharedVersionTitle":"sv","loadingSharedVersion":"lsv"}}}""",
+            )
+
+        assertEquals(
+            CoreEvent.SharesChanged(
+                shares =
+                    listOf(
+                        ShareRowView(
+                            id = "s1",
+                            title = "Plan",
+                            label = null,
+                            date = "Updated today",
+                            passwordProtected = false,
+                            autoUpdate = true,
+                            autoUpdateFailure = "The link no longer exists.",
+                            link = "https://s/1",
+                            password = null,
+                            notePath = listOf("Plan"),
+                            menuLabel = "Actions for Plan",
+                            actions =
+                                listOf(
+                                    ShareActionView(
+                                        ShareActionId.AUTO_UPDATE_OFF,
+                                        "Stop keeping up to date",
+                                        disabled = false,
+                                        destructive = false,
+                                    ),
+                                ),
+                        ),
+                        ShareRowView(
+                            id = "s2",
+                            title = "Todo",
+                            label = "For Sam",
+                            date = "Shared today",
+                            passwordProtected = true,
+                            autoUpdate = false,
+                            autoUpdateFailure = null,
+                            link = "https://s/2",
+                            password = "pw",
+                            notePath = null,
+                            menuLabel = "Actions for For Sam",
+                            actions =
+                                listOf(
+                                    ShareActionView(
+                                        ShareActionId.UPDATE,
+                                        "Update to current version",
+                                        disabled = true,
+                                        destructive = false,
+                                    ),
+                                    ShareActionView(
+                                        ShareActionId.AUTO_UPDATE_ON,
+                                        "Keep up to date",
+                                        disabled = false,
+                                        destructive = false,
+                                    ),
+                                ),
+                        ),
+                    ),
+                unreadable = null,
+                updatingId = "s1",
+                copy =
+                    ShareCopy(
+                        explanation = "e",
+                        labelField = "l",
+                        passwordField = "p",
+                        passwordHint = "h",
+                        autoUpdateField = "Keep up to date",
+                        autoUpdateHint = "ah",
+                        keptUpToDate = "Kept up to date",
+                        notUpToDate = "Not up to date",
+                        create = "c",
+                        creating = "cg",
+                        createAnother = "ca",
+                        shareLink = "sl",
+                        sharePassword = "sp",
+                        sharedLinksTitle = "t",
+                        sharedLinksEmpty = "em",
+                        passwordProtected = "pp",
+                        updating = "u",
+                        linkCopied = "lc",
+                        passwordCopied = "pc",
+                        revoke = ShareCopy.ConfirmCopy("rt", "rm", "rc"),
+                        rename = ShareCopy.RenameCopy("nt", "nf", "nc"),
+                        sharedVersionTitle = "sv",
+                        loadingSharedVersion = "lsv",
+                    ),
+            ),
+            decoded,
+        )
+    }
+
+    @Test
     fun `launchAction decodes its action`() {
         assertEquals(
             CoreEvent.LaunchAction(LaunchAction.SEARCH),

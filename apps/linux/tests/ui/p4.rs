@@ -20,6 +20,7 @@ use libadwaita as adw;
 use crate::flows::{ensure, launch_and_log_in, split_view};
 use crate::p3::{
     action_enabled, click_labelled, focus_editor, has_node, is_shared, open_note_at, path,
+    string_attribute,
 };
 use crate::support::{
     ALL_VARIANTS, Case, Harness, NARROW_VARIANTS, Theme, WIDE_LIGHT, WIDE_VARIANTS, Width,
@@ -53,6 +54,7 @@ pub const CASES: &[Case] = &[
     ("p4-share-flushes-edits", share_flushes_edits),
     ("p4-shared-version-note-font", shared_version_note_font),
     ("p4-share-error", share_error),
+    ("p4-share-auto-update", share_auto_update),
     ("p4-shared-links-actions", shared_links_actions),
     ("p4-shared-links-revoke", shared_links_revoke),
     ("p4-shot-shared-links", shot_shared_links),
@@ -672,7 +674,12 @@ pub(crate) fn share_note_with(
             "sharing the note",
             h.model()?.testing_send(
                 "share.create",
-                serde_json::json!({ "path": target, "password": password, "label": label }),
+                serde_json::json!({
+                    "path": target,
+                    "password": password,
+                    "label": label,
+                    "autoUpdate": false,
+                }),
             ),
         )?
         .map_err(|error| error.message)?;
@@ -1312,7 +1319,7 @@ fn share_error(h: &mut Harness) -> Result<(), String> {
             let model = model.clone();
             async move {
                 model
-                    .create_share(path(WELCOME), Secret::new(""), String::new())
+                    .create_share(path(WELCOME), Secret::new(""), String::new(), false)
                     .await
             }
         })?
@@ -1338,6 +1345,111 @@ fn share_error(h: &mut Harness) -> Result<(), String> {
     h.wait_shown("share-result")?;
     ensure(!h.shown("share-error"), || {
         "the error is still shown after the retry".to_owned()
+    })
+}
+
+fn share_menu_actions(h: &Harness, share: &ShareRowView) -> Result<Vec<String>, String> {
+    let row = share_action_row(h, share).ok_or("the share has no row")?;
+    let menu = h
+        .widget_in(row.upcast_ref(), "share-menu-button")?
+        .downcast::<gtk::MenuButton>()
+        .map_err(|_| "the share menu is not a menu button")?
+        .menu_model()
+        .ok_or("the share row has no menu")?;
+    Ok((0..menu.n_items())
+        .filter_map(|index| menu.item_link(index, "section"))
+        .flat_map(|section| {
+            (0..section.n_items())
+                .filter_map(|item| string_attribute(&section, item, "action"))
+                .collect::<Vec<_>>()
+        })
+        .collect())
+}
+
+fn offers(h: &Harness, share: &ShareRowView, offered: &[&str], withheld: &[&str]) -> bool {
+    share_menu_actions(h, share).is_ok_and(|actions| {
+        let has = |action: &&str| actions.iter().any(|name| name == action);
+        offered.iter().all(has) && !withheld.iter().any(has)
+    })
+}
+
+fn share_auto_update(h: &mut Harness) -> Result<(), String> {
+    const KEPT: &str = "share-kept-up-to-date";
+    const LAGGING: &str = "share-not-up-to-date";
+    const UPDATE: &str = "share.update";
+    const TURN_ON: &str = "share.auto-update-on";
+    const TURN_OFF: &str = "share.auto-update-off";
+
+    open_welcome(h)?;
+    open_share_dialog(h)?;
+    let copy = share_copy(h)?;
+    let switch = h.widget_as::<adw::SwitchRow>("share-auto-update")?;
+    ensure(
+        !switch.is_active()
+            && switch.title() == copy.auto_update_field
+            && switch.subtitle().as_deref() == Some(copy.auto_update_hint.as_str()),
+        || "the option is not off by default under the core's words".to_owned(),
+    )?;
+    h.set_switch("share-auto-update", true)?;
+    h.click("share-create")?;
+    h.wait_shown("share-result")?;
+    ensure(!switch.is_active(), || {
+        "the option was not reset with the other fields".to_owned()
+    })?;
+
+    let [share] = wait_shares(h, &path(WELCOME), 1)?
+        .try_into()
+        .map_err(|_| "one share expected")?;
+    ensure(share.auto_update, || {
+        "the share was not created to be kept up to date".to_owned()
+    })?;
+    h.wait("the row to be marked as kept up to date", || {
+        h.widget(KEPT)
+            .is_ok_and(|marker| marker.tooltip_text().as_deref() == Some(&*copy.kept_up_to_date))
+            && offers(h, &share, &[TURN_OFF], &[UPDATE, TURN_ON])
+    })?;
+
+    let dialog = h.widget_as::<adw::Dialog>(SHARE_DIALOG)?;
+    let notices = record_notices(h)?;
+    activate_share_action(&dialog, &share, ShareActionId::AutoUpdateOff)?;
+    h.wait("the row to offer a manual update again", || {
+        h.widget(KEPT).is_err() && offers(h, &share, &[UPDATE, TURN_ON], &[TURN_OFF])
+    })?;
+    wait_notice_in(h, &dialog, &notices)?;
+
+    activate_share_action(&dialog, &share, ShareActionId::AutoUpdateOn)?;
+    h.wait("the row to be marked again", || {
+        h.shown(KEPT) && offers(h, &share, &[TURN_OFF], &[UPDATE, TURN_ON])
+    })?;
+
+    let model = h.model()?;
+    let repo = model
+        .testing_repo_key()
+        .ok_or("the model has no repository")?;
+    h.run(
+        "failing the next share update",
+        model.testing_send(
+            "fake.failNext",
+            serde_json::json!({
+                "repo": repo,
+                "operation": "updateShare",
+                "kind": "NotFound",
+                "count": 1,
+            }),
+        ),
+    )?
+    .map_err(|error| error.message)?;
+    save_version(h, &path(WELCOME), SECOND_TEXT)?;
+    h.wait("the row to warn that the link lags behind", || {
+        let failure = shares_of(h, &path(WELCOME))
+            .first()
+            .and_then(|share| share.auto_update_failure.clone());
+        failure.is_some()
+            && h.widget(LAGGING)
+                .is_ok_and(|marker| marker.tooltip_text().map(String::from) == failure)
+            && h.widget(KEPT).is_err()
+            && row_subtitle(h, &share)
+                .is_some_and(|subtitle| subtitle.ends_with(&copy.not_up_to_date))
     })
 }
 

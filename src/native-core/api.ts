@@ -7,7 +7,7 @@ import type { HostServices } from "./host-services";
 
 export type { ColorTag, LaunchAction, MessagePart, SettingScope };
 
-export const NATIVE_CORE_API_VERSION = 11;
+export const NATIVE_CORE_API_VERSION = 12;
 export const NATIVE_CORE_MARKER = "commitnote-native-core";
 
 export type NativePlatform = "ios" | "linux" | "android";
@@ -520,6 +520,8 @@ export interface ShareActionView {
     | "copy-link"
     | "copy-password"
     | "update"
+    | "auto-update-on"
+    | "auto-update-off"
     | "view"
     | "open"
     | "rename"
@@ -535,6 +537,10 @@ export interface ShareRowView {
   label: string | null;
   date: string;
   passwordProtected: boolean;
+  /** The link follows the note: every saved version is published to it. */
+  autoUpdate: boolean;
+  /** Why the link lags behind its note after a failed automatic update. */
+  autoUpdateFailure: string | null;
   link: string;
   password: string | null;
   notePath: string[] | null;
@@ -547,6 +553,10 @@ export interface ShareCopy {
   labelField: string;
   passwordField: string;
   passwordHint: string;
+  autoUpdateField: string;
+  autoUpdateHint: string;
+  keptUpToDate: string;
+  notUpToDate: string;
   create: string;
   creating: string;
   createAnother: string;
@@ -780,10 +790,19 @@ export type CoreCommands = {
   };
   "share.form": { params: { path: string[] }; result: { title: string } };
   "share.create": {
-    params: { path: string[]; password: string; label: string };
+    params: {
+      path: string[];
+      password: string;
+      label: string;
+      autoUpdate: boolean;
+    };
     result: { outcome: ShareCreateOutcome };
   };
   "share.update": { params: { id: string }; result: {} };
+  "share.setAutoUpdate": {
+    params: { id: string; autoUpdate: boolean };
+    result: {};
+  };
   "share.rename": {
     params: { id: string; label: string };
     result: { outcome: { kind: "ok" } | { kind: "error"; message: string } };
@@ -1089,6 +1108,7 @@ export const CORE_COMMAND_NAMES = [
   "share.form",
   "share.create",
   "share.update",
+  "share.setAutoUpdate",
   "share.rename",
   "share.revoke",
   "share.sharedVersion",

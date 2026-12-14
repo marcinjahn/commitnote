@@ -1,4 +1,4 @@
-pub const NATIVE_CORE_API_VERSION: u32 = 11;
+pub const NATIVE_CORE_API_VERSION: u32 = 12;
 pub const NATIVE_CORE_MARKER: &str = "commitnote-native-core";
 
 pub const CORE_COMMAND_NAMES: &[&str] = &[
@@ -60,6 +60,7 @@ pub const CORE_COMMAND_NAMES: &[&str] = &[
     "share.form",
     "share.create",
     "share.update",
+    "share.setAutoUpdate",
     "share.rename",
     "share.revoke",
     "share.sharedVersion",

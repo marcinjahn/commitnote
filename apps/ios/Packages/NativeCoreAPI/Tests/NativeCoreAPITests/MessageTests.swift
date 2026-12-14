@@ -265,19 +265,28 @@ final class MessageTests: XCTestCase {
 
     func testSharesChangedEvent() throws {
         let copy =
-            #"{"explanation":"e","labelField":"lf","passwordField":"pf","passwordHint":"ph","create":"c","creating":"cg","createAnother":"ca","shareLink":"sl","sharePassword":"sp","sharedLinksTitle":"st","sharedLinksEmpty":"se","passwordProtected":"pp","updating":"u","linkCopied":"lc","passwordCopied":"pc","revoke":{"title":"rt","message":"rm","confirmLabel":"rc"},"rename":{"title":"nt","fieldLabel":"nf","confirmLabel":"nc"},"sharedVersionTitle":"sv","loadingSharedVersion":"ls"}"#
+            #"{"explanation":"e","labelField":"lf","passwordField":"pf","passwordHint":"ph","autoUpdateField":"af","autoUpdateHint":"ah","keptUpToDate":"k","notUpToDate":"nu","create":"c","creating":"cg","createAnother":"ca","shareLink":"sl","sharePassword":"sp","sharedLinksTitle":"st","sharedLinksEmpty":"se","passwordProtected":"pp","updating":"u","linkCopied":"lc","passwordCopied":"pc","revoke":{"title":"rt","message":"rm","confirmLabel":"rc"},"rename":{"title":"nt","fieldLabel":"nf","confirmLabel":"nc"},"sharedVersionTitle":"sv","loadingSharedVersion":"ls"}"#
         let text =
             #"""
-            {"kind":"event","event":"sharesChanged","payload":{"shares":[{"id":"i","title":"n","label":null,"date":"1 Jan 2026","passwordProtected":true,"link":"https://e.test/#x","password":"p","notePath":["n"],"menuLabel":"Actions for n","actions":[{"id":"copy-link","label":"Copy link","disabled":false,"destructive":false},{"id":"revoke","label":"Revoke","disabled":true,"destructive":true}]}],"unreadable":null,"updatingId":"i","copy":\#(copy)}}
+            {"kind":"event","event":"sharesChanged","payload":{"shares":[{"id":"i","title":"n","label":null,"date":"1 Jan 2026","passwordProtected":true,"autoUpdate":false,"autoUpdateFailure":null,"link":"https://e.test/#x","password":"p","notePath":["n"],"menuLabel":"Actions for n","actions":[{"id":"copy-link","label":"Copy link","disabled":false,"destructive":false},{"id":"update","label":"Update","disabled":false,"destructive":false},{"id":"auto-update-on","label":"Keep up to date","disabled":false,"destructive":false},{"id":"revoke","label":"Revoke","disabled":true,"destructive":true}]},{"id":"j","title":"m","label":"L","date":"2 Jan 2026","passwordProtected":false,"autoUpdate":true,"autoUpdateFailure":"The network is down.","link":"https://e.test/#y","password":null,"notePath":null,"menuLabel":"Actions for m","actions":[{"id":"auto-update-off","label":"Stop keeping up to date","disabled":false,"destructive":false}]}],"unreadable":null,"updatingId":"i","copy":\#(copy)}}
             """#
         guard case .sharesChanged(let changed) = try event(text) else { return XCTFail("shares") }
         XCTAssertEqual(changed.updatingId, "i")
         XCTAssertNil(changed.unreadable)
-        XCTAssertEqual(changed.shares.count, 1)
+        XCTAssertEqual(changed.shares.count, 2)
         XCTAssertEqual(changed.shares[0].notePath, ["n"])
         XCTAssertNil(changed.shares[0].label)
-        XCTAssertEqual(changed.shares[0].actions.map(\.id), [.copyLink, .revoke])
-        XCTAssertEqual(changed.shares[0].actions[1].destructive, true)
+        XCTAssertEqual(changed.shares[0].actions.map(\.id), [.copyLink, .update, .autoUpdateOn, .revoke])
+        XCTAssertEqual(changed.shares[0].actions[3].destructive, true)
+        XCTAssertFalse(changed.shares[0].autoUpdate)
+        XCTAssertNil(changed.shares[0].autoUpdateFailure)
+        XCTAssertTrue(changed.shares[1].autoUpdate)
+        XCTAssertEqual(changed.shares[1].autoUpdateFailure, "The network is down.")
+        XCTAssertEqual(changed.shares[1].actions.map(\.id), [.autoUpdateOff])
+        XCTAssertEqual(changed.copy.autoUpdateField, "af")
+        XCTAssertEqual(changed.copy.autoUpdateHint, "ah")
+        XCTAssertEqual(changed.copy.keptUpToDate, "k")
+        XCTAssertEqual(changed.copy.notUpToDate, "nu")
         XCTAssertEqual(changed.copy.revoke, ShareCopy.RevokeCopy(title: "rt", message: "rm", confirmLabel: "rc"))
         XCTAssertEqual(changed.copy.rename.fieldLabel, "nf")
         XCTAssertEqual(changed.copy.loadingSharedVersion, "ls")

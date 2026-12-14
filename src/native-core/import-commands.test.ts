@@ -389,6 +389,7 @@ describe("file drops", () => {
       path: ["Kept"],
       password: "",
       label: "",
+      autoUpdate: false,
     });
 
     await ctx.call(core, "notices.perform", { id: done.id });

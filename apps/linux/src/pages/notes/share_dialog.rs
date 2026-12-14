@@ -31,6 +31,7 @@ struct Dialog {
     form: adw::PreferencesGroup,
     password: adw::PasswordEntryRow,
     label: adw::EntryRow,
+    auto_update: adw::SwitchRow,
     error: gtk::Label,
     create: gtk::Button,
     result: adw::PreferencesGroup,
@@ -58,6 +59,12 @@ pub fn present(
         .name("share-label")
         .title(&copy.label_field)
         .activates_default(true)
+        .build();
+    let auto_update = adw::SwitchRow::builder()
+        .name("share-auto-update")
+        .title(&copy.auto_update_field)
+        .subtitle(&copy.auto_update_hint)
+        .use_markup(false)
         .build();
     let hint = gtk::Label::builder()
         .label(&copy.password_hint)
@@ -89,6 +96,7 @@ pub fn present(
         .build();
     form.add(&password);
     form.add(&label);
+    form.add(&auto_update);
     form.add(&hint);
     form.add(&error);
     form.add(&create);
@@ -172,6 +180,7 @@ pub fn present(
         form,
         password,
         label,
+        auto_update,
         error,
         create: create.clone(),
         result,
@@ -307,11 +316,12 @@ impl Dialog {
         self.set_creating(true);
         let password = Secret::new(self.password.text());
         let label = self.label.text().to_string();
+        let auto_update = self.auto_update.is_active();
         let this = self.clone();
         glib::spawn_future_local(async move {
             let outcome = this
                 .model
-                .create_share(this.path.clone(), password, label)
+                .create_share(this.path.clone(), password, label, auto_update)
                 .await;
             if this.closed.get() {
                 return;
@@ -339,6 +349,7 @@ impl Dialog {
         });
         self.password.set_sensitive(!creating);
         self.label.set_sensitive(!creating);
+        self.auto_update.set_sensitive(!creating);
     }
 
     fn show_error(&self, markup: &str) {
@@ -368,6 +379,7 @@ impl Dialog {
     fn clear_fields(&self) {
         self.password.set_text("");
         self.label.set_text("");
+        self.auto_update.set_active(false);
     }
 
     fn copy_link(&self) {

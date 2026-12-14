@@ -468,7 +468,7 @@ mod tests {
     }
 
     fn shares_copy_json() -> &'static str {
-        r#""copy":{"explanation":"e","labelField":"Label","passwordField":"Password","passwordHint":"h","create":"Create link","creating":"Creating…","createAnother":"Create another","shareLink":"Link","sharePassword":"Password","sharedLinksTitle":"Shared links","sharedLinksEmpty":"None","passwordProtected":"Password protected","updating":"Updating…","linkCopied":"Link copied","passwordCopied":"Password copied","revoke":{"title":"Revoke?","message":"m","confirmLabel":"Revoke"},"rename":{"title":"Rename","fieldLabel":"Label","confirmLabel":"Save"},"sharedVersionTitle":"Shared version","loadingSharedVersion":"Loading…"}"#
+        r#""copy":{"explanation":"e","labelField":"Label","passwordField":"Password","passwordHint":"h","autoUpdateField":"Keep up to date","autoUpdateHint":"a","keptUpToDate":"Kept up to date","notUpToDate":"Not up to date","create":"Create link","creating":"Creating…","createAnother":"Create another","shareLink":"Link","sharePassword":"Password","sharedLinksTitle":"Shared links","sharedLinksEmpty":"None","passwordProtected":"Password protected","updating":"Updating…","linkCopied":"Link copied","passwordCopied":"Password copied","revoke":{"title":"Revoke?","message":"m","confirmLabel":"Revoke"},"rename":{"title":"Rename","fieldLabel":"Label","confirmLabel":"Save"},"sharedVersionTitle":"Shared version","loadingSharedVersion":"Loading…"}"#
     }
 
     #[test]
@@ -488,6 +488,9 @@ mod tests {
         assert_eq!(changed.copy.shared_links_title, "Shared links");
         assert_eq!(changed.copy.revoke.confirm_label, "Revoke");
         assert_eq!(changed.copy.rename.field_label, "Label");
+        assert_eq!(changed.copy.auto_update_field, "Keep up to date");
+        assert_eq!(changed.copy.kept_up_to_date, "Kept up to date");
+        assert_eq!(changed.copy.not_up_to_date, "Not up to date");
         payload_round_trip(&changed);
     }
 
@@ -496,19 +499,22 @@ mod tests {
         let text = format!(
             r#"{{"kind":"event","event":"sharesChanged","payload":{{"shares":[{{
               "id":"g1","title":"For Sam","label":"For Sam","date":"Shared today",
-              "passwordProtected":true,"link":"https://example.test/s#k","password":"hunter2",
+              "passwordProtected":true,"autoUpdate":false,"autoUpdateFailure":null,
+              "link":"https://example.test/s#k","password":"hunter2",
               "notePath":["Welcome"],"menuLabel":"Share actions for For Sam",
               "actions":[
                 {{"id":"copy-link","label":"Copy link","disabled":false,"destructive":false}},
                 {{"id":"copy-password","label":"Copy password","disabled":false,"destructive":false}},
                 {{"id":"update","label":"Update","disabled":true,"destructive":false}},
+                {{"id":"auto-update-on","label":"Keep up to date","disabled":false,"destructive":false}},
                 {{"id":"view","label":"View","disabled":false,"destructive":false}},
                 {{"id":"open","label":"Open note","disabled":false,"destructive":false}},
                 {{"id":"rename","label":"Rename","disabled":false,"destructive":false}},
                 {{"id":"revoke","label":"Revoke","disabled":false,"destructive":true}}]}},
               {{"id":"g2","title":"Gone","label":null,"date":"Shared today",
-              "passwordProtected":false,"link":"l","password":null,"notePath":null,
-              "menuLabel":"m","actions":[]}}],
+              "passwordProtected":false,"autoUpdate":true,"autoUpdateFailure":"The network failed",
+              "link":"l","password":null,"notePath":null,"menuLabel":"m","actions":[
+                {{"id":"auto-update-off","label":"Stop keeping up to date","disabled":false,"destructive":false}}]}}],
               "unreadable":"Some links could not be read","updatingId":"g1",{}}}}}"#,
             shares_copy_json()
         );
@@ -534,6 +540,7 @@ mod tests {
                 ShareActionId::CopyLink,
                 ShareActionId::CopyPassword,
                 ShareActionId::Update,
+                ShareActionId::AutoUpdateOn,
                 ShareActionId::View,
                 ShareActionId::Open,
                 ShareActionId::Rename,
@@ -541,7 +548,15 @@ mod tests {
             ]
         );
         assert!(row.actions[2].disabled);
-        assert!(row.actions[6].destructive);
+        assert!(row.actions[7].destructive);
+        assert!(!row.auto_update);
+        assert_eq!(row.auto_update_failure, None);
+        assert!(other.auto_update);
+        assert_eq!(
+            other.auto_update_failure.as_deref(),
+            Some("The network failed")
+        );
+        assert_eq!(other.actions[0].id, ShareActionId::AutoUpdateOff);
         assert_eq!(other.password, None);
         assert_eq!(other.note_path, None);
         assert_eq!(other.label, None);

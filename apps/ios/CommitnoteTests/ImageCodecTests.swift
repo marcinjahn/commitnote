@@ -267,7 +267,7 @@ final class ImageCodecTests: RuntimeTestCase {
         XCTAssertEqual(decoded.height, expected.height)
 
         let outcome = try await runtime.send(
-            ShareCreate(path: ["Welcome"], password: "", label: "Photo")
+            ShareCreate(path: ["Welcome"], password: "", label: "Photo", autoUpdate: false)
         ).outcome
         guard case .created = outcome else {
             return XCTFail("The share was not created: \(outcome)")

@@ -72,6 +72,7 @@ object CoreCommands {
     val shareForm = command<PathParams, ShareFormResult>("share.form")
     val shareCreate = command<ShareCreateParams, ShareCreateResult>("share.create")
     val shareUpdate = command<ShareIdParams, Empty>("share.update")
+    val shareSetAutoUpdate = command<ShareAutoUpdateParams, Empty>("share.setAutoUpdate")
     val shareRename = command<ShareRenameParams, ShareRenameResult>("share.rename")
     val shareRevoke = command<ShareIdParams, Empty>("share.revoke")
     val shareSharedVersion = command<ShareIdParams, ShareSharedVersionResult>("share.sharedVersion")
@@ -171,6 +172,7 @@ object CoreCommands {
             shareForm,
             shareCreate,
             shareUpdate,
+            shareSetAutoUpdate,
             shareRename,
             shareRevoke,
             shareSharedVersion,

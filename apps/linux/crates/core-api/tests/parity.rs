@@ -126,6 +126,7 @@ fn typed_commands_are_declared_in_typescript() {
         ShareForm::NAME,
         ShareCreate::NAME,
         ShareUpdate::NAME,
+        ShareSetAutoUpdate::NAME,
         ShareRename::NAME,
         ShareRevoke::NAME,
         ShareSharedVersion::NAME,

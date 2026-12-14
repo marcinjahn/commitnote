@@ -2,8 +2,8 @@ use commitnote_core_api::Secret;
 use commitnote_core_api::commands::{
     ShareCopy, ShareCreate, ShareCreateOutcome, ShareCreateParams, ShareForm, ShareFormParams,
     ShareRename, ShareRenameOutcome, ShareRenameParams, ShareRevoke, ShareRevokeParams,
-    ShareRowView, ShareSharedVersion, ShareSharedVersionParams, ShareUpdate, ShareUpdateParams,
-    SharedVersionOutcome,
+    ShareRowView, ShareSetAutoUpdate, ShareSetAutoUpdateParams, ShareSharedVersion,
+    ShareSharedVersionParams, ShareUpdate, ShareUpdateParams, SharedVersionOutcome,
 };
 use commitnote_core_api::events::SharesChanged;
 use glib::prelude::*;
@@ -55,12 +55,14 @@ impl AppModel {
         path: Vec<String>,
         password: Secret,
         label: String,
+        auto_update: bool,
     ) -> Result<ShareCreateOutcome, UserError> {
         self.flush_edits().await;
         self.request::<ShareCreate>(ShareCreateParams {
             path,
             password,
             label,
+            auto_update,
         })
         .await
         .map(|result| result.outcome)
@@ -70,6 +72,18 @@ impl AppModel {
     pub async fn update_share(&self, id: String) {
         if let Err(error) = self.request::<ShareUpdate>(ShareUpdateParams { id }).await {
             self.report_error(&failed("could not update a share", error));
+        }
+    }
+
+    pub async fn set_share_auto_update(&self, id: String, auto_update: bool) {
+        if let Err(error) = self
+            .request::<ShareSetAutoUpdate>(ShareSetAutoUpdateParams { id, auto_update })
+            .await
+        {
+            self.report_error(&failed(
+                "could not change the automatic updates of a share",
+                error,
+            ));
         }
     }
 
@@ -119,6 +133,7 @@ mod tests {
     use std::rc::Rc;
 
     use commitnote_core_api::Command;
+    use commitnote_core_api::commands::ShareActionId;
     use commitnote_core_api::fake::{FakeSaveNote, FakeSaveNoteParams};
     use commitnote_core_api::shapes::TreeNode;
 
@@ -157,7 +172,7 @@ mod tests {
 
     async fn share_welcome(model: &AppModel) -> ShareRowView {
         let outcome = model
-            .create_share(welcome(), Secret::new(PASSWORD), LABEL.to_owned())
+            .create_share(welcome(), Secret::new(PASSWORD), LABEL.to_owned(), false)
             .await
             .expect("the share command is answered");
         assert!(matches!(outcome, ShareCreateOutcome::Created { .. }));
@@ -230,7 +245,7 @@ mod tests {
             });
 
             let outcome = model
-                .create_share(welcome(), Secret::new(PASSWORD), LABEL.to_owned())
+                .create_share(welcome(), Secret::new(PASSWORD), LABEL.to_owned(), false)
                 .await
                 .expect("the share command is answered");
 
@@ -268,7 +283,7 @@ mod tests {
             let model = &session.model;
 
             let outcome = model
-                .create_share(welcome(), Secret::new(""), String::new())
+                .create_share(welcome(), Secret::new(""), String::new(), false)
                 .await
                 .expect("the share command is answered");
 
@@ -325,6 +340,7 @@ mod tests {
             welcome(),
             Secret::new(PASSWORD),
             LABEL.to_owned(),
+            false,
         ));
 
         assert!(matches!(outcome, Ok(ShareCreateOutcome::Created { .. })));
@@ -428,6 +444,68 @@ mod tests {
                     .iter()
                     .any(|notice| !notice.message.is_empty())
             );
+        });
+    }
+
+    fn action_ids(row: &ShareRowView) -> Vec<ShareActionId> {
+        row.actions.iter().map(|action| action.id).collect()
+    }
+
+    #[test]
+    fn a_share_created_to_be_kept_up_to_date_offers_no_manual_update() {
+        run(|| async {
+            let session = ready_session().await;
+            let model = &session.model;
+
+            let outcome = model
+                .create_share(welcome(), Secret::new(""), String::new(), true)
+                .await
+                .expect("the share command is answered");
+
+            assert!(matches!(outcome, ShareCreateOutcome::Created { .. }));
+            let row = first_row(model);
+            assert!(row.auto_update);
+            assert_eq!(row.auto_update_failure, None);
+            let ids = action_ids(&row);
+            assert!(ids.contains(&ShareActionId::AutoUpdateOff));
+            assert!(!ids.contains(&ShareActionId::Update));
+            assert!(!ids.contains(&ShareActionId::AutoUpdateOn));
+        });
+    }
+
+    #[test]
+    fn automatic_updates_turn_on_and_off_with_a_core_notice() {
+        run(|| async {
+            let session = ready_session().await;
+            let model = &session.model;
+            let row = share_welcome(model).await;
+            assert!(!row.auto_update);
+            assert!(action_ids(&row).contains(&ShareActionId::AutoUpdateOn));
+            let notices = record_notices(model);
+
+            model.set_share_auto_update(row.id.clone(), true).await;
+
+            session
+                .wait_until("the share to be kept up to date", |model| {
+                    let row = first_row(model);
+                    row.auto_update && !action_ids(&row).contains(&ShareActionId::Update)
+                })
+                .await;
+            session
+                .wait_until("the notice", |_| notices.borrow().len() == 1)
+                .await;
+
+            model.set_share_auto_update(row.id, false).await;
+
+            session
+                .wait_until("the manual update to be back", |model| {
+                    let row = first_row(model);
+                    !row.auto_update && action_ids(&row).contains(&ShareActionId::Update)
+                })
+                .await;
+            session
+                .wait_until("the second notice", |_| notices.borrow().len() == 2)
+                .await;
         });
     }
 

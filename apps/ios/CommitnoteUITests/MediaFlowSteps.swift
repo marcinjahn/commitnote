@@ -216,9 +216,11 @@ extension XCTestCase {
 
     @discardableResult
     func createShare(
-        label: String, password: String, in app: XCUIApplication,
+        label: String, password: String, keptUpToDate: Bool = false, in app: XCUIApplication,
         file: StaticString = #filePath, line: UInt = #line
     ) -> XCUIElement {
+        // Before the fields, whose keyboard would cover the switch.
+        if keptUpToDate { turnOnShareAutoUpdate(in: app, file: file, line: line) }
         fillField("share-label-field", with: label, in: app, file: file, line: line)
         fillField("share-password-field", with: password, in: app, file: file, line: line)
         tapRevealed(app.buttons["share-create-button"], in: app)
@@ -226,6 +228,22 @@ extension XCTestCase {
         waitFor(link, timeout: 30, file: file, line: line)
         waitUntil(link, NSPredicate(format: "label BEGINSWITH %@", MediaSample.linkPrefix), file: file, line: line)
         return link
+    }
+
+    func turnOnShareAutoUpdate(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let toggle = app.switches["share-auto-update-toggle"]
+        waitFor(toggle, file: file, line: line)
+        scrollToReveal(toggle, in: app)
+        for _ in 0..<3 where !isOn(toggle) {
+            let knob = toggle.switches.firstMatch
+            if knob.exists {
+                knob.tap()
+            } else {
+                toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+            }
+            if poll(timeout: 10, until: { self.isOn(toggle) }) { break }
+        }
+        XCTAssertTrue(isOn(toggle), "The share is set to be kept up to date", file: file, line: line)
     }
 
     func closeShareScreen(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {

@@ -14,6 +14,7 @@ struct ShareScreen: View {
     @State private var title: String?
     @State private var label = ""
     @State private var password = ""
+    @State private var autoUpdate = false
     @State private var creating = false
     @State private var result: Result?
     @State private var linkButtonFrame: CGRect?
@@ -88,6 +89,15 @@ struct ShareScreen: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle(copy.autoUpdateField, isOn: $autoUpdate)
+                    .disabled(creating)
+                    .accessibilityValue(autoUpdate ? "on" : "off")
+                    .accessibilityIdentifier("share-auto-update-toggle")
+                Text(copy.autoUpdateHint)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             if case .error(let parts) = result {
                 Text(attributed(parts))
                     .foregroundStyle(.red)
@@ -127,6 +137,7 @@ struct ShareScreen: View {
             result = nil
             label = ""
             self.password = ""
+            autoUpdate = false
         }
         .accessibilityIdentifier("share-create-another")
     }
@@ -149,7 +160,8 @@ struct ShareScreen: View {
         guard !creating else { return }
         creating = true
         Task {
-            let outcome = await model.createShare(path: path, password: password, label: label)
+            let outcome = await model.createShare(
+                path: path, password: password, label: label, autoUpdate: autoUpdate)
             creating = false
             switch outcome {
             case .created(let link, let sharePassword):

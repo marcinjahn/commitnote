@@ -25,9 +25,23 @@ struct ShareRow: View {
                     Text(copy.updating)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                } else if let failure = row.autoUpdateFailure {
+                    Label(copy.notUpToDate, systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .accessibilityIdentifier("share-row-not-up-to-date")
+                    Text(failure)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
             Spacer(minLength: 0)
+            if row.autoUpdate {
+                Image(systemName: "arrow.triangle.2.circlepath")
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(copy.keptUpToDate)
+                    .accessibilityIdentifier("share-row-kept-up-to-date")
+            }
             if row.passwordProtected {
                 Image(systemName: "lock")
                     .foregroundStyle(.secondary)
@@ -86,6 +100,8 @@ struct ShareRow: View {
         case .copyLink: model.copyShareLink(row)
         case .copyPassword: model.copySharePassword(row)
         case .update: model.updateShare(id: row.id)
+        case .autoUpdateOn: model.setShareAutoUpdate(id: row.id, to: true)
+        case .autoUpdateOff: model.setShareAutoUpdate(id: row.id, to: false)
         case .view: onViewSharedVersion(row)
         case .open: model.openSharedNote(row)
         case .rename: renaming = true

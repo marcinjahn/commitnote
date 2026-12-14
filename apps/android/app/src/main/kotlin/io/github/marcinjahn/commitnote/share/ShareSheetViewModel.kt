@@ -30,6 +30,7 @@ data class ShareForm(
     val title: String? = null,
     val label: String = "",
     val password: String = "",
+    val autoUpdate: Boolean = false,
     val creating: Boolean = false,
     val result: ShareResult? = null,
 )
@@ -56,6 +57,11 @@ class ShareSheetViewModel(
             it.copy(password = password, result = null)
         }
 
+    fun setAutoUpdate(autoUpdate: Boolean) =
+        mutableForm.update {
+            it.copy(autoUpdate = autoUpdate, result = null)
+        }
+
     fun create() {
         val current = mutableForm.value
         if (current.creating) return
@@ -63,7 +69,13 @@ class ShareSheetViewModel(
         viewModelScope.launch {
             reporting {
                 session.editor.flush()
-                val params = ShareCreateParams(path, Secret(current.password), current.label)
+                val params =
+                    ShareCreateParams(
+                        path,
+                        Secret(current.password),
+                        current.label,
+                        current.autoUpdate,
+                    )
                 val result =
                     when (val outcome = session.send(CoreCommands.shareCreate, params).outcome) {
                         is ShareCreateOutcome.Created -> {
@@ -83,7 +95,10 @@ class ShareSheetViewModel(
         }
     }
 
-    fun createAnother() = mutableForm.update { it.copy(label = "", password = "", result = null) }
+    fun createAnother() =
+        mutableForm.update {
+            it.copy(label = "", password = "", autoUpdate = false, result = null)
+        }
 
     /** Clears the form for the next time the sheet opens. */
     fun reset() = mutableForm.update { ShareForm(title = it.title) }

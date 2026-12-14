@@ -1,5 +1,5 @@
 public enum NativeCoreAPIVersion {
-    public static let current = 11
+    public static let current = 12
 }
 
 public protocol NativeCoreCommand: Encodable, Sendable {
@@ -670,10 +670,12 @@ public struct ShareCreate: NativeCoreCommand {
     public var path: [String]
     public var password: String
     public var label: String
-    public init(path: [String], password: String, label: String) {
+    public var autoUpdate: Bool
+    public init(path: [String], password: String, label: String, autoUpdate: Bool) {
         self.path = path
         self.password = password
         self.label = label
+        self.autoUpdate = autoUpdate
     }
 }
 
@@ -683,6 +685,17 @@ public struct ShareUpdate: NativeCoreCommand {
     public var id: String
     public init(id: String) {
         self.id = id
+    }
+}
+
+public struct ShareSetAutoUpdate: NativeCoreCommand {
+    public static let name = "share.setAutoUpdate"
+    public typealias Result = Empty
+    public var id: String
+    public var autoUpdate: Bool
+    public init(id: String, autoUpdate: Bool) {
+        self.id = id
+        self.autoUpdate = autoUpdate
     }
 }
 
@@ -837,6 +850,7 @@ public enum NativeCoreCommands {
         ShareForm.name,
         ShareCreate.name,
         ShareUpdate.name,
+        ShareSetAutoUpdate.name,
         ShareRename.name,
         ShareRevoke.name,
         ShareSharedVersion.name,

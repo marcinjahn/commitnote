@@ -2,7 +2,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::secret::Secret;
 
-empty_shape!(ShareUpdateResult, ShareRevokeResult);
+empty_shape!(
+    ShareUpdateResult,
+    ShareSetAutoUpdateResult,
+    ShareRevokeResult
+);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -10,6 +14,8 @@ pub enum ShareActionId {
     CopyLink,
     CopyPassword,
     Update,
+    AutoUpdateOn,
+    AutoUpdateOff,
     View,
     Open,
     Rename,
@@ -32,6 +38,8 @@ pub struct ShareRowView {
     pub label: Option<String>,
     pub date: String,
     pub password_protected: bool,
+    pub auto_update: bool,
+    pub auto_update_failure: Option<String>,
     pub link: String,
     pub password: Option<Secret>,
     pub note_path: Option<Vec<String>>,
@@ -44,6 +52,8 @@ impl std::fmt::Debug for ShareRowView {
         f.debug_struct("ShareRowView")
             .field("id", &self.id)
             .field("password_protected", &self.password_protected)
+            .field("auto_update", &self.auto_update)
+            .field("auto_update_failure", &self.auto_update_failure)
             .field("password", &self.password)
             .field("link", &"<redacted>")
             .field("actions", &self.actions)
@@ -74,6 +84,10 @@ pub struct ShareCopy {
     pub label_field: String,
     pub password_field: String,
     pub password_hint: String,
+    pub auto_update_field: String,
+    pub auto_update_hint: String,
+    pub kept_up_to_date: String,
+    pub not_up_to_date: String,
     pub create: String,
     pub creating: String,
     pub create_another: String,
@@ -168,6 +182,7 @@ pub struct ShareCreateParams {
     pub path: Vec<String>,
     pub password: Secret,
     pub label: String,
+    pub auto_update: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -180,6 +195,13 @@ pub struct ShareCreateResult {
 #[serde(rename_all = "camelCase")]
 pub struct ShareUpdateParams {
     pub id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShareSetAutoUpdateParams {
+    pub id: String,
+    pub auto_update: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -225,6 +247,12 @@ command!(
     "share.update",
     ShareUpdateParams,
     ShareUpdateResult
+);
+command!(
+    ShareSetAutoUpdate,
+    "share.setAutoUpdate",
+    ShareSetAutoUpdateParams,
+    ShareSetAutoUpdateResult
 );
 command!(
     ShareRename,

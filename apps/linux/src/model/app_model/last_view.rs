@@ -994,7 +994,7 @@ mod tests {
                 .model
                 .testing_send(
                     "share.create",
-                    serde_json::json!({ "path": roadmap, "password": "", "label": "" }),
+                    serde_json::json!({ "path": roadmap, "password": "", "label": "", "autoUpdate": false }),
                 )
                 .await
                 .expect("the share is created");

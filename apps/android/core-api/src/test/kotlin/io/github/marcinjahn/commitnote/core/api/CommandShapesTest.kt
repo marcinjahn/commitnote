@@ -348,6 +348,25 @@ class CommandShapesTest {
     }
 
     @Test
+    fun `share commands encode the automatic update choice`() {
+        assertEquals(
+            """{"id":1,"command":"share.create","params":{"path":["Plan"],"password":"pw","label":"For Sam","autoUpdate":true}}""",
+            CoreCommands.shareCreate.encodeRequest(
+                1,
+                ShareCreateParams(listOf("Plan"), Secret("pw"), "For Sam", autoUpdate = true),
+            ),
+        )
+        assertEquals(
+            """{"id":2,"command":"share.setAutoUpdate","params":{"id":"s1","autoUpdate":false}}""",
+            CoreCommands.shareSetAutoUpdate.encodeRequest(
+                2,
+                ShareAutoUpdateParams("s1", autoUpdate = false),
+            ),
+        )
+        assertEquals(Empty, CoreCommands.shareSetAutoUpdate.result("{}"))
+    }
+
+    @Test
     fun `processImage decodes an encoded and a rejected image`() {
         assertEquals(
             FakeProcessImageResult(FakeProcessedImage.Encoded("image/webp", 4, 3, "AAAA")),

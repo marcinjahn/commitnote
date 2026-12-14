@@ -47,6 +47,9 @@ import type { EmitCoreEvent } from "./commands/command-context";
 import { toCoreError } from "./core-errors";
 import { toOpenNote } from "./open-note-view";
 import { buildSharesView } from "./share-view";
+import type { ActionNotices } from "./action-notices";
+import { describeAutoUpdateFailure } from "../ui/share/share-messages";
+import { shareRowTitle } from "../ui/share/share-row-title";
 import { toTrashEntries } from "./trash-view";
 import { toTreeNodes } from "./tree-view";
 
@@ -200,12 +203,14 @@ function keepSurrogatePairs(
 export function createEngineEvents(options: {
   readonly app: AppSession;
   readonly emit: EmitCoreEvent;
+  readonly notices: ActionNotices;
   readonly now: () => number;
 }): EngineEvents {
-  const { app, emit, now } = options;
+  const { app, emit, notices, now } = options;
 
   let hooked: AutoRefresh | null = null;
   let unhook: (() => void) | null = null;
+  let unhookShareUpdates: (() => void) | null = null;
   let activeEngine: SyncEngine | null = null;
   let failureReport: AutoRefreshFailureState = INITIAL_AUTO_REFRESH_FAILURE_STATE;
   let refreshNoticeShown = false;
@@ -227,6 +232,8 @@ export function createEngineEvents(options: {
   function reset(): void {
     unhook?.();
     unhook = null;
+    unhookShareUpdates?.();
+    unhookShareUpdates = null;
     hooked = null;
     activeEngine = null;
     failureReport = INITIAL_AUTO_REFRESH_FAILURE_STATE;
@@ -265,10 +272,12 @@ export function createEngineEvents(options: {
   }
 
   function emitShares(running: NativeRunningApp, state: SyncEngineState): void {
+    const autoUpdates = running.services.shareAutoUpdater.getState();
     const payload = buildSharesView({
       shares: state.shares,
       tree: state.workingTree,
-      updatingId: updatingShareId,
+      updatingId: updatingShareId ?? autoUpdates.updatingId,
+      autoUpdateFailures: autoUpdates.failures,
       forgeId: running.session.coordinates.forge,
       linkBase: app.ports.navigation.shareLinkBase(),
     });
@@ -278,11 +287,39 @@ export function createEngineEvents(options: {
     emit("sharesChanged", payload);
   }
 
+  function followShareUpdates(running: NativeRunningApp): () => void {
+    const updater = running.services.shareAutoUpdater;
+    let failures = updater.getState().failures;
+    return updater.subscribe((next) => {
+      const previous = failures;
+      failures = next.failures;
+      const state = running.engine.getState();
+      for (const [id, failure] of next.failures) {
+        if (failure.retrying || previous.get(id) === failure) continue;
+        const entry = state.shares?.entries.get(id);
+        if (entry === undefined) continue;
+        notices.show(
+          running,
+          "share",
+          "error",
+          describeAutoUpdateFailure(
+            shareRowTitle(entry).title,
+            failure.error,
+            running.session.coordinates.forge,
+          ),
+        );
+      }
+      emitShares(running, state);
+    });
+  }
+
   function attach(running: NativeRunningApp): void {
     activeEngine = running.engine;
     if (hooked === running.autoRefresh) return;
     emitShares(running, running.engine.getState());
     unhook?.();
+    unhookShareUpdates?.();
+    unhookShareUpdates = followShareUpdates(running);
     hooked = running.autoRefresh;
     unhook = running.autoRefresh.onRefreshed((error) => {
       const { state, action } = autoRefreshFailureReport(failureReport, {

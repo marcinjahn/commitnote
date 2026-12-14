@@ -844,7 +844,12 @@ async function imagesCheck(bundle: vm.Script): Promise<string> {
 
     const { outcome: shared } = await core.send<{
       outcome: { kind: string };
-    }>("share.create", { path: whiteboard, password: "", label: "" });
+    }>("share.create", {
+      path: whiteboard,
+      password: "",
+      label: "",
+      autoUpdate: false,
+    });
     if (shared.kind !== "created") {
       throw new Error(`share.create returned ${shared.kind}`);
     }

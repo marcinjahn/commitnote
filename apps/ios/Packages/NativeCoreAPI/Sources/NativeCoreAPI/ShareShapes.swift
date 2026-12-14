@@ -2,6 +2,8 @@ public enum ShareActionID: String, Codable, Equatable, Sendable {
     case copyLink = "copy-link"
     case copyPassword = "copy-password"
     case update
+    case autoUpdateOn = "auto-update-on"
+    case autoUpdateOff = "auto-update-off"
     case view
     case open
     case rename
@@ -28,6 +30,8 @@ public struct ShareRowView: Codable, Equatable, Sendable, Identifiable {
     public var label: String?
     public var date: String
     public var passwordProtected: Bool
+    public var autoUpdate: Bool
+    public var autoUpdateFailure: String?
     public var link: String
     public var password: String?
     public var notePath: [String]?
@@ -36,14 +40,16 @@ public struct ShareRowView: Codable, Equatable, Sendable, Identifiable {
 
     public init(
         id: String, title: String, label: String?, date: String, passwordProtected: Bool,
-        link: String, password: String?, notePath: [String]?, menuLabel: String,
-        actions: [ShareActionView]
+        autoUpdate: Bool, autoUpdateFailure: String?, link: String, password: String?,
+        notePath: [String]?, menuLabel: String, actions: [ShareActionView]
     ) {
         self.id = id
         self.title = title
         self.label = label
         self.date = date
         self.passwordProtected = passwordProtected
+        self.autoUpdate = autoUpdate
+        self.autoUpdateFailure = autoUpdateFailure
         self.link = link
         self.password = password
         self.notePath = notePath
@@ -52,7 +58,8 @@ public struct ShareRowView: Codable, Equatable, Sendable, Identifiable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, title, label, date, passwordProtected, link, password, notePath, menuLabel, actions
+        case id, title, label, date, passwordProtected, autoUpdate, autoUpdateFailure, link, password
+        case notePath, menuLabel, actions
     }
 
     public init(from decoder: Decoder) throws {
@@ -62,6 +69,8 @@ public struct ShareRowView: Codable, Equatable, Sendable, Identifiable {
         label = try container.decodeIfPresent(String.self, forKey: .label)
         date = try container.decode(String.self, forKey: .date)
         passwordProtected = try container.decode(Bool.self, forKey: .passwordProtected)
+        autoUpdate = try container.decode(Bool.self, forKey: .autoUpdate)
+        autoUpdateFailure = try container.decodeIfPresent(String.self, forKey: .autoUpdateFailure)
         link = try container.decode(String.self, forKey: .link)
         password = try container.decodeIfPresent(String.self, forKey: .password)
         notePath = try container.decodeIfPresent([String].self, forKey: .notePath)
@@ -76,6 +85,8 @@ public struct ShareRowView: Codable, Equatable, Sendable, Identifiable {
         try container.encode(label, forKey: .label)
         try container.encode(date, forKey: .date)
         try container.encode(passwordProtected, forKey: .passwordProtected)
+        try container.encode(autoUpdate, forKey: .autoUpdate)
+        try container.encode(autoUpdateFailure, forKey: .autoUpdateFailure)
         try container.encode(link, forKey: .link)
         try container.encode(password, forKey: .password)
         try container.encode(notePath, forKey: .notePath)
@@ -113,6 +124,10 @@ public struct ShareCopy: Codable, Equatable, Sendable {
     public var labelField: String
     public var passwordField: String
     public var passwordHint: String
+    public var autoUpdateField: String
+    public var autoUpdateHint: String
+    public var keptUpToDate: String
+    public var notUpToDate: String
     public var create: String
     public var creating: String
     public var createAnother: String
@@ -131,6 +146,7 @@ public struct ShareCopy: Codable, Equatable, Sendable {
 
     public init(
         explanation: String, labelField: String, passwordField: String, passwordHint: String,
+        autoUpdateField: String, autoUpdateHint: String, keptUpToDate: String, notUpToDate: String,
         create: String, creating: String, createAnother: String, shareLink: String,
         sharePassword: String, sharedLinksTitle: String, sharedLinksEmpty: String,
         passwordProtected: String, updating: String, linkCopied: String, passwordCopied: String,
@@ -141,6 +157,10 @@ public struct ShareCopy: Codable, Equatable, Sendable {
         self.labelField = labelField
         self.passwordField = passwordField
         self.passwordHint = passwordHint
+        self.autoUpdateField = autoUpdateField
+        self.autoUpdateHint = autoUpdateHint
+        self.keptUpToDate = keptUpToDate
+        self.notUpToDate = notUpToDate
         self.create = create
         self.creating = creating
         self.createAnother = createAnother

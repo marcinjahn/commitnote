@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -58,6 +60,14 @@ fun rememberShareActions(
 
             ShareActionId.UPDATE -> {
                 viewModel.update(row)
+            }
+
+            ShareActionId.AUTO_UPDATE_ON -> {
+                viewModel.setAutoUpdate(row, autoUpdate = true)
+            }
+
+            ShareActionId.AUTO_UPDATE_OFF -> {
+                viewModel.setAutoUpdate(row, autoUpdate = false)
             }
 
             ShareActionId.VIEW -> {
@@ -115,7 +125,10 @@ fun ShareDialogs(
     }
 }
 
-/** One share: what it is, whether it is protected, and a menu of what can be done to it. */
+/**
+ * One share: what it is, whether it is protected or follows its note, and a menu of what can be
+ * done to it.
+ */
 @Composable
 fun ShareRow(
     row: ShareRowView,
@@ -132,7 +145,24 @@ fun ShareRow(
         modifier = modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp),
     ) {
         Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
-            Text(row.label ?: row.title, style = MaterialTheme.typography.bodyLarge)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    row.label ?: row.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (row.autoUpdate) {
+                    Icon(
+                        Icons.Filled.Sync,
+                        copy.keptUpToDate,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp).testTag("share-kept-up-to-date"),
+                    )
+                }
+            }
             if (row.label != null) {
                 Text(
                     row.title,
@@ -145,7 +175,18 @@ fun ShareRow(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (updating) Progress(copy.updating)
+            if (updating) {
+                Progress(copy.updating)
+            } else {
+                row.autoUpdateFailure?.let { failure ->
+                    Text(
+                        "${copy.notUpToDate} · $failure",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.testTag("share-not-up-to-date"),
+                    )
+                }
+            }
         }
         Column {
             IconButton(

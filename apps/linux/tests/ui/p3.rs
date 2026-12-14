@@ -2113,7 +2113,8 @@ fn open_note_follows_move(h: &mut Harness) -> Result<(), String> {
 
 fn create_share(h: &Harness, target: &[&str]) -> Result<(), String> {
     let model = h.model()?;
-    let params = serde_json::json!({ "path": target, "password": "", "label": "" });
+    let params =
+        serde_json::json!({ "path": target, "password": "", "label": "", "autoUpdate": false });
     let response = h
         .run(
             "creating a share",

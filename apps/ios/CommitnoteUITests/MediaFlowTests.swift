@@ -107,6 +107,25 @@ final class MediaFlowTests: XCTestCase {
         waitFor(app.element("shared-links-empty"), timeout: 30)
     }
 
+    func testShareKeptUpToDate() {
+        let app = openNotes()
+        openWelcome(in: app)
+        openShareScreen(in: app)
+        createShare(label: "Live notes", password: "pw-1234", keptUpToDate: true, in: app)
+        closeShareScreen(in: app)
+
+        openSharedLinks(in: app)
+        let row = shareRow(containing: "Live notes", in: app)
+        waitFor(row, timeout: 30)
+        let marker = row.descendants(matching: .any).matching(identifier: "share-row-kept-up-to-date").firstMatch
+        waitFor(marker, timeout: 30)
+        XCTAssertEqual(marker.label, "Kept up to date")
+
+        chooseShareAction(
+            "auto-update-off", label: "Stop keeping up to date", on: row, in: app, until: { !marker.exists })
+        chooseShareAction("auto-update-on", label: "Keep up to date", on: row, in: app, until: { marker.exists })
+    }
+
     func testSharePermissionError() {
         let app = openNotes()
         useTestingMenu("testing-share-permission", in: app)

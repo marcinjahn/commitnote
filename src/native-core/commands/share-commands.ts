@@ -1,6 +1,8 @@
 import { readSharedVersion } from "../../app/shared-version";
 import { findWorkingNode } from "../../sync/working-tree";
 import {
+  AUTO_UPDATE_OFF_TEXT,
+  AUTO_UPDATE_ON_TEXT,
   describeShareError,
   describeShareUpdate,
   LINK_REVOKED_TEXT,
@@ -12,6 +14,7 @@ import type { CoreCommands } from "../api";
 import type { AppSession, NativeRunningApp } from "../app-session";
 import type { EngineEvents } from "../engine-events";
 import {
+  booleanParam,
   invalidParams,
   notReady,
   pathParam,
@@ -55,11 +58,13 @@ export function createShareCommands(context: {
       const path = pathParam(params, "path");
       const password = stringParam(params, "password");
       const label = stringParam(params, "label");
+      const autoUpdate = booleanParam(params, "autoUpdate");
       const owner = running();
       const result = await owner.services.shareService.createShare({
         path,
         password,
         label,
+        autoUpdate,
       });
       if (result.ok) {
         return {
@@ -91,6 +96,34 @@ export function createShareCommands(context: {
         }
       } finally {
         if (app.current() === owner) events.setUpdatingShare(null);
+      }
+      return {};
+    },
+
+    async "share.setAutoUpdate"(
+      params,
+    ): Promise<Result<"share.setAutoUpdate">> {
+      const id = stringParam(params, "id");
+      const autoUpdate = booleanParam(params, "autoUpdate");
+      const owner = running();
+      const result = owner.services.shareService.setShareAutoUpdate(
+        id,
+        autoUpdate,
+      );
+      if (result.ok) {
+        notices.show(
+          owner,
+          "share",
+          "success",
+          autoUpdate ? AUTO_UPDATE_ON_TEXT : AUTO_UPDATE_OFF_TEXT,
+        );
+      } else {
+        notices.show(
+          owner,
+          "share",
+          "error",
+          messageText(describeShareError(result.error, forgeOf(owner))),
+        );
       }
       return {};
     },

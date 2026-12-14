@@ -46,6 +46,7 @@ import io.github.marcinjahn.commitnote.ui.Heading
 import io.github.marcinjahn.commitnote.ui.Progress
 import io.github.marcinjahn.commitnote.ui.SecretField
 import io.github.marcinjahn.commitnote.ui.ShowMessages
+import io.github.marcinjahn.commitnote.ui.SwitchRow
 
 /** The bottom sheet that shares the note at [path] and lists the links it already has. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -173,6 +174,14 @@ private fun ShareForm(
                 copy.passwordHint,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SwitchRow(
+                label = copy.autoUpdateField,
+                supporting = copy.autoUpdateHint,
+                checked = form.autoUpdate,
+                tag = "share-auto-update",
+                onCheckedChange = viewModel::setAutoUpdate,
+                enabled = !form.creating,
             )
             (result as? ShareResult.Failed)?.let { FailureMessage(it.parts) }
             Button(

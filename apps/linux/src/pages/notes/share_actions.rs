@@ -70,6 +70,8 @@ impl ShareActions {
                 let (model, id) = (self.model.clone(), share.id.clone());
                 glib::spawn_future_local(async move { model.update_share(id).await });
             }
+            ShareActionId::AutoUpdateOn => self.set_auto_update(share, true),
+            ShareActionId::AutoUpdateOff => self.set_auto_update(share, false),
             ShareActionId::View => self.show_shared_version(share, &copy),
             ShareActionId::Open => {
                 if let Some(path) = &share.note_path {
@@ -84,6 +86,11 @@ impl ShareActions {
                 share_prompts::revoke(&self.dialog, &self.model, share, &copy);
             }
         }
+    }
+
+    fn set_auto_update(&self, share: &ShareRowView, auto_update: bool) {
+        let (model, id) = (self.model.clone(), share.id.clone());
+        glib::spawn_future_local(async move { model.set_share_auto_update(id, auto_update).await });
     }
 
     fn show_shared_version(&self, share: &ShareRowView, copy: &ShareCopy) {
