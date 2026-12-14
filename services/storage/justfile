@@ -28,7 +28,8 @@ check:
 test *args:
     cargo test --locked -p storage-core -p storage-tests "$@"
 
-# Run the Worker locally with Wrangler; needs no Cloudflare account
+# Run the Worker locally with Wrangler; needs no Cloudflare account. Local workerd has no Durable
+# Object jurisdictions, so the Worker is told to use the unscoped namespaces.
 [group('dev')]
 dev port="8787":
-    {{wrangler}} dev --ip 127.0.0.1 --port {{port}}
+    {{wrangler}} dev --ip 127.0.0.1 --port {{port}} --var LOCAL_UNSCOPED_DURABLE_OBJECTS:true

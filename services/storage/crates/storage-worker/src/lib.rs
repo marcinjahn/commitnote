@@ -3,9 +3,11 @@
 use worker::{Context, Env, Request, Response, Result, event};
 
 mod notes_repo;
+mod router;
+mod runtime_interop;
 mod share;
 
 #[event(fetch)]
-async fn fetch(_req: Request, _env: Env, _ctx: Context) -> Result<Response> {
-    Ok(Response::from_json(&serde_json::json!({ "error": "not_found" }))?.with_status(404))
+async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
+    router::handle(req, &env).await
 }
