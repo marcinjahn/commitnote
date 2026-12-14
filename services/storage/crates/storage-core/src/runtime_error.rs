@@ -1,1 +1,66 @@
+//! Classification of errors raised by the storage runtime.
 
+use crate::error::ErrorKind;
+
+/// Maps the message of a runtime storage error to an error kind.
+///
+/// A message is [`ErrorKind::ServiceLimitReached`] when it contains `SQLITE_FULL` (the account-wide
+/// free storage is exhausted; the per-notes-repo cap is far below the per-object limit, so a full
+/// database means the account, not the notes repo) or when its lowercase form contains `exceeded`
+/// together with `limit`, `quota` or `allowance`. Anything else is [`ErrorKind::ServerError`].
+///
+/// The platform does not document the exact messages of the free plan, so these patterns must be
+/// confirmed on the deployed service.
+pub fn classify(message: &str) -> ErrorKind {
+    let lowercase = message.to_lowercase();
+    let limit_exceeded = lowercase.contains("exceeded")
+        && ["limit", "quota", "allowance"]
+            .iter()
+            .any(|word| lowercase.contains(word));
+    if message.contains("SQLITE_FULL") || limit_exceeded {
+        ErrorKind::ServiceLimitReached
+    } else {
+        ErrorKind::ServerError
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn full_database_is_a_service_limit() {
+        assert_eq!(
+            classify("database or disk is full: SQLITE_FULL"),
+            ErrorKind::ServiceLimitReached
+        );
+    }
+
+    #[test]
+    fn exceeded_limit_messages_are_a_service_limit() {
+        assert_eq!(
+            classify("Exceeded daily rows written limit"),
+            ErrorKind::ServiceLimitReached
+        );
+        assert_eq!(classify("quota exceeded"), ErrorKind::ServiceLimitReached);
+        assert_eq!(
+            classify("Free allowance has been EXCEEDED"),
+            ErrorKind::ServiceLimitReached
+        );
+    }
+
+    #[test]
+    fn exceeded_without_a_limit_word_is_a_server_error() {
+        assert_eq!(
+            classify("Exceeded the expected size"),
+            ErrorKind::ServerError
+        );
+        assert_eq!(classify("the limit is 5"), ErrorKind::ServerError);
+    }
+
+    #[test]
+    fn other_messages_are_a_server_error() {
+        assert_eq!(classify("no such table: commits"), ErrorKind::ServerError);
+        assert_eq!(classify(""), ErrorKind::ServerError);
+    }
+}
