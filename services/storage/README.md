@@ -15,13 +15,15 @@ Objects are created in the EU jurisdiction.
 
 The Worker itself is stateless: it does routing, CORS, request size checks and forwarding. The service
 stores only ciphertext, encrypted paths and public parameters, never a passphrase or a key, and it logs
-nothing about requests. The HTTP API is versioned under `/v1` and has no Cloudflare-specific semantics.
+nothing about requests. The HTTP API is versioned under `/v1` and has no Cloudflare-specific semantics;
+[`openapi.yaml`](openapi.yaml) describes it as an OpenAPI 3.1 document.
 
 ## Layout
 
 - `crates/storage-core`: runtime-independent logic, unit-tested natively.
 - `crates/storage-worker`: the Worker and the Durable Objects.
 - `crates/storage-tests`: the zero-cost configuration check and the HTTP-level tests.
+- `openapi.yaml`: the OpenAPI 3.1 description of the `/v1` HTTP API, linted by `check`.
 - `wrangler.toml`: the Worker configuration, including the plain variables.
 - `justfile`: the recipes below.
 - `scripts/test-http.sh`: starts a fresh local service for the HTTP-level tests, or runs them against a given URL.
@@ -33,7 +35,7 @@ nothing about requests. The HTTP API is versioned under `/v1` and has no Cloudfl
 - `worker-build` 0.9.0: `cargo install worker-build --version 0.9.0 --locked`. It needs the OpenSSL
   development files.
 - Node.js 22 or newer.
-- Wrangler 4.173.1, a pinned dev dependency: run `npm ci` in `services/storage/`.
+- Wrangler 4.173.1 and the Redocly CLI 2.92.0 (the OpenAPI linter), pinned dev dependencies: run `npm ci` in `services/storage/`.
 - [just](https://just.systems).
 
 The service uses Wrangler because the `cf` CLI does not support Rust Workers. `cf` is the tool for
@@ -46,7 +48,8 @@ Run the recipes from the repository root as `just -f services/storage/justfile <
 
 - `build`: bundle the Worker and validate the configuration, without contacting Cloudflare.
 - `check`: `cargo fmt` check, clippy with warnings denied, for the native crates and for the wasm
-  Worker crate.
+  Worker crate, and the Redocly lint of `openapi.yaml`, with warnings as errors. It runs offline with
+  telemetry off.
 - `test`: the `storage-core` unit tests and the zero-cost configuration check.
 - `dev [port]`: run the Worker locally in `workerd`. The default port is 8787.
 - `test-http [base-url] [-- cargo test args]`: run the HTTP-level tests. They are three test targets:

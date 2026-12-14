@@ -6,6 +6,7 @@ set positional-arguments
 export WRANGLER_SEND_METRICS := "false"
 
 wrangler := "node_modules/.bin/wrangler"
+redocly := "node_modules/.bin/redocly"
 
 [private]
 default:
@@ -16,12 +17,13 @@ default:
 build:
     {{wrangler}} deploy --dry-run --outdir dist
 
-# Check formatting and lint the native crates and the Worker (wasm) crate
+# Check formatting, lint the native crates and the Worker (wasm) crate, and lint the OpenAPI document
 [group('check')]
 check:
     cargo fmt --all --check
     cargo clippy --locked -p storage-core -p storage-tests --all-targets --all-features -- -D warnings
     cargo clippy --locked -p storage-worker --target wasm32-unknown-unknown -- -D warnings
+    REDOCLY_TELEMETRY=off REDOCLY_SUPPRESS_UPDATE_NOTICE=true {{redocly}} lint --extends recommended-strict openapi.yaml
 
 # Run the native tests: storage-core unit tests and the zero-cost configuration check
 [group('test')]

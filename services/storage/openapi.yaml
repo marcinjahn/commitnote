@@ -1,0 +1,1230 @@
+openapi: 3.1.0
+info:
+  title: commitnote storage service
+  version: 1.0.0
+  summary: HTTP API of the commitnote "Native storage" service, versioned under /v1.
+  description: |
+    The service keeps encrypted notes repos and shares. It stores only ciphertext, encrypted paths
+    and public parameters, never a passphrase or a key.
+
+    A notes repo is an append-only history of commits over a tree of files. Every file is a blob
+    addressed by a 40-character lowercase hex `blobSha`, which the client computes; the service does
+    not recompute it from the content. The head of a notes repo moves only by a commit whose
+    `parent` is the current head; otherwise the operation answers the `stale` result with status 409
+    and changes nothing.
+
+    A share is a small encrypted envelope with up to a configured number of encrypted images,
+    readable by anyone who knows its 64-character share id.
+
+    **Errors.** Every error response has the JSON body `{"error": "<code>"}` and carries nothing
+    about the request. The codes are `bad_request` (400), `unauthorized` (401), `not_found` (404),
+    `too_large` (413), `service_limit_reached` (503, with `Retry-After`), `server_error` (500) and
+    `storage_full` (507). A path that does not address an existing operation, including an
+    identifier in the wrong format and an unsupported method, answers 404 `not_found`; the service
+    never answers 405.
+
+    **Order of checks.** A request is checked in this order: the route and the identifiers in it
+    (404), the declared `Content-Length` (413 when it exceeds the maximum request body size, 400
+    when it is not a number; this applies to every operation, with or without a body), whether the
+    notes repo or share exists (404), the bearer token (401), and only then the query, the body and
+    the state (400, 413, 409, 507). Share creation is the exception: the notes repo it names is in
+    the body, so its body is checked (400, 413) before that notes repo's existence (404) and the
+    bearer token (401).
+
+    **Limits.** These are configured per deployment; the defaults are given in each place:
+    request body at most `MAX_REQUEST_BODY_BYTES` (7340032 bytes by default), stored size of one
+    notes repo at most `NOTES_REPO_STORAGE_CAP_BYTES` (200000000 bytes), images in one share at
+    most `SHARE_MAX_IMAGES` (20) and size of one share (envelope and images) at most
+    `SHARE_MAX_BYTES` (50000000 bytes). When the platform refuses a request's storage work because a
+    free daily allowance is used up, the request answers 503 `service_limit_reached`, with
+    `Retry-After`, until 00:00 UTC. When the platform's daily request allowance is used up, requests
+    do not reach the service at all: until 00:00 UTC the platform answers with its own error
+    (Cloudflare error 1027), whose status and body this document does not define.
+
+    **Tokens.** An auth token and a share write secret are 16 to 512 printable ASCII characters
+    without spaces. The service stores only their verifier, the lowercase hex SHA-256 of the token,
+    which the client sends when it creates the notes repo or the share. A request proves knowledge
+    of the token with `Authorization: Bearer <token>`; the scheme name is case-insensitive.
+
+    **CORS.** A request with an `OPTIONS` method on any path is answered by a CORS preflight with
+    status 204. The browser origins allowed are those of the `ALLOWED_ORIGINS` variable
+    (`https://commitnote.eu` by default). For an allowed `Origin`, the preflight allows the methods
+    `GET`, `POST`, `PUT` and `DELETE`, the request headers `Authorization` and `Content-Type`, and
+    caching for 86400 seconds; every other response carries `Access-Control-Allow-Origin` and
+    exposes the headers `Retry-After` and `Commitnote-Rows-Written`. Every response, including a
+    preflight, carries `Vary: Origin`. Requests without an `Origin` header, such as from native
+    apps, get only `Vary`.
+
+    **Request and response formats.** JSON bodies are `application/json`; the `Content-Type` of a
+    request is not checked. Request bodies reject unknown fields, and any malformed or missing field
+    is a 400. Blob and image bodies are raw bytes of type `application/octet-stream`.
+  license:
+    name: GPL-3.0-or-later
+    identifier: GPL-3.0-or-later
+servers:
+  - url: https://api.commitnote.eu
+    description: Production
+  - url: http://127.0.0.1:8787
+    description: Local Wrangler development server (the default port of the `dev` recipe)
+tags:
+  - name: Notes repos
+    description: Creating a notes repo and reading and writing its public parameters, files, blobs and history.
+  - name: Shares
+    description: Creating, reading, updating and deleting a share and its images.
+security:
+  - notesRepoAuthToken: []
+paths:
+  /v1/notes-repos/{notesRepoId}:
+    post:
+      operationId: createNotesRepo
+      tags: [Notes repos]
+      summary: Create a notes repo
+      description: |
+        Creates the notes repo with the given id, its public parameters, its verifier and its first
+        commit, which becomes the head and has no parent. The first commit consists of inline text
+        changes only. The client chooses the id, so it must be unguessable.
+
+        A notes repo that already exists is not changed: the answer is 409 with the `stale` result.
+        Requires no authentication.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/NotesRepoId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateNotesRepoRequest"
+      responses:
+        "201":
+          description: The notes repo was created.
+          headers:
+            Commitnote-Rows-Written:
+              $ref: "#/components/headers/CommitnoteRowsWritten"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommitOk"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Stale"
+        "413":
+          $ref: "#/components/responses/TooLarge"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/ServiceLimitReached"
+        "507":
+          $ref: "#/components/responses/StorageFull"
+  /v1/notes-repos/{notesRepoId}/public-parameters:
+    get:
+      operationId: getPublicParameters
+      tags: [Notes repos]
+      summary: Read the public parameters
+      description: |
+        Returns the public parameters a client needs to derive its keys from a passphrase. Requires
+        no authentication.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/NotesRepoId"
+      responses:
+        "200":
+          description: The public parameters of the notes repo.
+          headers:
+            Commitnote-Rows-Written:
+              $ref: "#/components/headers/CommitnoteRowsWritten"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicParametersResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/ServiceLimitReached"
+  /v1/notes-repos/{notesRepoId}/head:
+    get:
+      operationId: getHead
+      tags: [Notes repos]
+      summary: Read the head commit
+      parameters:
+        - $ref: "#/components/parameters/NotesRepoId"
+      responses:
+        "200":
+          description: The id of the head commit.
+          headers:
+            Commitnote-Rows-Written:
+              $ref: "#/components/headers/CommitnoteRowsWritten"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeadResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/ServiceLimitReached"
+  /v1/notes-repos/{notesRepoId}/tree:
+    get:
+      operationId: getTree
+      tags: [Notes repos]
+      summary: List the files of a commit
+      description: |
+        Lists the files that exist at a commit, ordered by path, one page at a time. When `nextCursor`
+        is not null, more entries follow: pass it as `cursor` to get the next page.
+
+        The query accepts only the parameters below, each at most once, and percent-decodes them as
+        `application/x-www-form-urlencoded`, so `+` stands for a space. Anything else is a 400.
+      parameters:
+        - $ref: "#/components/parameters/NotesRepoId"
+        - name: commit
+          in: query
+          required: true
+          description: The commit whose tree is listed. A commit the notes repo does not hold answers 404.
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          required: false
+          description: The `nextCursor` of the previous page. Entries with a path after it are returned.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/TreeLimit"
+      responses:
+        "200":
+          description: One page of file entries.
+          headers:
+            Commitnote-Rows-Written:
+              $ref: "#/components/headers/CommitnoteRowsWritten"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TreeResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/ServiceLimitReached"
+  /v1/notes-repos/{notesRepoId}/blobs/{blobSha}:
+    get:
+      operationId: getBlob
+      tags: [Notes repos]
+      summary: Download a blob
+      parameters:
+        - $ref: "#/components/parameters/NotesRepoId"
+        - $ref: "#/components/parameters/BlobSha"
+      responses:
+        "200":
+          description: The bytes of the blob.
+          headers:
+            Commitnote-Rows-Written:
+              $ref: "#/components/headers/CommitnoteRowsWritten"
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                contentEncoding: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/ServiceLimitReached"
+    put:
+      operationId: putBlob
+      tags: [Notes repos]
+      summary: Upload a blob
+      description: |
+        Stores the request body under `blobSha`, so that a later commit can reference it with a `put`
+        change. The service does not check that `blobSha` matches the bytes. Uploading a blob that is
+        already stored succeeds and stores nothing. A blob that no commit refers to is kept until the
+        history is replaced.
+      parameters:
+        - $ref: "#/components/parameters/NotesRepoId"
+        - $ref: "#/components/parameters/BlobSha"
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              contentEncoding: binary
+      responses:
+        "204":
+          description: The blob is stored.
+          headers:
+            Commitnote-Rows-Written:
+              $ref: "#/components/headers/CommitnoteRowsWritten"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/TooLarge"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/ServiceLimitReached"
+        "507":
+          $ref: "#/components/responses/StorageFull"
+  /v1/notes-repos/{notesRepoId}/commits:
+    post:
+      operationId: createCommit
+      tags: [Notes repos]
+      summary: Commit changes
+      description: |
+        Applies the changes on top of the head and makes the new commit the head. The commit id is
+        derived by the service from the parent, the message and the changes. A `put` change must
+        reference a blob that is already stored (400 otherwise); a `put-text` change carries its text
+        inline. Changes that alter nothing, such as deleting an absent path, are accepted. At most
+        one change may name a path.
+
+        When `parent` is not the current head, the answer is 409 with the `stale` result and nothing
+        changes. To change the passphrase, send `publicParameters` and `verifier` together; they
+        replace the stored ones in the same commit. Sending only one of them is a 400.
+      parameters:
+        - $ref: "#/components/parameters/NotesRepoId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommitRequest"
+      responses:
+        "200":
+          description: The commit was applied and is the new head.
+          headers:
+            Commitnote-Rows-Written:
+              $ref: "#/components/headers/CommitnoteRowsWritten"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommitOk"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Stale"
+        "413":
+          $ref: "#/components/responses/TooLarge"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/ServiceLimitReached"
+        "507":
+          $ref: "#/components/responses/StorageFull"
+    get:
+      operationId: listCommits
+      tags: [Notes repos]
+      summary: List the commits that changed a path
+      description: |
+        Lists, newest first, the commits that changed `path`, starting at commit `from` and going
+        back in history. A commit that changed the path is listed once. A path that was never
+        changed yields an empty page. When `nextCursor` is not null, more commits follow: pass it
+        as `cursor` to get the next page.
+
+        The query accepts only the parameters below, each at most once, and percent-decodes them as
+        `application/x-www-form-urlencoded`, so `+` stands for a space. Anything else is a 400.
+      parameters:
+        - $ref: "#/components/parameters/NotesRepoId"
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/HistoryPath"
+        - name: cursor
+          in: query
+          required: false
+          description: The `nextCursor` of the previous page, a decimal number. Any other value is a 400.
+          schema:
+            type: string
+            pattern: "^[0-9]+$"
+        - name: limit
+          in: query
+          required: false
+          description: The largest number of commits in the page, from 1 to 100.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 100
+      responses:
+        "200":
+          description: One page of commits.
+          headers:
+            Commitnote-Rows-Written:
+              $ref: "#/components/headers/CommitnoteRowsWritten"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommitsResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/ServiceLimitReached"
+  /v1/notes-repos/{notesRepoId}/commits/oldest:
+    get:
+      operationId: getOldestCommit
+      tags: [Notes repos]
+      summary: Find the oldest commit that changed a path
+      description: |
+        Returns the oldest commit at or before commit `from` that changed `path`, or a null `commit`
+        when there is none. The query accepts only `from` and `path`, each at most once, and
+        percent-decodes them as `application/x-www-form-urlencoded`. Anything else is a 400.
+      parameters:
+        - $ref: "#/components/parameters/NotesRepoId"
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/HistoryPath"
+      responses:
+        "200":
+          description: The oldest commit that changed the path, if any.
+          headers:
+            Commitnote-Rows-Written:
+              $ref: "#/components/headers/CommitnoteRowsWritten"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OldestCommitResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/ServiceLimitReached"
+  /v1/notes-repos/{notesRepoId}/files:
+    get:
+      operationId: getFile
+      tags: [Notes repos]
+      summary: Read a file as text at a commit
+      description: |
+        Returns the content of `path` as it was at `commit`, or a null `file` when the path did not
+        exist there or was deleted. A file whose bytes are not valid UTF-8 answers 400; read such a
+        blob with `getBlob` instead. The query accepts only `commit` and `path`, each at most once,
+        and percent-decodes them as `application/x-www-form-urlencoded`. Anything else is a 400.
+      parameters:
+        - $ref: "#/components/parameters/NotesRepoId"
+        - name: commit
+          in: query
+          required: true
+          description: The commit to read at. A commit the notes repo does not hold answers 404.
+          schema:
+            type: string
+        - name: path
+          in: query
+          required: true
+          description: The path of the file. It is not validated; a path that does not exist reads as a null `file`.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The file, if it existed at the commit.
+          headers:
+            Commitnote-Rows-Written:
+              $ref: "#/components/headers/CommitnoteRowsWritten"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/ServiceLimitReached"
+  /v1/notes-repos/{notesRepoId}/replace-history:
+    post:
+      operationId: replaceHistory
+      tags: [Notes repos]
+      summary: Replace the history with one root commit
+      description: |
+        Collapses the whole history into a single new root commit that holds the current tree, with
+        the given message and no parent, and deletes every blob the current tree no longer refers
+        to. The new commit becomes the head. The operation only frees space, so it is never answered
+        with 507.
+
+        When `head` is not the current head, the answer is 409 with the `stale` result and nothing
+        changes.
+      parameters:
+        - $ref: "#/components/parameters/NotesRepoId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplaceHistoryRequest"
+      responses:
+        "200":
+          description: The history was replaced and the new root commit is the head.
+          headers:
+            Commitnote-Rows-Written:
+              $ref: "#/components/headers/CommitnoteRowsWritten"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommitOk"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Stale"
+        "413":
+          $ref: "#/components/responses/TooLarge"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/ServiceLimitReached"
+  /v1/shares:
+    post:
+      operationId: createShare
+      tags: [Shares]
+      summary: Create a share
+      description: |
+        Creates a share and returns its id, which the service chooses. The request must carry the
+        auth token of the notes repo named in the body; the notes repo is checked first, so an
+        unknown notes repo answers 404 and a wrong token 401. The share is then protected by its own
+        write secret, whose verifier is `writeVerifier`. The share starts without images:
+        upload them with `putShareImage`.
+
+        The envelope and the image count are checked against the share limits; a share over them
+        answers 413.
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateShareRequest"
+      responses:
+        "201":
+          description: The share was created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateShareResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/TooLarge"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/ServiceLimitReached"
+  /v1/shares/{shareId}:
+    get:
+      operationId: readShare
+      tags: [Shares]
+      summary: Read a share
+      description: Returns the envelope and the image count of a share. Requires no authentication.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/ShareId"
+      responses:
+        "200":
+          description: The content of the share.
+          headers:
+            Commitnote-Rows-Written:
+              $ref: "#/components/headers/CommitnoteRowsWritten"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShareContent"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/ServiceLimitReached"
+    put:
+      operationId: updateShare
+      tags: [Shares]
+      summary: Update a share
+      description: |
+        Replaces the envelope and the image count. Images with an index at or above the new
+        `imageCount` are deleted. The envelope and the images that remain are checked against the
+        share limits; a share over them answers 413.
+      security:
+        - shareWriteSecret: []
+      parameters:
+        - $ref: "#/components/parameters/ShareId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShareContent"
+      responses:
+        "204":
+          description: The share was updated.
+          headers:
+            Commitnote-Rows-Written:
+              $ref: "#/components/headers/CommitnoteRowsWritten"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/TooLarge"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/ServiceLimitReached"
+    delete:
+      operationId: deleteShare
+      tags: [Shares]
+      summary: Delete a share
+      description: Deletes the share with its images. Its id then answers 404 and is never reused.
+      security:
+        - shareWriteSecret: []
+      parameters:
+        - $ref: "#/components/parameters/ShareId"
+      responses:
+        "204":
+          description: The share was deleted.
+          headers:
+            Commitnote-Rows-Written:
+              $ref: "#/components/headers/CommitnoteRowsWritten"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/ServiceLimitReached"
+  /v1/shares/{shareId}/images/{imageIndex}:
+    get:
+      operationId: getShareImage
+      tags: [Shares]
+      summary: Download a share image
+      description: |
+        Returns the bytes of an image. An index with no uploaded image, including one beyond the
+        image count, answers 404. Requires no authentication.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/ShareId"
+        - $ref: "#/components/parameters/ImageIndex"
+      responses:
+        "200":
+          description: The bytes of the image.
+          headers:
+            Commitnote-Rows-Written:
+              $ref: "#/components/headers/CommitnoteRowsWritten"
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                contentEncoding: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/ServiceLimitReached"
+    put:
+      operationId: putShareImage
+      tags: [Shares]
+      summary: Upload a share image
+      description: |
+        Stores the request body as the image at the index, replacing an image already there. The
+        index must be below the `imageCount` of the share, otherwise the answer is 400. The envelope
+        and all images, with this one, are checked against the share limit; a share over it answers
+        413.
+      security:
+        - shareWriteSecret: []
+      parameters:
+        - $ref: "#/components/parameters/ShareId"
+        - $ref: "#/components/parameters/ImageIndex"
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              contentEncoding: binary
+      responses:
+        "204":
+          description: The image is stored.
+          headers:
+            Commitnote-Rows-Written:
+              $ref: "#/components/headers/CommitnoteRowsWritten"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/TooLarge"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/ServiceLimitReached"
+components:
+  securitySchemes:
+    notesRepoAuthToken:
+      type: http
+      scheme: bearer
+      description: |
+        The auth token of the notes repo: 16 to 512 printable ASCII characters without spaces, whose
+        SHA-256 in lowercase hex is the `verifier` given when the notes repo was created or its
+        passphrase last changed. A missing, malformed or wrong token answers 401, once the notes
+        repo is known to exist.
+    shareWriteSecret:
+      type: http
+      scheme: bearer
+      description: |
+        The write secret of the share: 16 to 512 printable ASCII characters without spaces, whose
+        SHA-256 in lowercase hex is the `writeVerifier` given when the share was created. A missing,
+        malformed or wrong secret answers 401, once the share is known to exist.
+  parameters:
+    NotesRepoId:
+      name: notesRepoId
+      in: path
+      required: true
+      description: The id of the notes repo, 20 to 64 characters from `0-9` and `a-z`.
+      schema:
+        $ref: "#/components/schemas/NotesRepoId"
+    ShareId:
+      name: shareId
+      in: path
+      required: true
+      description: The id of the share, as returned by `createShare`.
+      schema:
+        $ref: "#/components/schemas/ShareId"
+    BlobSha:
+      name: blobSha
+      in: path
+      required: true
+      description: The id of the blob, 40 lowercase hex characters. Any other value answers 400.
+      schema:
+        $ref: "#/components/schemas/BlobSha"
+    ImageIndex:
+      name: imageIndex
+      in: path
+      required: true
+      description: |
+        The index of the image, a decimal number counted from 0. Anything else, including a number
+        that does not fit 32 bits, answers 400.
+      schema:
+        type: integer
+        format: uint32
+        minimum: 0
+        maximum: 4294967295
+    TreeLimit:
+      name: limit
+      in: query
+      required: false
+      description: The largest number of entries in the page, from 1 to 1000.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 1000
+        default: 1000
+    From:
+      name: from
+      in: query
+      required: true
+      description: The commit to start at. A commit the notes repo does not hold answers 404.
+      schema:
+        type: string
+    HistoryPath:
+      name: path
+      in: query
+      required: true
+      description: The path whose history is read. It is not validated.
+      schema:
+        type: string
+  headers:
+    CommitnoteRowsWritten:
+      description: |
+        A diagnostic header, off by default: only a deployment configured with
+        `REPORT_ROWS_WRITTEN=true` sends it, and then only on responses produced by a notes repo or a
+        share (not on the answer of `createShare`, nor on errors raised before the request reaches
+        one). Its value is the number of database rows the request wrote. Clients must not depend on
+        it.
+      schema:
+        type: integer
+        minimum: 0
+  responses:
+    BadRequest:
+      description: |
+        The request is malformed or breaks a validation rule (`bad_request`): an invalid or unknown
+        query parameter, a body that is not valid JSON, has an unknown or missing field or a value
+        outside its limits, an invalid path or blob id, or a blob a commit refers to that is not stored.
+      headers:
+        Commitnote-Rows-Written:
+          $ref: "#/components/headers/CommitnoteRowsWritten"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: bad_request
+    Unauthorized:
+      description: The `Authorization` header is missing, is not `Bearer <token>`, or the token does not match (`unauthorized`).
+      headers:
+        Commitnote-Rows-Written:
+          $ref: "#/components/headers/CommitnoteRowsWritten"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: unauthorized
+    NotFound:
+      description: |
+        The route, the notes repo, the share, the commit or the blob does not exist (`not_found`).
+        An identifier in the wrong format in the URL is also not found.
+      headers:
+        Commitnote-Rows-Written:
+          $ref: "#/components/headers/CommitnoteRowsWritten"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: not_found
+    Stale:
+      description: |
+        The operation was not applied because the notes repo changed or already exists. This is a
+        result, not an error (`stale`): the client re-reads the head and retries.
+      headers:
+        Commitnote-Rows-Written:
+          $ref: "#/components/headers/CommitnoteRowsWritten"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/CommitStale"
+    TooLarge:
+      description: |
+        The request body is larger than the maximum request body size, or the share would exceed
+        its image count or size limit (`too_large`).
+      headers:
+        Commitnote-Rows-Written:
+          $ref: "#/components/headers/CommitnoteRowsWritten"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: too_large
+    StorageFull:
+      description: Storing the data would take the notes repo over its storage cap (`storage_full`).
+      headers:
+        Commitnote-Rows-Written:
+          $ref: "#/components/headers/CommitnoteRowsWritten"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: storage_full
+    ServiceLimitReached:
+      description: |
+        A free daily allowance of the platform is used up (`service_limit_reached`). The service
+        works again after the next 00:00 UTC, when `Retry-After` says.
+      headers:
+        Retry-After:
+          description: Whole seconds until the next 00:00 UTC.
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        Commitnote-Rows-Written:
+          $ref: "#/components/headers/CommitnoteRowsWritten"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: service_limit_reached
+    ServerError:
+      description: The service failed in a way that is not the client's fault (`server_error`), for example because its configuration is invalid.
+      headers:
+        Commitnote-Rows-Written:
+          $ref: "#/components/headers/CommitnoteRowsWritten"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: server_error
+  schemas:
+    NotesRepoId:
+      type: string
+      minLength: 20
+      maxLength: 64
+      pattern: "^[0-9a-z]+$"
+    ShareId:
+      type: string
+      minLength: 64
+      maxLength: 64
+      pattern: "^[0-9a-f]{64}$"
+    BlobSha:
+      type: string
+      minLength: 40
+      maxLength: 40
+      pattern: "^[0-9a-f]{40}$"
+      description: The id of a blob, 40 lowercase hex characters, computed by the client.
+    CommitId:
+      type: string
+      minLength: 64
+      maxLength: 64
+      pattern: "^[0-9a-f]{64}$"
+      description: The id of a commit, 64 lowercase hex characters, chosen by the service.
+    Verifier:
+      type: string
+      minLength: 64
+      maxLength: 64
+      pattern: "^[0-9a-f]{64}$"
+      description: The lowercase hex SHA-256 of an auth token or of a share write secret.
+    FilePath:
+      type: string
+      minLength: 1
+      maxLength: 1024
+      pattern: '^(?!(?:.*/)?\.\.?(?:/|$))[^/\u0000]+(?:/[^/\u0000]+)*$'
+      description: |
+        A path of `/`-separated segments. No segment is empty, `.` or `..`, and the path has no NUL
+        character. The limit of 1024 counts UTF-8 bytes, not characters.
+    PublicParameters:
+      type: string
+      minLength: 1
+      maxLength: 65536
+      description: The public parameters of the notes repo, an opaque string of at most 65536 UTF-8 bytes.
+    CommitMessage:
+      type: string
+      maxLength: 65536
+      description: A commit message of at most 65536 UTF-8 bytes. It may be empty.
+    PutChange:
+      type: object
+      description: Points a path to a blob that is already stored.
+      additionalProperties: false
+      required: [kind, path, blobSha]
+      properties:
+        kind:
+          const: put
+        path:
+          $ref: "#/components/schemas/FilePath"
+        blobSha:
+          $ref: "#/components/schemas/BlobSha"
+    PutTextChange:
+      type: object
+      description: |
+        Points a path to a blob whose content is the UTF-8 bytes of `text`, which the service stores
+        unless it already has the blob. The service does not check that `blobSha` matches `text`.
+      additionalProperties: false
+      required: [kind, path, blobSha, text]
+      properties:
+        kind:
+          const: put-text
+        path:
+          $ref: "#/components/schemas/FilePath"
+        blobSha:
+          $ref: "#/components/schemas/BlobSha"
+        text:
+          type: string
+    DeleteChange:
+      type: object
+      description: Removes a path from the tree.
+      additionalProperties: false
+      required: [kind, path]
+      properties:
+        kind:
+          const: delete
+        path:
+          $ref: "#/components/schemas/FilePath"
+    Change:
+      description: One change of a commit, tagged by `kind`.
+      oneOf:
+        - $ref: "#/components/schemas/PutChange"
+        - $ref: "#/components/schemas/PutTextChange"
+        - $ref: "#/components/schemas/DeleteChange"
+      discriminator:
+        propertyName: kind
+        mapping:
+          put: "#/components/schemas/PutChange"
+          put-text: "#/components/schemas/PutTextChange"
+          delete: "#/components/schemas/DeleteChange"
+    CreateNotesRepoRequest:
+      type: object
+      additionalProperties: false
+      required: [publicParameters, verifier, message, changes]
+      properties:
+        publicParameters:
+          $ref: "#/components/schemas/PublicParameters"
+        verifier:
+          allOf:
+            - $ref: "#/components/schemas/Verifier"
+          description: The verifier of the auth token of the new notes repo.
+        message:
+          $ref: "#/components/schemas/CommitMessage"
+        changes:
+          type: array
+          minItems: 1
+          description: The files of the first commit. Only `put-text` changes are allowed, and no two may name the same path.
+          items:
+            $ref: "#/components/schemas/PutTextChange"
+      examples:
+        - publicParameters: eyJ2IjoxfQ
+          verifier: "0000000000000000000000000000000000000000000000000000000000000000"
+          message: Create notes repo
+          changes:
+            - kind: put-text
+              path: .commitnote/config.json
+              blobSha: 0123456789abcdef0123456789abcdef01234567
+              text: "{}"
+    CommitRequest:
+      type: object
+      additionalProperties: false
+      required: [parent, message, changes]
+      properties:
+        parent:
+          allOf:
+            - $ref: "#/components/schemas/CommitId"
+          description: The head the client built on. If it is not the current head, the result is `stale`.
+        message:
+          $ref: "#/components/schemas/CommitMessage"
+        changes:
+          type: array
+          description: The changes to apply, which may be empty. No two may name the same path.
+          items:
+            $ref: "#/components/schemas/Change"
+        publicParameters:
+          allOf:
+            - $ref: "#/components/schemas/PublicParameters"
+          description: The new public parameters of a passphrase change. Present only together with `verifier`.
+        verifier:
+          allOf:
+            - $ref: "#/components/schemas/Verifier"
+          description: The verifier of the new auth token of a passphrase change. Present only together with `publicParameters`.
+      examples:
+        - parent: "1111111111111111111111111111111111111111111111111111111111111111"
+          message: Save a note
+          changes:
+            - kind: put
+              path: notes/a.md
+              blobSha: 0123456789abcdef0123456789abcdef01234567
+            - kind: put-text
+              path: notes/b.md
+              blobSha: 89abcdef0123456789abcdef0123456789abcdef
+              text: hello
+            - kind: delete
+              path: notes/c.md
+    ReplaceHistoryRequest:
+      type: object
+      additionalProperties: false
+      required: [head, message]
+      properties:
+        head:
+          allOf:
+            - $ref: "#/components/schemas/CommitId"
+          description: The head the client expects. If it is not the current head, the result is `stale`.
+        message:
+          $ref: "#/components/schemas/CommitMessage"
+    CommitOk:
+      type: object
+      description: The operation was applied and `head` is the new head.
+      required: [result, head]
+      properties:
+        result:
+          const: ok
+        head:
+          $ref: "#/components/schemas/CommitId"
+    CommitStale:
+      type: object
+      description: The operation was not applied because the head moved or the notes repo already exists.
+      required: [result]
+      properties:
+        result:
+          const: stale
+    PublicParametersResponse:
+      type: object
+      required: [publicParameters]
+      properties:
+        publicParameters:
+          $ref: "#/components/schemas/PublicParameters"
+    HeadResponse:
+      type: object
+      required: [head]
+      properties:
+        head:
+          $ref: "#/components/schemas/CommitId"
+    TreeEntry:
+      type: object
+      required: [path, blobSha]
+      properties:
+        path:
+          $ref: "#/components/schemas/FilePath"
+        blobSha:
+          $ref: "#/components/schemas/BlobSha"
+    TreeResponse:
+      type: object
+      required: [entries, nextCursor]
+      properties:
+        entries:
+          type: array
+          description: The files of the page, ordered by path.
+          items:
+            $ref: "#/components/schemas/TreeEntry"
+        nextCursor:
+          type: [string, "null"]
+          description: The cursor of the next page, or null when this is the last one.
+    CommitSummary:
+      type: object
+      required: [id, parents, message, committedAt]
+      properties:
+        id:
+          $ref: "#/components/schemas/CommitId"
+        parents:
+          type: array
+          description: The parent commit, or an empty array for a root commit.
+          maxItems: 1
+          items:
+            $ref: "#/components/schemas/CommitId"
+        message:
+          $ref: "#/components/schemas/CommitMessage"
+        committedAt:
+          type: integer
+          format: uint64
+          minimum: 0
+          description: When the service stored the commit, in milliseconds since the Unix epoch.
+    CommitsResponse:
+      type: object
+      required: [commits, nextCursor]
+      properties:
+        commits:
+          type: array
+          description: The commits of the page, newest first.
+          items:
+            $ref: "#/components/schemas/CommitSummary"
+        nextCursor:
+          type: [string, "null"]
+          pattern: "^[0-9]+$"
+          description: The cursor of the next page, or null when this is the last one.
+    OldestCommitResponse:
+      type: object
+      required: [commit]
+      properties:
+        commit:
+          oneOf:
+            - $ref: "#/components/schemas/CommitSummary"
+            - type: "null"
+    FileContent:
+      type: object
+      required: [blobSha, text]
+      properties:
+        blobSha:
+          $ref: "#/components/schemas/BlobSha"
+        text:
+          type: string
+          description: The content of the file, decoded as UTF-8.
+    FileResponse:
+      type: object
+      required: [file]
+      properties:
+        file:
+          oneOf:
+            - $ref: "#/components/schemas/FileContent"
+            - type: "null"
+    CreateShareRequest:
+      type: object
+      additionalProperties: false
+      required: [notesRepoId, writeVerifier, envelope, imageCount]
+      properties:
+        notesRepoId:
+          allOf:
+            - $ref: "#/components/schemas/NotesRepoId"
+          description: The notes repo the share belongs to; the request must carry its auth token.
+        writeVerifier:
+          allOf:
+            - $ref: "#/components/schemas/Verifier"
+          description: The verifier of the share write secret.
+        envelope:
+          type: string
+          minLength: 1
+          description: The encrypted share, an opaque non-empty string. Together with the images it may not exceed the share size limit.
+        imageCount:
+          type: integer
+          format: uint32
+          minimum: 0
+          maximum: 4294967295
+          description: The number of images the share will hold, at most the share image limit.
+    CreateShareResponse:
+      type: object
+      required: [shareId]
+      properties:
+        shareId:
+          $ref: "#/components/schemas/ShareId"
+    ShareContent:
+      type: object
+      description: The body of a share update and of a share read.
+      additionalProperties: false
+      required: [envelope, imageCount]
+      properties:
+        envelope:
+          type: string
+          minLength: 1
+          description: The encrypted share, an opaque non-empty string.
+        imageCount:
+          type: integer
+          format: uint32
+          minimum: 0
+          maximum: 4294967295
+          description: The number of images of the share, at most the share image limit.
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          enum:
+            - bad_request
+            - unauthorized
+            - not_found
+            - too_large
+            - storage_full
+            - service_limit_reached
+            - server_error
