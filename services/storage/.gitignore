@@ -1,0 +1,5 @@
+/target/
+/dist/
+/crates/storage-worker/build/
+/.wrangler/
+.dev.vars
