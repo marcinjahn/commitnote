@@ -6,12 +6,34 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-toml.workspace = true
-serde_json.workspace = true
-sha2.workspace = true
-hex.workspace = true
+serde_json = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
+hex = { workspace = true, optional = true }
 reqwest = { workspace = true, optional = true }
 tokio = { workspace = true, optional = true }
 
+[dev-dependencies]
+toml.workspace = true
+
 [features]
-http = ["dep:reqwest", "dep:tokio"]
+http = ["dep:serde_json", "dep:sha2", "dep:hex", "dep:reqwest", "dep:tokio"]
+
+[[test]]
+name = "http"
+path = "tests/http/main.rs"
+required-features = ["http"]
+
+[[test]]
+name = "rows_written"
+path = "tests/rows_written.rs"
+required-features = ["http"]
+
+[[test]]
+name = "storage_cap"
+path = "tests/storage_cap.rs"
+required-features = ["http"]
+
+[[test]]
+name = "measurements"
+path = "tests/measurements.rs"
+required-features = ["http"]

@@ -28,8 +28,15 @@ check:
 test *args:
     cargo test --locked -p storage-core -p storage-tests "$@"
 
-# Run the Worker locally with Wrangler; needs no Cloudflare account. Local workerd has no Durable
-# Object jurisdictions, so the Worker is told to use the unscoped namespaces.
+# Local workerd has no Durable Object jurisdictions, so the Worker is told to use the unscoped
+# namespaces.
+
+# Run the Worker locally with Wrangler, no Cloudflare account needed; extra arguments go to Wrangler
 [group('dev')]
-dev port="8787":
-    {{wrangler}} dev --ip 127.0.0.1 --port {{port}} --var LOCAL_UNSCOPED_DURABLE_OBJECTS:true
+dev port="8787" *wrangler_args:
+    shift && {{wrangler}} dev --ip 127.0.0.1 --port {{port}} --var LOCAL_UNSCOPED_DURABLE_OBJECTS:true "$@"
+
+# Run the HTTP-level tests, against a fresh local service or the given base URL; STORAGE_TEST_TARGET=measurements STORAGE_TEST_CAP_BYTES=200000000 runs the timing probe with `-- --ignored --nocapture`
+[group('test')]
+test-http *args:
+    scripts/test-http.sh "$@"
