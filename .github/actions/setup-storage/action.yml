@@ -1,0 +1,41 @@
+name: Set up storage service
+description: Installs Node, the pinned Rust toolchain, worker-build and the npm dependencies of services/storage. Run after checkout.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 26
+        cache: npm
+        cache-dependency-path: services/storage/package-lock.json
+
+    - uses: actions/cache@v6
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          ~/.cargo/bin/worker-build
+          ~/.cargo/bin/worker-codegen
+          services/storage/target
+        key: storage-cargo-${{ runner.os }}-${{ hashFiles('services/storage/Cargo.lock', 'services/storage/rust-toolchain.toml') }}-worker-build-0.9.0
+        restore-keys: |
+          storage-cargo-${{ runner.os }}-
+
+    - name: Install the pinned Rust toolchain
+      shell: bash
+      working-directory: services/storage
+      run: rustup show
+
+    - name: Install worker-build
+      shell: bash
+      working-directory: services/storage
+      run: |
+        if [ "$(worker-build --version 2>/dev/null || true)" != "0.9.0" ]; then
+          cargo install worker-build --version 0.9.0 --locked
+        fi
+
+    - name: Install npm dependencies
+      shell: bash
+      working-directory: services/storage
+      run: npm ci --no-audit --no-fund
