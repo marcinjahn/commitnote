@@ -2,11 +2,11 @@ package io.github.marcinjahn.commitnote.core.runtime
 
 import io.github.marcinjahn.commitnote.core.api.CoreCommands
 import io.github.marcinjahn.commitnote.core.api.Empty
-import io.github.marcinjahn.commitnote.core.api.ForgeKind
 import io.github.marcinjahn.commitnote.core.api.LoginInspectRepositoryParams
 import io.github.marcinjahn.commitnote.core.api.LoginInspectRepositoryResult
 import io.github.marcinjahn.commitnote.core.api.LoginListRepositoriesParams
 import io.github.marcinjahn.commitnote.core.api.PassphraseParams
+import io.github.marcinjahn.commitnote.core.api.ProviderId
 import io.github.marcinjahn.commitnote.core.api.Secret
 import io.github.marcinjahn.commitnote.core.api.TreeNode
 import kotlinx.coroutines.CoroutineScope
@@ -38,13 +38,13 @@ suspend fun CoreRuntime.inspect(repo: String): LoginInspectRepositoryResult {
     val listing =
         send(
             CoreCommands.loginListRepositories,
-            LoginListRepositoriesParams(ForgeKind.GITHUB, accessToken),
+            LoginListRepositoriesParams(ProviderId.GITHUB, accessToken),
         )
     val repository =
         listing.repositories.single { it.url.lowercase().endsWith("/$repo") }
     return send(
         CoreCommands.loginInspectRepository,
-        LoginInspectRepositoryParams(ForgeKind.GITHUB, accessToken, repository.url),
+        LoginInspectRepositoryParams(ProviderId.GITHUB, accessToken, repository.url),
     )
 }
 

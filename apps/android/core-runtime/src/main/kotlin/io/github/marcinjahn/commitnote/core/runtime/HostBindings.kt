@@ -1,6 +1,6 @@
 package io.github.marcinjahn.commitnote.core.runtime
 
-import io.github.marcinjahn.commitnote.core.api.ForgeKind
+import io.github.marcinjahn.commitnote.core.api.ProviderId
 import io.github.marcinjahn.commitnote.core.api.Secret
 import io.github.marcinjahn.commitnote.core.runtime.engine.JsDeferred
 import io.github.marcinjahn.commitnote.core.runtime.engine.JsEngine
@@ -426,11 +426,11 @@ internal class HostBindings(
         val coordinates = input.field("coordinates").asRecord()
         val keys = input.field("keys").asRecord()
         val repoUrl = input.field("repoUrl").asString()
-        val forge =
-            when (coordinates.field("forge").asString()) {
-                "github" -> ForgeKind.GITHUB
-                "gitlab" -> ForgeKind.GITLAB
-                else -> throw JsHostError("Unknown forge")
+        val provider =
+            when (coordinates.field("provider").asString()) {
+                "github" -> ProviderId.GITHUB
+                "gitlab" -> ProviderId.GITLAB
+                else -> throw JsHostError("Unknown provider")
             }
         val owner = coordinates.field("owner").asString()
         val repo = coordinates.field("repo").asString()
@@ -443,7 +443,7 @@ internal class HostBindings(
         val session =
             RememberedSession(
                 repoUrl = repoUrl,
-                coordinates = RepositoryCoordinates(forge, owner, repo),
+                coordinates = RepositoryCoordinates(provider, owner, repo),
                 accessToken = accessToken,
                 keys = RememberedKeys(raw[0], raw[1], raw[2], raw[3]),
             )
@@ -468,7 +468,7 @@ internal class HostBindings(
                 "repoUrl" to text(session.repoUrl),
                 "coordinates" to
                     record(
-                        "forge" to text(forgeName(session.coordinates.forge)),
+                        "provider" to text(providerName(session.coordinates.provider)),
                         "owner" to text(session.coordinates.owner),
                         "repo" to text(session.coordinates.repo),
                     ),
@@ -674,10 +674,10 @@ internal class HostBindings(
                 else -> throw JsHostError("Unsupported key algorithm")
             }
 
-        fun forgeName(forge: ForgeKind): String =
-            when (forge) {
-                ForgeKind.GITHUB -> "github"
-                ForgeKind.GITLAB -> "gitlab"
+        fun providerName(provider: ProviderId): String =
+            when (provider) {
+                ProviderId.GITHUB -> "github"
+                ProviderId.GITLAB -> "gitlab"
             }
     }
 }

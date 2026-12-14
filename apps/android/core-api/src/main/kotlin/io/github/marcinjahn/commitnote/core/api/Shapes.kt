@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonClassDiscriminator
 
 @Serializable
-enum class ForgeKind {
+enum class ProviderId {
     @SerialName("github")
     GITHUB,
 

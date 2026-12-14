@@ -21,7 +21,7 @@
     <string name="startup_failed_unloadable">Commitnote can\'t start: its core could not be loaded.</string>
 
     <string name="login_title">Log In</string>
-    <string name="login_forge_label">Git host</string>
+    <string name="login_provider_label">Git host</string>
     <string name="login_token_label">Access token</string>
     <string name="login_token_link">Create a token on %1$s with these settings filled in, then choose the repository there.</string>
     <string name="login_open_token_page">Open token page</string>

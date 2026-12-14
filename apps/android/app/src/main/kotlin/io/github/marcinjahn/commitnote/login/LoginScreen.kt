@@ -34,7 +34,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.marcinjahn.commitnote.R
 import io.github.marcinjahn.commitnote.app.AppSession
 import io.github.marcinjahn.commitnote.app.GettingInStep
-import io.github.marcinjahn.commitnote.core.api.ForgeView
+import io.github.marcinjahn.commitnote.core.api.ProviderView
 import io.github.marcinjahn.commitnote.core.api.Secret
 import io.github.marcinjahn.commitnote.ui.FormScaffold
 import io.github.marcinjahn.commitnote.ui.FormViewModel
@@ -46,15 +46,15 @@ class LoginViewModel(
     private val session: AppSession,
 ) : FormViewModel() {
     fun continueWith(
-        forge: ForgeView,
+        provider: ProviderView,
         accessToken: String,
     ) {
         val token = accessToken.trim()
         submit(invalid = UiText.Resource(R.string.login_token_blank).takeIf { token.isEmpty() }) {
-            if (session.gettingIn.listRepositories(forge, Secret(token))) {
+            if (session.gettingIn.listRepositories(provider, Secret(token))) {
                 null
             } else {
-                UiText.Resource(R.string.login_no_repositories, listOf(forge.name))
+                UiText.Resource(R.string.login_no_repositories, listOf(provider.name))
             }
         }
     }
@@ -70,34 +70,35 @@ fun LoginScreen(
     val form by viewModel.form.collectAsStateWithLifecycle()
     val loading by session.loading.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var forgeId by rememberSaveable {
+    var providerId by rememberSaveable {
         mutableStateOf(
             (
-                step.preferredForge
-                    ?: step.forges.firstOrNull()?.id
+                step.preferredProvider
+                    ?: step.providers.firstOrNull()?.id
             )?.name,
         )
     }
     var token by rememberSaveable { mutableStateOf("") }
-    val forge =
-        step.forges.firstOrNull { it.id.name == forgeId } ?: step.forges.firstOrNull() ?: return
+    val provider =
+        step.providers.firstOrNull { it.id.name == providerId } ?: step.providers.firstOrNull()
+            ?: return
     val error = form.error?.resolve() ?: step.error
-    val submit = { viewModel.continueWith(forge, token) }
+    val submit = { viewModel.continueWith(provider, token) }
 
     FormScaffold(title = stringResource(R.string.login_title), onBack = null) {
-        if (step.forges.size > 1) {
+        if (step.providers.size > 1) {
             Text(
-                stringResource(R.string.login_forge_label),
+                stringResource(R.string.login_provider_label),
                 style = MaterialTheme.typography.labelLarge,
             )
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                step.forges.forEachIndexed { index, option ->
+                step.providers.forEachIndexed { index, option ->
                     SegmentedButton(
-                        selected = option.id == forge.id,
-                        onClick = { forgeId = option.id.name },
+                        selected = option.id == provider.id,
+                        onClick = { providerId = option.id.name },
                         enabled = !form.busy,
-                        shape = SegmentedButtonDefaults.itemShape(index, step.forges.size),
-                        modifier = Modifier.testTag("forge-${option.id.name.lowercase()}"),
+                        shape = SegmentedButtonDefaults.itemShape(index, step.providers.size),
+                        modifier = Modifier.testTag("provider-${option.id.name.lowercase()}"),
                     ) {
                         Text(option.name)
                     }
@@ -105,17 +106,17 @@ fun LoginScreen(
             }
         }
         Text(
-            stringResource(R.string.login_token_link, forge.name),
+            stringResource(R.string.login_token_link, provider.name),
             style = MaterialTheme.typography.bodyMedium,
         )
-        OutlinedButton(onClick = { context.openUrl(forge.accessTokenCreationUrl) }) {
+        OutlinedButton(onClick = { context.openUrl(provider.accessTokenCreationUrl) }) {
             Text(stringResource(R.string.login_open_token_page))
         }
         OutlinedTextField(
             value = token,
             onValueChange = { token = it },
             label = { Text(stringResource(R.string.login_token_label)) },
-            placeholder = { Text(forge.accessTokenHint) },
+            placeholder = { Text(provider.accessTokenHint) },
             singleLine = true,
             enabled = !form.busy,
             isError = error != null,
@@ -145,7 +146,7 @@ fun LoginScreen(
             stringResource(R.string.login_new_repository_note),
             style = MaterialTheme.typography.bodyMedium,
         )
-        TextButton(onClick = { context.openUrl(forge.repositoryCreationUrl) }) {
+        TextButton(onClick = { context.openUrl(provider.repositoryCreationUrl) }) {
             Text(stringResource(R.string.login_create_repository))
         }
         if (form.busy) {

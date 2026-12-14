@@ -4,11 +4,11 @@ import android.os.Bundle
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.marcinjahn.commitnote.core.api.CoreCommands
-import io.github.marcinjahn.commitnote.core.api.ForgeKind
 import io.github.marcinjahn.commitnote.core.api.LoginInspectRepositoryParams
 import io.github.marcinjahn.commitnote.core.api.LoginInspectRepositoryResult
 import io.github.marcinjahn.commitnote.core.api.LoginListRepositoriesParams
 import io.github.marcinjahn.commitnote.core.api.PassphraseParams
+import io.github.marcinjahn.commitnote.core.api.ProviderId
 import io.github.marcinjahn.commitnote.core.api.Secret
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -37,7 +37,7 @@ class UnlockMeasurementTest {
                         runtime
                             .send(
                                 CoreCommands.loginListRepositories,
-                                LoginListRepositoriesParams(ForgeKind.GITHUB, accessToken),
+                                LoginListRepositoriesParams(ProviderId.GITHUB, accessToken),
                             ).repositories
                             .single { it.label == SAMPLE_REPOSITORY }
                     }
@@ -46,7 +46,7 @@ class UnlockMeasurementTest {
                         runtime.send(
                             CoreCommands.loginInspectRepository,
                             LoginInspectRepositoryParams(
-                                ForgeKind.GITHUB,
+                                ProviderId.GITHUB,
                                 accessToken,
                                 repository.url,
                             ),

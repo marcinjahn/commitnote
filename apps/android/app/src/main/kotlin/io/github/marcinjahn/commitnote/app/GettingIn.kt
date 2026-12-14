@@ -1,19 +1,19 @@
 package io.github.marcinjahn.commitnote.app
 
 import io.github.marcinjahn.commitnote.core.api.CoreCommands
-import io.github.marcinjahn.commitnote.core.api.ForgeKind
-import io.github.marcinjahn.commitnote.core.api.ForgeView
 import io.github.marcinjahn.commitnote.core.api.LoginInspectRepositoryParams
 import io.github.marcinjahn.commitnote.core.api.LoginInspectRepositoryResult
 import io.github.marcinjahn.commitnote.core.api.LoginListRepositoriesParams
 import io.github.marcinjahn.commitnote.core.api.PassphraseParams
+import io.github.marcinjahn.commitnote.core.api.ProviderId
+import io.github.marcinjahn.commitnote.core.api.ProviderView
 import io.github.marcinjahn.commitnote.core.api.Secret
 import io.github.marcinjahn.commitnote.host.PersistableRememberedSession
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** What it takes to open a repository again without asking for the access token. */
 class Credentials(
-    val forge: ForgeKind,
+    val provider: ProviderId,
     val accessToken: Secret,
     val repositoryUrl: String,
 )
@@ -28,7 +28,7 @@ class GettingIn internal constructor(
     private val phase: MutableStateFlow<SessionPhase>,
     private val rememberedSession: PersistableRememberedSession,
 ) {
-    private var forge: ForgeKind? = null
+    private var provider: ProviderId? = null
     private var accessToken: Secret? = null
 
     private val step: GettingInStep?
@@ -36,7 +36,7 @@ class GettingIn internal constructor(
 
     /** Returns false when the token can open no repository at all. */
     suspend fun listRepositories(
-        forge: ForgeView,
+        provider: ProviderView,
         accessToken: Secret,
     ): Boolean {
         val login = step as? GettingInStep.Login ?: return true
@@ -44,16 +44,16 @@ class GettingIn internal constructor(
             session
                 .send(
                     CoreCommands.loginListRepositories,
-                    LoginListRepositoriesParams(forge.id, accessToken),
+                    LoginListRepositoriesParams(provider.id, accessToken),
                 ).repositories
         if (repositories.isEmpty()) return false
-        this.forge = forge.id
+        this.provider = provider.id
         this.accessToken = accessToken
         val single = repositories.singleOrNull()
         if (single != null) {
             inspect(single.url, previous = login)
         } else {
-            show(GettingInStep.RepositoryPicker(forge, repositories, previous = login))
+            show(GettingInStep.RepositoryPicker(provider, repositories, previous = login))
         }
         return true
     }
@@ -109,7 +109,7 @@ class GettingIn internal constructor(
         passphrase: Secret,
         remember: Boolean,
     ) {
-        forge = credentials.forge
+        provider = credentials.provider
         accessToken = credentials.accessToken
         val result = inspectResult(credentials.repositoryUrl)
         if (result !is LoginInspectRepositoryResult.NotesRepo) {
@@ -131,7 +131,7 @@ class GettingIn internal constructor(
     private suspend fun inspectResult(url: String): LoginInspectRepositoryResult =
         session.send(
             CoreCommands.loginInspectRepository,
-            LoginInspectRepositoryParams(checkNotNull(forge), checkNotNull(accessToken), url),
+            LoginInspectRepositoryParams(checkNotNull(provider), checkNotNull(accessToken), url),
         )
 
     private fun stepFor(

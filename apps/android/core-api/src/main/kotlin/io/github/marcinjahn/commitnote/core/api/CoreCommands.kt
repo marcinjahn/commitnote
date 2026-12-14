@@ -7,7 +7,7 @@ private inline fun <reified P, reified R> command(name: String): CoreCommand<P, 
 
 /** Every command of the native core API, in the order `api.ts` declares them. */
 object CoreCommands {
-    val forgesList = command<Empty, ForgesListResult>("forges.list")
+    val providersList = command<Empty, ProvidersListResult>("providers.list")
     val loginLastRepository = command<Empty, LoginLastRepositoryResult>("login.lastRepository")
     val loginListRepositories =
         command<LoginListRepositoriesParams, LoginListRepositoriesResult>("login.listRepositories")
@@ -114,7 +114,7 @@ object CoreCommands {
 
     val all: List<CoreCommand<*, *>> =
         listOf(
-            forgesList,
+            providersList,
             loginLastRepository,
             loginListRepositories,
             loginInspectRepository,

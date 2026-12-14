@@ -3,8 +3,8 @@ package io.github.marcinjahn.commitnote.core.api
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class ForgeView(
-    val id: ForgeKind,
+data class ProviderView(
+    val id: ProviderId,
     val name: String,
     val accessTokenHint: String,
     val accessTokenCreationUrl: String,
@@ -12,14 +12,14 @@ data class ForgeView(
 )
 
 @Serializable
-data class ForgesListResult(
-    val forges: List<ForgeView>,
+data class ProvidersListResult(
+    val providers: List<ProviderView>,
 )
 
 @Serializable
 data class LoginLastRepositoryResult(
     val repoUrl: String?,
-    val forge: ForgeKind?,
+    val provider: ProviderId?,
 )
 
 @Serializable

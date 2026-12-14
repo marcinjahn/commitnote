@@ -17,10 +17,10 @@ class CommandShapesTest {
 
     @Test
     fun `secrets serialize as plain strings and never show in toString`() {
-        val params = LoginListRepositoriesParams(ForgeKind.GITHUB, Secret("ghp_token"))
+        val params = LoginListRepositoriesParams(ProviderId.GITHUB, Secret("ghp_token"))
 
         assertEquals(
-            """{"id":1,"command":"login.listRepositories","params":{"forge":"github","accessToken":"ghp_token"}}""",
+            """{"id":1,"command":"login.listRepositories","params":{"provider":"github","accessToken":"ghp_token"}}""",
             CoreCommands.loginListRepositories.encodeRequest(1, params),
         )
         assertFalse(params.toString().contains("ghp_token"))

@@ -1,10 +1,10 @@
 package io.github.marcinjahn.commitnote.core.runtime.services
 
-import io.github.marcinjahn.commitnote.core.api.ForgeKind
+import io.github.marcinjahn.commitnote.core.api.ProviderId
 import io.github.marcinjahn.commitnote.core.api.Secret
 
 data class RepositoryCoordinates(
-    val forge: ForgeKind,
+    val provider: ProviderId,
     val owner: String,
     val repo: String,
 )

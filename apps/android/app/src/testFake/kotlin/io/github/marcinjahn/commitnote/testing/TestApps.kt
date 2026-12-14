@@ -5,11 +5,11 @@ import io.github.marcinjahn.commitnote.core.api.CoreCommands
 import io.github.marcinjahn.commitnote.core.api.Empty
 import io.github.marcinjahn.commitnote.core.api.FakeCoreCommands
 import io.github.marcinjahn.commitnote.core.api.FakeHasCachedTreeParams
-import io.github.marcinjahn.commitnote.core.api.ForgeKind
 import io.github.marcinjahn.commitnote.core.api.LastViewState
 import io.github.marcinjahn.commitnote.core.api.LoginInspectRepositoryParams
 import io.github.marcinjahn.commitnote.core.api.LoginListRepositoriesParams
 import io.github.marcinjahn.commitnote.core.api.PassphraseParams
+import io.github.marcinjahn.commitnote.core.api.ProviderId
 import io.github.marcinjahn.commitnote.core.api.Secret
 import io.github.marcinjahn.commitnote.core.runtime.CoreRuntime
 import io.github.marcinjahn.commitnote.core.runtime.LaunchVisit
@@ -189,12 +189,12 @@ private fun rememberSampleRepository(
                     runtime
                         .send(
                             CoreCommands.loginListRepositories,
-                            LoginListRepositoriesParams(ForgeKind.GITHUB, token),
+                            LoginListRepositoriesParams(ProviderId.GITHUB, token),
                         ).repositories
                         .single { it.url.endsWith("/$SAMPLE_REPOSITORY") }
                 runtime.send(
                     CoreCommands.loginInspectRepository,
-                    LoginInspectRepositoryParams(ForgeKind.GITHUB, token, repository.url),
+                    LoginInspectRepositoryParams(ProviderId.GITHUB, token, repository.url),
                 )
                 runtime.send(CoreCommands.loginUnlock, PassphraseParams(Secret(SAMPLE_PASSPHRASE)))
                 while (runtime.send(CoreCommands.treeGet, Empty).tree ==

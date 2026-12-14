@@ -29,7 +29,7 @@ class CoreRuntimeStartTest {
             runtime.stop()
 
             assertEquals(NativeCoreApi.MARKER, identity.marker)
-            assertEquals(12, identity.apiVersion)
+            assertEquals(NativeCoreApi.VERSION, identity.apiVersion)
             assertTrue(name.isNotEmpty())
         }
 

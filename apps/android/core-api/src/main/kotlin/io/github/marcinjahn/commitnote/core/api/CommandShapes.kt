@@ -15,7 +15,7 @@ import kotlinx.serialization.json.jsonPrimitive
 
 @Serializable
 data class LoginListRepositoriesParams(
-    val forge: ForgeKind,
+    val provider: ProviderId,
     val accessToken: Secret,
 )
 
@@ -26,7 +26,7 @@ data class LoginListRepositoriesResult(
 
 @Serializable
 data class LoginInspectRepositoryParams(
-    val forge: ForgeKind,
+    val provider: ProviderId,
     val accessToken: Secret,
     val repositoryUrl: String,
 )

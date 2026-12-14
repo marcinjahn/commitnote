@@ -1,6 +1,6 @@
 package io.github.marcinjahn.commitnote.host
 
-import io.github.marcinjahn.commitnote.core.api.ForgeKind
+import io.github.marcinjahn.commitnote.core.api.ProviderId
 import io.github.marcinjahn.commitnote.core.api.Secret
 import io.github.marcinjahn.commitnote.core.runtime.services.RememberedKeys
 import io.github.marcinjahn.commitnote.core.runtime.services.RememberedSession
@@ -12,7 +12,7 @@ import org.junit.Assert.assertNotNull
 fun sampleSession(): RememberedSession =
     RememberedSession(
         repoUrl = "https://github.com/octocat/notes",
-        coordinates = RepositoryCoordinates(ForgeKind.GITHUB, "octocat", "notes"),
+        coordinates = RepositoryCoordinates(ProviderId.GITHUB, "octocat", "notes"),
         accessToken = Secret("token-0123456789"),
         keys =
             RememberedKeys(

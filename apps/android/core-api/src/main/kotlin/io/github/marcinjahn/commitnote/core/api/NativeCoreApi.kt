@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 object NativeCoreApi {
-    const val VERSION = 12
+    const val VERSION = 13
     const val MARKER = "commitnote-native-core"
 }
 
@@ -23,7 +23,7 @@ enum class NativePlatform {
 object CoreNames {
     val commands: List<String> =
         listOf(
-            "forges.list",
+            "providers.list",
             "login.lastRepository",
             "login.listRepositories",
             "login.inspectRepository",

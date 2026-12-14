@@ -228,9 +228,9 @@ class AppSession(
     }
 
     internal suspend fun loginStep(error: String?): GettingInStep.Login {
-        val forges = send(CoreCommands.forgesList, Empty).forges
+        val providers = send(CoreCommands.providersList, Empty).providers
         val last = send(CoreCommands.loginLastRepository, Empty)
-        return GettingInStep.Login(forges, last.forge, error)
+        return GettingInStep.Login(providers, last.provider, error)
     }
 
     internal suspend fun enterUnlocked() {
@@ -462,7 +462,7 @@ class AppSession(
     private fun rememberedCredentials(): Credentials? =
         try {
             rememberedSession.load()?.let {
-                Credentials(it.coordinates.forge, it.accessToken, it.repoUrl)
+                Credentials(it.coordinates.provider, it.accessToken, it.repoUrl)
             }
         } catch (_: Exception) {
             null

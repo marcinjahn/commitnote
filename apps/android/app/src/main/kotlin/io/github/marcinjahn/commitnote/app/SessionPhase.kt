@@ -1,7 +1,7 @@
 package io.github.marcinjahn.commitnote.app
 
-import io.github.marcinjahn.commitnote.core.api.ForgeKind
-import io.github.marcinjahn.commitnote.core.api.ForgeView
+import io.github.marcinjahn.commitnote.core.api.ProviderId
+import io.github.marcinjahn.commitnote.core.api.ProviderView
 import io.github.marcinjahn.commitnote.core.api.RepositoryListing
 import io.github.marcinjahn.commitnote.core.api.RepositoryView
 
@@ -47,15 +47,15 @@ sealed interface GettingInStep {
     val previous: GettingInStep?
 
     data class Login(
-        val forges: List<ForgeView>,
-        val preferredForge: ForgeKind?,
+        val providers: List<ProviderView>,
+        val preferredProvider: ProviderId?,
         val error: String?,
     ) : GettingInStep {
         override val previous: GettingInStep? get() = null
     }
 
     data class RepositoryPicker(
-        val forge: ForgeView,
+        val provider: ProviderView,
         val repositories: List<RepositoryListing>,
         override val previous: GettingInStep,
     ) : GettingInStep

@@ -51,7 +51,7 @@ class TypedApiConformanceTest {
                     runtime.events.collect { event -> synchronized(events) { events += event } }
                 }
 
-            call(CoreCommands.forgesList, Empty)
+            call(CoreCommands.providersList, Empty)
             call(CoreCommands.loginLastRepository, Empty)
             call(
                 CoreCommands.passphraseStrength,
