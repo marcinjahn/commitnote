@@ -9,7 +9,12 @@ export function shareDialog(page: Page, name = "Welcome"): Locator {
 
 export async function createLink(
   page: Page,
-  options: { password?: string; name?: string; note?: string } = {},
+  options: {
+    password?: string;
+    name?: string;
+    note?: string;
+    keepUpToDate?: boolean;
+  } = {},
 ): Promise<string> {
   const dialog = shareDialog(page, options.note);
   await expect(dialog).toBeVisible();
@@ -22,6 +27,9 @@ export async function createLink(
     await dialog
       .getByRole("textbox", { name: "Password (optional)" })
       .fill(options.password);
+  }
+  if (options.keepUpToDate) {
+    await dialog.getByRole("checkbox", { name: "Keep up to date" }).check();
   }
   await dialog.getByRole("button", { name: "Create link" }).click();
   const link = dialog.getByRole("textbox", { name: "Share link" });

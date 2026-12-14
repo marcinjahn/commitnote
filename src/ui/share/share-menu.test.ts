@@ -15,6 +15,7 @@ function entry(overrides: Partial<ShareEntry> = {}): ShareEntry {
     note: { state: "active", path: ["Alpha"] },
     source: null,
     updatedAt: null,
+    autoUpdate: false,
     ...overrides,
   };
 }
@@ -33,6 +34,7 @@ describe("shareMenuItems", () => {
       ["copy-link", "Copy link"],
       ["copy-password", "Copy password"],
       ["update", "Update to current version"],
+      ["auto-update-on", "Keep up to date"],
       ["view", "View shared version"],
       ["open", "Open note"],
       ["rename", "Rename…"],
@@ -40,6 +42,33 @@ describe("shareMenuItems", () => {
     ]);
     for (const item of items) expect(item.icon).toBe(shareMenuIcons[item.id]);
   });
+
+  it("offers to stop automatic updates instead of a manual update when they are on", () => {
+    const items = shareMenuItems(entry({ autoUpdate: true }), CONTEXT);
+
+    expect(items.map((item) => [item.id, item.label])).toEqual([
+      ["copy-link", "Copy link"],
+      ["copy-password", "Copy password"],
+      ["auto-update-off", "Stop keeping up to date"],
+      ["view", "View shared version"],
+      ["open", "Open note"],
+      ["rename", "Rename…"],
+      ["revoke", "Revoke…"],
+    ]);
+  });
+
+  it.each([false, true])(
+    "disables the automatic updates toggle when shares are read-only (on: %s)",
+    (autoUpdate) => {
+      const items = shareMenuItems(entry({ autoUpdate }), {
+        ...CONTEXT,
+        writable: false,
+      });
+
+      const id = autoUpdate ? "auto-update-off" : "auto-update-on";
+      expect(find(items, id)?.disabled).toBe(true);
+    },
+  );
 
   it("omits Copy password without a password", () => {
     const items = shareMenuItems(entry({ password: null }), CONTEXT);

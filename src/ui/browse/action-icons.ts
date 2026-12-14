@@ -31,12 +31,14 @@ const LOCK = [
   "M5.25 7.25V5a2.75 2.75 0 0 1 5.5 0v2.25",
 ] as const;
 
+const UPDATE = "M13.5 8a5.5 5.5 0 1 1-1.7-3.98M13.5 2.5v3.5H10";
+
 export const shareMenuIcons = {
   "copy-link": LINK,
   "copy-password": LOCK,
-  update: [
-    "M13.5 8a5.5 5.5 0 1 1-1.7-3.98M13.5 2.5v3.5H10",
-  ],
+  update: [UPDATE],
+  "auto-update-on": [UPDATE, "M8 5.25V8l1.75 1.25"],
+  "auto-update-off": [UPDATE, "M2.5 2.5l11 11"],
   view: [
     "M1.5 8s2.25-4.5 6.5-4.5S14.5 8 14.5 8s-2.25 4.5-6.5 4.5S1.5 8 1.5 8z",
     "M8 6.25a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5z",

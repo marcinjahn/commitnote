@@ -57,6 +57,7 @@ const SHARE: ShareEntry = {
   note: { state: "active", path: WELCOME },
   source: null,
   updatedAt: null,
+  autoUpdate: false,
 };
 
 async function setup() {

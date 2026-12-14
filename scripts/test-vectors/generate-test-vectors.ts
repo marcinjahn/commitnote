@@ -539,6 +539,7 @@ const SHARE_INDEX: ShareIndex = {
           blobSha: "89abcdef0123456789abcdef0123456789abcdef",
         },
         updatedAt: null,
+        autoUpdate: false,
       },
     ],
     [
@@ -554,6 +555,7 @@ const SHARE_INDEX: ShareIndex = {
         note: { state: "trashed", entryId: "trash-entry-1", path: ["a"] },
         source: null,
         updatedAt: "2026-01-02T00:00:00.000Z",
+        autoUpdate: false,
       },
     ],
   ]),

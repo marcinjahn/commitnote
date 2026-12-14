@@ -76,15 +76,22 @@ export type SetShareLabelResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly error: ShareError };
 
+export type SetShareAutoUpdateResult = SetShareLabelResult;
+
 export interface ShareService {
   /** An empty `password` means no password; an empty `label` means no label. */
   createShare(input: {
     readonly path: NotePath;
     readonly password: string;
     readonly label?: string;
+    readonly autoUpdate?: boolean;
   }): Promise<CreateShareResult>;
   setShareLabel(id: string, rawLabel: string): SetShareLabelResult;
+  setShareAutoUpdate(id: string, autoUpdate: boolean): SetShareAutoUpdateResult;
+  /** Saves the note first, then publishes its current version. */
   updateShare(id: string): Promise<UpdateShareResult>;
+  /** Publishes the last saved version of the note, leaving unsaved edits alone. */
+  publishSavedVersion(id: string): Promise<UpdateShareResult>;
   revokeShare(id: string): Promise<RevokeShareResult>;
   /**
    * Revokes every share of the notes at or within `path`, one by one,
@@ -270,6 +277,7 @@ export function createShareService(deps: ShareServiceDeps): ShareService {
     readonly path: NotePath;
     readonly password: string;
     readonly label?: string;
+    readonly autoUpdate?: boolean;
   }): Promise<CreateShareResult> {
     const { path, password } = input;
     const fail = (error: ShareError): CreateShareResult => ({
@@ -345,6 +353,7 @@ export function createShareService(deps: ShareServiceDeps): ShareService {
         blobSha,
       },
       updatedAt: null,
+      autoUpdate: input.autoUpdate ?? false,
     };
     const added = engine.addShare(entry);
     if (!added.ok) {
@@ -386,7 +395,40 @@ export function createShareService(deps: ShareServiceDeps): ShareService {
     };
   }
 
-  async function updateShare(id: string): Promise<UpdateShareResult> {
+  function setShareAutoUpdate(
+    id: string,
+    autoUpdate: boolean,
+  ): SetShareAutoUpdateResult {
+    const state = engine.getState();
+    if (state.synced !== null && !state.synced.shares.writable) {
+      return { ok: false, error: { kind: "sharesUnavailable" } };
+    }
+    if (!state.shares?.entries.has(id)) {
+      return { ok: false, error: { kind: "shareGone" } };
+    }
+    const result = engine.setShareAutoUpdate(id, autoUpdate);
+    if (result.ok) return { ok: true };
+    return {
+      ok: false,
+      error:
+        result.error.kind === "sharesUnavailable"
+          ? { kind: "sharesUnavailable" }
+          : { kind: "shareGone" },
+    };
+  }
+
+  function updateShare(id: string): Promise<UpdateShareResult> {
+    return republish(id, "current");
+  }
+
+  function publishSavedVersion(id: string): Promise<UpdateShareResult> {
+    return republish(id, "saved");
+  }
+
+  async function republish(
+    id: string,
+    version: "current" | "saved",
+  ): Promise<UpdateShareResult> {
     const fail = (error: ShareError): UpdateShareResult => ({
       ok: false,
       error,
@@ -403,20 +445,24 @@ export function createShareService(deps: ShareServiceDeps): ShareService {
     const path = entry.note.path;
     if (savedNoteOf(initial, path) === null) return fail(NOT_SAVED);
 
-    await engine.flush();
+    if (version === "current") await engine.flush();
 
     const state = engine.getState();
     const saved = savedNoteOf(state, path);
-    if (saved === null || state.syncStates.stateOf(path).kind !== "synced") {
+    if (
+      saved === null ||
+      (version === "current" &&
+        state.syncStates.stateOf(path).kind !== "synced")
+    ) {
       return fail(NOT_SAVED);
     }
     const located = await locateVersion(saved, path);
     if (!located.ok) return fail(located.error);
-    const { version, blobSha } = located;
-    if (version.sha === entry.source?.commit) {
+    const { blobSha } = located;
+    if (located.version.sha === entry.source?.commit) {
       return { ok: true, entry, unchanged: true };
     }
-    const read = await readContent(version);
+    const read = await readContent(located.version);
     if (!read.ok) return fail(read.error);
     const collected = await collectImages(read.content, "update");
     if (!collected.ok) return fail(collected.error);
@@ -455,13 +501,15 @@ export function createShareService(deps: ShareServiceDeps): ShareService {
       return fail(shareErrorOf(error, "update"));
     }
 
+    const current = engine.getState().shares?.entries.get(id);
+    if (current === undefined) return fail({ kind: "shareGone" });
     const updated: ShareEntry = {
-      ...entry,
+      ...current,
       name,
       updatedAt,
       source: {
-        commit: version.sha,
-        storedPath: version.storedPath,
+        commit: located.version.sha,
+        storedPath: located.version.storedPath,
         blobSha,
       },
     };
@@ -509,5 +557,13 @@ export function createShareService(deps: ShareServiceDeps): ShareService {
     }
   }
 
-  return { createShare, setShareLabel, updateShare, revokeShare, revokeShares };
+  return {
+    createShare,
+    setShareLabel,
+    setShareAutoUpdate,
+    updateShare,
+    publishSavedVersion,
+    revokeShare,
+    revokeShares,
+  };
 }

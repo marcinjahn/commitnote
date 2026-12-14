@@ -276,6 +276,7 @@ describe("changing the passphrase", () => {
                 note: { state: "active", path: ["Welcome"] },
                 source: { commit: "c", storedPath: "p", blobSha: "b" },
                 updatedAt: null,
+                autoUpdate: false,
               },
             ],
           ]),

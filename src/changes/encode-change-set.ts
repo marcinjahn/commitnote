@@ -391,6 +391,9 @@ async function applyChange(
     case "set-share-label":
       trailers.push(`${TRAILER.share}: label`);
       break;
+    case "set-share-auto-update":
+      trailers.push(`${TRAILER.share}: auto-update`);
+      break;
     case "set-settings": {
       const values: unknown = change.values;
       if (

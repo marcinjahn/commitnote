@@ -370,6 +370,7 @@ export interface SyncEngine {
   /** Forgets a revoked share. Saved immediately. */
   removeShare(id: string): ShareChangeResult;
   setShareLabel(id: string, label: string | null): ShareChangeResult;
+  setShareAutoUpdate(id: string, autoUpdate: boolean): ShareChangeResult;
   updateShare(entry: ShareEntry): ShareChangeResult;
   moveFromTrash(
     entryId: string,
@@ -1854,6 +1855,7 @@ export function createSyncEngine(options: {
       case "update-share":
       case "remove-share":
       case "set-share-label":
+      case "set-share-auto-update":
         return false;
     }
   }
@@ -2466,6 +2468,7 @@ export function createSyncEngine(options: {
         case "update-share":
         case "remove-share":
         case "set-share-label":
+        case "set-share-auto-update":
           break;
         default:
           assertNever(change);
@@ -2785,6 +2788,30 @@ export function createSyncEngine(options: {
     if (entry === undefined) return { ok: false, error: { kind: "notFound" } };
     if (entry.label === label) return { ok: true };
     applyStructureChange({ kind: "set-share-label", id, label });
+    return { ok: true };
+  }
+
+  function setShareAutoUpdate(
+    id: string,
+    autoUpdate: boolean,
+  ): ShareChangeResult {
+    const { synced, workingTree, shares } = state;
+    if (
+      disposed ||
+      suspended ||
+      synced === null ||
+      workingTree === null ||
+      shares === null
+    ) {
+      return { ok: false, error: { kind: "notFound" } };
+    }
+    if (!synced.shares.writable) {
+      return { ok: false, error: { kind: "sharesUnavailable" } };
+    }
+    const entry = shares.entries.get(id);
+    if (entry === undefined) return { ok: false, error: { kind: "notFound" } };
+    if (entry.autoUpdate === autoUpdate) return { ok: true };
+    applyStructureChange({ kind: "set-share-auto-update", id, autoUpdate });
     return { ok: true };
   }
 
@@ -3241,6 +3268,7 @@ export function createSyncEngine(options: {
     addShare,
     removeShare,
     setShareLabel,
+    setShareAutoUpdate,
     updateShare,
     moveFromTrash,
     undoTrash,

@@ -300,6 +300,7 @@ class ChangeSetMerger {
         if (!this.input.remoteShares.entries.has(change.entry.id)) return;
         return this.addShare(change, true);
       case "set-share-label":
+      case "set-share-auto-update":
         if (
           !this.input.remoteShares.entries.has(change.id) &&
           !this.emittedShareIds.has(change.id)

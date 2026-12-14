@@ -54,6 +54,10 @@ import { flushBeforeLogOut } from "./app/log-out";
   import { systemClock } from "./sync/clock";
   import { createRateBudget, type RateBudget } from "./sync/rate-budget";
   import { createShareService, type ShareService } from "./share/share-service";
+  import {
+    createShareAutoUpdater,
+    type ShareAutoUpdater,
+  } from "./share/share-auto-updater";
   import { argon2idInWorker } from "./crypto/argon2";
   import type { ContentIndexer } from "./search/content-indexer";
   import type { SettingsSaver } from "./settings/settings-saver";
@@ -176,6 +180,7 @@ import { flushBeforeLogOut } from "./app/log-out";
         readonly noteHistory: NoteHistory;
         readonly imageResolver: ImageResolver;
         readonly shareService: ShareService;
+        readonly shareAutoUpdater: ShareAutoUpdater;
         readonly noteDatesResolver: NoteDatesResolver;
         readonly initialMessage: Pick<ToastMessage, "tone" | "text"> | null;
         readonly repoLabel: string;
@@ -188,6 +193,7 @@ import { flushBeforeLogOut } from "./app/log-out";
     readonly noteHistory: NoteHistory;
     readonly imageResolver: ImageResolver;
     readonly shareService: ShareService;
+    readonly shareAutoUpdater: ShareAutoUpdater;
     readonly noteDatesResolver: NoteDatesResolver;
   }
 
@@ -343,6 +349,23 @@ import { flushBeforeLogOut } from "./app/log-out";
         getImageIndex: () => engine.getState().synced?.images ?? null,
       },
     });
+    const shareService = createShareService({
+      engine,
+      shareHost: sourceAdapter.shareHost,
+      noteHistory,
+      images: {
+        read: (id) => imageResolver.readPayload(id),
+        reencode: async (p) =>
+          (await loadImagePipeline()).processImageInBrowser(
+            new Blob([p.bytes as BlobPart], { type: p.type }),
+            SHARE_IMAGE_PROFILE,
+          ),
+      },
+      rateBudget,
+      clock,
+      argon2id: argon2id ?? argon2idInWorker,
+      linkBase: platformPorts.navigation.shareLinkBase(),
+    });
     return {
       passphraseChange: createPassphraseChange({
         adapter,
@@ -354,23 +377,8 @@ import { flushBeforeLogOut } from "./app/log-out";
       }),
       noteHistory,
       imageResolver,
-      shareService: createShareService({
-        engine,
-        shareHost: sourceAdapter.shareHost,
-        noteHistory,
-        images: {
-          read: (id) => imageResolver.readPayload(id),
-          reencode: async (p) =>
-            (await loadImagePipeline()).processImageInBrowser(
-              new Blob([p.bytes as BlobPart], { type: p.type }),
-              SHARE_IMAGE_PROFILE,
-            ),
-        },
-        rateBudget,
-        clock,
-        argon2id: argon2id ?? argon2idInWorker,
-        linkBase: platformPorts.navigation.shareLinkBase(),
-      }),
+      shareService,
+      shareAutoUpdater: createShareAutoUpdater({ engine, shareService, clock }),
       noteDatesResolver: createNoteDates({
         adapter,
         keyring: session.keyring,
@@ -391,6 +399,7 @@ import { flushBeforeLogOut } from "./app/log-out";
     installLifecycle: (handlers) => installLifecycleTriggers({ window, document }, handlers),
     createServices: createWebServices,
     disposeServices: (services) => {
+      services.shareAutoUpdater.dispose();
       services.imageResolver.dispose();
       clearEarlyDraftImages();
     },
@@ -1130,6 +1139,7 @@ import { flushBeforeLogOut } from "./app/log-out";
       imageSource={phase.imageResolver.resolve}
       readImage={phase.imageResolver.readPayload}
       shareService={phase.shareService}
+      shareAutoUpdater={phase.shareAutoUpdater}
       forgeId={phase.session.coordinates.forge}
       noteDatesResolver={phase.noteDatesResolver}
       keyring={phase.session.keyring}

@@ -39,6 +39,7 @@ function entry(
     note,
     source: { commit: "c", storedPath: "s", blobSha: "b" },
     updatedAt: null,
+    autoUpdate: false,
     ...overrides,
   };
 }
@@ -109,6 +110,26 @@ describe("parseShareIndex", () => {
     expect(parseShareIndex(serializeShareIndex(index)).entries).toEqual(
       index.entries,
     );
+  });
+
+  it("round-trips automatic updates and writes no key when they are off", () => {
+    const index = indexOf(
+      entry("a", active("x"), { autoUpdate: true }),
+      entry("b", active("y")),
+    );
+
+    const text = serializeShareIndex(index);
+
+    expect(parseShareIndex(text)).toEqual(index);
+    expect(JSON.parse(text).shares.a.autoUpdate).toBe(true);
+    expect(JSON.parse(text).shares.b).not.toHaveProperty("autoUpdate");
+  });
+
+  it("reads a mistyped automatic updates value as off and keeps the entry", () => {
+    const stored = JSON.parse(serializeShareIndex(indexOf(entry("a", active("x")))));
+    stored.shares.a.autoUpdate = "yes";
+
+    expect(parseShareIndex(JSON.stringify(stored)).entries.get("a")?.autoUpdate).toBe(false);
   });
 
   it("reads a missing or mistyped label as none and keeps the entry", () => {
@@ -362,6 +383,50 @@ describe("applyChangeToShares", () => {
       expect(result.entries.get("a")?.label).toBe("Mine");
       expect(result.entries.get("a")?.linkSecret).toBe("new");
     }
+  });
+
+  it("keeps the stored automatic updates setting on update", () => {
+    const index = indexOf(entry("a", active("x"), { autoUpdate: true }));
+
+    const result = applyChangeToShares(index, {
+      kind: "update-share",
+      entry: entry("a", active("x"), { autoUpdate: false, linkSecret: "new" }),
+    });
+
+    expect(result.entries.get("a")?.autoUpdate).toBe(true);
+    expect(result.entries.get("a")?.linkSecret).toBe("new");
+  });
+
+  it("turns automatic updates on and off, leaving everything else untouched", () => {
+    const original = entry("a", active("x"), { label: "Mine" });
+    const index = indexOf(original, entry("b", active("y")));
+
+    const on = applyChangeToShares(index, {
+      kind: "set-share-auto-update",
+      id: "a",
+      autoUpdate: true,
+    });
+    const off = applyChangeToShares(on, {
+      kind: "set-share-auto-update",
+      id: "a",
+      autoUpdate: false,
+    });
+
+    expect(on.entries.get("a")).toEqual({ ...original, autoUpdate: true });
+    expect(on.entries.get("b")).toBe(index.entries.get("b"));
+    expect(off.entries.get("a")).toEqual(original);
+  });
+
+  it("ignores an automatic updates change for an unknown share", () => {
+    const index = indexOf(entry("a", active("x")));
+
+    expect(
+      applyChangeToShares(index, {
+        kind: "set-share-auto-update",
+        id: "zzz",
+        autoUpdate: true,
+      }),
+    ).toBe(index);
   });
 
   it("removes an entry, and ignores an absent one", () => {

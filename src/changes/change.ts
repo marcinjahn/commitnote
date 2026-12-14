@@ -66,6 +66,11 @@ export type Change =
       readonly kind: "set-share-label";
       readonly id: string;
       readonly label: string | null;
+    }
+  | {
+      readonly kind: "set-share-auto-update";
+      readonly id: string;
+      readonly autoUpdate: boolean;
     };
 
 /** The order key of the child `name` of a folder. */

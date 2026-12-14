@@ -296,6 +296,7 @@ const shareEntry = (id: string, note: ShareNoteLocation): ShareEntry => ({
   note,
   source: { commit: "c", storedPath: "s", blobSha: "b" },
   updatedAt: null,
+  autoUpdate: false,
 });
 const addShare = (path: string, id = "share-1"): Change => ({
   kind: "add-share",
@@ -1255,6 +1256,32 @@ const cases: MergeCase[] = [
     changeSet: [FILLER, setShareLabel()],
     check(result) {
       expect(result.changeSet).toEqual([FILLER]);
+    },
+  },
+  {
+    name: "drops a set-share-auto-update of a share revoked remotely",
+    base: { notes: { "n.md": "n" } },
+    remote: { notes: { "n.md": "n" } },
+    remoteShares: sharesWith("other"),
+    changeSet: [
+      FILLER,
+      { kind: "set-share-auto-update", id: "share-1", autoUpdate: true },
+    ],
+    check(result) {
+      expect(result.changeSet).toEqual([FILLER]);
+    },
+  },
+  {
+    name: "keeps a set-share-auto-update of a share still present remotely",
+    base: { notes: { "n.md": "n" } },
+    remote: { notes: { "m.md": "m" } },
+    remoteShares: sharesWith("share-1"),
+    changeSet: [
+      FILLER,
+      { kind: "set-share-auto-update", id: "share-1", autoUpdate: true },
+    ],
+    check(result) {
+      expect(result.changeSet).toEqual(this.changeSet);
     },
   },
   {

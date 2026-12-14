@@ -1277,6 +1277,7 @@ describe.each(["add-share", "update-share"] as const)("rebaseChanges %s", (kind)
       note,
       source: null,
       updatedAt: null,
+      autoUpdate: false,
     } satisfies ShareEntry,
   });
   const welcome = folder("", [], [note("Welcome", ["Welcome"])]);

@@ -211,6 +211,9 @@
   import { copyText } from "../share/copy-text";
   import {
     COPY_FAILED_TEXT,
+    AUTO_UPDATE_OFF_TEXT,
+    AUTO_UPDATE_ON_TEXT,
+    describeAutoUpdateFailure,
     describeShareError,
     describeShareUpdate,
     LINK_COPIED_TEXT,
@@ -225,8 +228,9 @@
     REVOKE_LINK_TITLE,
   } from "../share/share-messages";
   import { MAX_SHARE_LABEL_LENGTH, normalizeShareLabel } from "../../share/share-label";
-  import { shareNoteName } from "../share/share-row-title";
+  import { shareNoteName, shareRowTitle } from "../share/share-row-title";
   import type { ShareService } from "../../share/share-service";
+  import type { ShareAutoUpdater } from "../../share/share-auto-updater";
   import {
     sharesWithin,
     sharesOfNote,
@@ -283,6 +287,7 @@
     imageSource: ImageSource;
     readImage: ReadImagePayload;
     shareService: ShareService;
+    shareAutoUpdater: ShareAutoUpdater;
     forgeId: ForgeId;
     noteDatesResolver: NoteDatesResolver;
     keyring: Keyring;
@@ -322,6 +327,7 @@
     imageSource,
     readImage,
     shareService,
+    shareAutoUpdater,
     forgeId,
     noteDatesResolver,
     keyring,
@@ -2234,6 +2240,44 @@
     }
   }
 
+  let autoUpdaterState = $state(untrack(() => shareAutoUpdater.getState()));
+
+  $effect(() => {
+    return shareAutoUpdater.subscribe((next) => {
+      const previous = autoUpdaterState;
+      autoUpdaterState = next;
+      for (const [id, failure] of next.failures) {
+        if (failure.retrying || previous.failures.get(id) === failure) continue;
+        const entry = engine.getState().shares?.entries.get(id);
+        if (entry === undefined) continue;
+        showToast(
+          "share",
+          "error",
+          describeAutoUpdateFailure(shareRowTitle(entry).title, failure.error, forgeId),
+        );
+      }
+    });
+  });
+
+  const shownUpdatingShareId = $derived(updatingShareId ?? autoUpdaterState.updatingId);
+  const autoUpdateFailures = $derived(
+    new Map(
+      [...autoUpdaterState.failures].map(([id, { error }]) => [
+        id,
+        messageText(describeShareError(error, forgeId)),
+      ]),
+    ),
+  );
+
+  function handleSetShareAutoUpdate(entry: ShareEntry, autoUpdate: boolean): void {
+    const result = shareService.setShareAutoUpdate(entry.id, autoUpdate);
+    if (result.ok) {
+      showToast("share", "success", autoUpdate ? AUTO_UPDATE_ON_TEXT : AUTO_UPDATE_OFF_TEXT);
+    } else {
+      showToast("share", "error", messageText(describeShareError(result.error, forgeId)));
+    }
+  }
+
   function validateShareLabel(input: string): string | null {
     return normalizeShareLabel(input).ok
       ? null
@@ -2897,8 +2941,10 @@
       void copyShareText(entry.password ?? "", PASSWORD_COPIED_TEXT)}
     onCopyText={copyShareText}
     onViewVersion={(entry) => (sharedVersionEntry = entry)}
-    updatingId={updatingShareId}
+    updatingId={shownUpdatingShareId}
+    {autoUpdateFailures}
     onUpdate={(entry) => void handleUpdateShare(entry)}
+    onSetAutoUpdate={handleSetShareAutoUpdate}
     onRename={(entry) => (renameShare = { entry, error: null })}
     onRevoke={(entry) => (revokeEntry = entry)}
     onClose={() => (sharePath = null)}
@@ -2918,8 +2964,10 @@
   onCopyPassword={(entry) =>
     void copyShareText(entry.password ?? "", PASSWORD_COPIED_TEXT)}
   onViewVersion={(entry) => (sharedVersionEntry = entry)}
-  updatingId={updatingShareId}
+  updatingId={shownUpdatingShareId}
+  {autoUpdateFailures}
   onUpdate={(entry) => void handleUpdateShare(entry)}
+  onSetAutoUpdate={handleSetShareAutoUpdate}
   onOpenNote={handleOpenSharedNote}
   onRename={(entry) => (renameShare = { entry, error: null })}
     onRevoke={(entry) => (revokeEntry = entry)}

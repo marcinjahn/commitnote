@@ -42,6 +42,7 @@ const ENTRY: ShareEntry = {
   note: { state: "active", path: WELCOME },
   source: null,
   updatedAt: null,
+  autoUpdate: false,
 };
 
 const REMOTE_TRASH_ID = "20260920T100000Z-1-eeeeeeee";
@@ -206,6 +207,70 @@ async function rawShareEntry(
   const text = await decryptNote(keyring, await fake.readBlob(sha!));
   return JSON.parse(text).shares[id];
 }
+
+describe("SyncEngine.setShareAutoUpdate", () => {
+  async function withShare(entry: ShareEntry = ENTRY): Promise<Harness> {
+    const h = await setup();
+    h.engine.addShare(entry);
+    await waitIdle(h.engine);
+    return h;
+  }
+
+  it("commits the setting at once", async () => {
+    const h = await withShare();
+    const start = await h.fake.getHead();
+
+    expect(h.engine.setShareAutoUpdate(ENTRY.id, true)).toEqual({ ok: true });
+    expect(h.engine.getState().shares?.entries.get(ENTRY.id)?.autoUpdate).toBe(
+      true,
+    );
+    await waitIdle(h.engine);
+
+    expect(okCommitCount(h.fake, start)).toBe(1);
+    expect(
+      (await remoteShares(h.fake)).entries.get(ENTRY.id)?.autoUpdate,
+    ).toBe(true);
+    expect(headMessage(h.fake)).toContain(`${TRAILER.share}: auto-update`);
+  });
+
+  it("does not commit when the setting is unchanged", async () => {
+    const h = await withShare({ ...ENTRY, autoUpdate: true });
+
+    expect(h.engine.setShareAutoUpdate(ENTRY.id, true)).toEqual({ ok: true });
+
+    expect(h.engine.getState().pending).toEqual([]);
+  });
+
+  it("refuses an unknown id as not found without committing", async () => {
+    const h = await withShare();
+
+    expect(h.engine.setShareAutoUpdate("unknown", true)).toEqual({
+      ok: false,
+      error: { kind: "notFound" },
+    });
+    expect(h.engine.getState().pending).toEqual([]);
+  });
+
+  it("keeps the setting changed elsewhere over a local update rebased on it", async () => {
+    const h = await withShare();
+    h.fake.failNext("commit", new ForgeError("Network"));
+    h.engine.updateShare({
+      ...ENTRY,
+      name: "Welcome v2",
+      updatedAt: "2026-02-02T00:00:00.000Z",
+    });
+    await waitIdle(h.engine);
+    await pushRemote(h.fake, [
+      { kind: "set-share-auto-update", id: ENTRY.id, autoUpdate: true },
+    ]);
+
+    await advance(h, 5_000);
+
+    const stored = (await remoteShares(h.fake)).entries.get(ENTRY.id);
+    expect(stored?.autoUpdate).toBe(true);
+    expect(stored?.name).toBe("Welcome v2");
+  });
+});
 
 describe("SyncEngine.setShareLabel", () => {
   async function withShare(entry: ShareEntry = ENTRY): Promise<Harness> {

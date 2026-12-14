@@ -1,12 +1,14 @@
 <script lang="ts">
   import type { ShareEntry } from "../../share/share-index";
   import type { WorkingTree } from "../../sync/working-tree";
-  import { noteIcons } from "../browse/action-icons";
+  import { noteIcons, shareMenuIcons } from "../browse/action-icons";
   import MenuPopup from "../browse/MenuPopup.svelte";
   import type { MenuAnchor } from "../browse/row-menu-types";
   import {
     compactShareDate,
     describeShareDate,
+    KEPT_UP_TO_DATE_LABEL,
+    NOT_UP_TO_DATE_LABEL,
     PASSWORD_PROTECTED_LABEL,
     shareActionsLabel,
     UPDATING_LABEL,
@@ -21,9 +23,12 @@
     tree: WorkingTree | null;
     writable: boolean;
     updatingId: string | null;
+    /** Why each share with a failed automatic update lags behind its note. */
+    autoUpdateFailures: ReadonlyMap<string, string>;
     onCopyLink: (entry: ShareEntry) => void;
     onCopyPassword: (entry: ShareEntry) => void;
     onUpdate: (entry: ShareEntry) => void;
+    onSetAutoUpdate: (entry: ShareEntry, autoUpdate: boolean) => void;
     onViewVersion: (entry: ShareEntry) => void;
     onOpenNote: ((entry: ShareEntry) => void) | undefined;
     onRename: (entry: ShareEntry) => void;
@@ -35,9 +40,11 @@
     tree,
     writable,
     updatingId,
+    autoUpdateFailures,
     onCopyLink,
     onCopyPassword,
     onUpdate,
+    onSetAutoUpdate,
     onViewVersion,
     onOpenNote,
     onRename,
@@ -113,6 +120,12 @@
       case "update":
         onUpdate(entry);
         break;
+      case "auto-update-on":
+        onSetAutoUpdate(entry, true);
+        break;
+      case "auto-update-off":
+        onSetAutoUpdate(entry, false);
+        break;
       case "view":
         onViewVersion(entry);
         break;
@@ -134,6 +147,7 @@
     {@const { title, noteName } = shareRowTitle(entry)}
     {@const updating = updatingId === entry.id}
     {@const menuOpen = openMenu?.entry.id === entry.id}
+    {@const failure = entry.autoUpdate ? autoUpdateFailures.get(entry.id) : undefined}
     <li
       class="share-item"
       data-testid="share-item"
@@ -151,8 +165,27 @@
         </svg>
         <span class="visually-hidden">{PASSWORD_PROTECTED_LABEL}</span>
       {/if}
+      {#if entry.autoUpdate}
+        <svg
+          class="icon share-auto-update"
+          viewBox="0 0 16 16"
+          aria-hidden="true"
+          focusable="false"
+          data-testid="share-auto-update"
+        >
+          {#each shareMenuIcons["auto-update-on"] as d (d)}
+            <path {d} />
+          {/each}
+        </svg>
+        <span class="visually-hidden">{KEPT_UP_TO_DATE_LABEL}</span>
+      {/if}
       {#if updating}
         <span class="share-date" role="status">{UPDATING_LABEL}</span>
+      {:else if failure !== undefined}
+        <span class="share-date share-failure" title={failure}>
+          {NOT_UP_TO_DATE_LABEL}
+          <span class="visually-hidden">{failure}</span>
+        </span>
       {:else}
         <time class="share-date" datetime={latestShareDate(entry)} title={describeShareDate(entry)}>
           <span aria-hidden="true">{compactShareDate(latestShareDate(entry), new Date())}</span>
@@ -235,12 +268,18 @@
 
   .share-note-name,
   .share-date,
-  .share-lock {
+  .share-lock,
+  .share-auto-update {
     color: var(--color-text-muted);
   }
 
-  .share-lock {
+  .share-lock,
+  .share-auto-update {
     flex-shrink: 0;
+  }
+
+  .share-date.share-failure {
+    color: var(--color-danger);
   }
 
   .share-date {

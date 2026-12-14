@@ -20,6 +20,7 @@ function entry(overrides: Partial<ShareEntry> = {}): ShareEntry {
     note: { state: "active", path: ["Folder", "Live"] },
     source: null,
     updatedAt: null,
+    autoUpdate: false,
     ...overrides,
   };
 }

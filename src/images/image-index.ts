@@ -436,6 +436,7 @@ export function applyChangeToImages(
     case "update-share":
     case "remove-share":
     case "set-share-label":
+    case "set-share-auto-update":
       return unchanged(index);
     default: {
       const unreachable: never = change;

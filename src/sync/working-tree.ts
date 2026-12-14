@@ -354,6 +354,7 @@ function applyTreeChangeOrThrow(state: MutState, change: Change): void {
     case "update-share":
     case "remove-share":
     case "set-share-label":
+    case "set-share-auto-update":
       return;
     case "set-color-tag":
       if (findMutNode(root, change.path)?.kind !== "note") invalidChange();
@@ -537,6 +538,7 @@ function touchesPath(change: Change, path: NotePath): boolean {
     case "update-share":
     case "remove-share":
     case "set-share-label":
+    case "set-share-auto-update":
       return false;
   }
 }
@@ -680,6 +682,7 @@ export function localContentAt(
       case "update-share":
       case "remove-share":
       case "set-share-label":
+      case "set-share-auto-update":
         break;
       case "trash-note": {
         const key = JSON.stringify(change.path);
@@ -901,6 +904,7 @@ export function rebaseChanges(
       case "set-settings":
       case "remove-share":
       case "set-share-label":
+      case "set-share-auto-update":
         kept.push(change);
         break;
       case "add-share":

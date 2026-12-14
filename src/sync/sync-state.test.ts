@@ -24,6 +24,7 @@ function shareEntry(note: ShareNoteLocation): ShareEntry {
     note,
     source: null,
     updatedAt: null,
+    autoUpdate: false,
   };
 }
 

@@ -16,7 +16,7 @@ const PASSWORD = "open sesame";
 
 async function shareFromRowMenu(
   page: Page,
-  options: { password?: string } = {},
+  options: { password?: string; keepUpToDate?: boolean } = {},
 ): Promise<string> {
   await treeItem(page, "Welcome").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Share…" }).click();
@@ -201,6 +201,64 @@ test("updating a share keeps the same link and shows the new content", async ({
   await shareAction(list, "Welcome", "Update to current version");
   await expect(
     page.getByText("Link already shows the current version"),
+  ).toBeVisible();
+});
+
+async function expectViewerShows(viewer: Page, text: string): Promise<void> {
+  await expect(async () => {
+    await viewer.reload();
+    await expect(viewer.getByText(text)).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+}
+
+test("a share kept up to date follows later edits without a manual update", async ({
+  page,
+}) => {
+  await openNotes(page);
+  const link = await shareFromRowMenu(page, { keepUpToDate: true });
+  await closeDialog(shareDialog(page));
+  const viewer = await openViewer(page, link);
+  await expect(viewer.getByText(NOTE_TEXT)).toBeVisible();
+
+  await editWelcome(page, "Edited after sharing");
+
+  await expectViewerShows(viewer, "Edited after sharing");
+  const list = await openSharedLinks(page);
+  await expect(list.getByTestId("share-auto-update")).toBeVisible();
+  await list.getByRole("button", { name: "Share actions for Welcome" }).click();
+  const menu = page.getByRole("menu", { name: "Share actions for Welcome" });
+  await expect(
+    menu.getByRole("menuitem", { name: "Stop keeping up to date" }),
+  ).toBeVisible();
+  await expect(
+    menu.getByRole("menuitem", { name: "Update to current version" }),
+  ).toHaveCount(0);
+});
+
+test("keeping an existing share up to date can be turned on and off", async ({
+  page,
+}) => {
+  await openNotes(page);
+  const link = await shareFromRowMenu(page);
+  await closeDialog(shareDialog(page));
+  await editWelcome(page, "Edited after sharing");
+  const viewer = await openViewer(page, link);
+  await expect(viewer.getByText(NOTE_TEXT)).toBeVisible();
+  await expect(viewer.getByText("Edited after sharing")).toHaveCount(0);
+
+  const list = await openSharedLinks(page);
+  await shareAction(list, "Welcome", "Keep up to date");
+  await expect(page.getByText("Link is now kept up to date")).toBeVisible();
+  await expectViewerShows(viewer, "Edited after sharing");
+
+  await shareAction(list, "Welcome", "Stop keeping up to date");
+  await expect(page.getByText("Link is no longer kept up to date")).toBeVisible();
+  await expect(list.getByTestId("share-auto-update")).toHaveCount(0);
+  await list.getByRole("button", { name: "Share actions for Welcome" }).click();
+  await expect(
+    page
+      .getByRole("menu", { name: "Share actions for Welcome" })
+      .getByRole("menuitem", { name: "Update to current version" }),
   ).toBeVisible();
 });
 

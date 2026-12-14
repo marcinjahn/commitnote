@@ -97,12 +97,18 @@ export function buildSharesView(input: {
               canOpen: canOpenShare(entry, tree),
               writable,
               updating: updatingId !== null,
-            }).map((item) => ({
-              id: item.id,
-              label: item.label,
-              disabled: item.disabled ?? false,
-              destructive: item.destructive ?? false,
-            })),
+            }).flatMap((item) =>
+              item.id === "auto-update-on" || item.id === "auto-update-off"
+                ? []
+                : [
+                    {
+                      id: item.id,
+                      label: item.label,
+                      disabled: item.disabled ?? false,
+                      destructive: item.destructive ?? false,
+                    },
+                  ],
+            ),
           };
         });
   return {

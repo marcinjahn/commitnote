@@ -953,6 +953,93 @@ describe("share images", () => {
   });
 });
 
+describe("automatic updates", () => {
+  async function shared(autoUpdate: boolean) {
+    const h = await setup();
+    const result = await h.service.createShare({
+      path: WELCOME,
+      password: "",
+      autoUpdate,
+    });
+    if (!result.ok) throw new Error("failed");
+    await settle(h.engine);
+    return { h, entry: result.entry, hash: hashOf(result.link) };
+  }
+
+  function stored(h: Harness, id: string) {
+    return h.engine.getState().shares?.entries.get(id);
+  }
+
+  it("creates a share with automatic updates on only when asked", async () => {
+    expect((await shared(true)).entry.autoUpdate).toBe(true);
+    expect((await shared(false)).entry.autoUpdate).toBe(false);
+  });
+
+  it("turns automatic updates on and off for an existing share", async () => {
+    const { h, entry } = await shared(false);
+
+    expect(h.service.setShareAutoUpdate(entry.id, true)).toEqual({ ok: true });
+    expect(stored(h, entry.id)?.autoUpdate).toBe(true);
+    await settle(h.engine);
+
+    expect(h.service.setShareAutoUpdate(entry.id, false)).toEqual({ ok: true });
+    expect(stored(h, entry.id)?.autoUpdate).toBe(false);
+  });
+
+  it("reports shareGone for an unknown share", async () => {
+    const { h } = await shared(false);
+
+    expect(h.service.setShareAutoUpdate("unknown", true)).toEqual({
+      ok: false,
+      error: { kind: "shareGone" },
+    });
+  });
+
+  it("keeps automatic updates on through a manual update", async () => {
+    const { h, entry } = await shared(true);
+    h.engine.editNote(WELCOME, "# Fresh\n\nnew text");
+
+    const result = await h.service.updateShare(entry.id);
+
+    if (!result.ok) throw new Error(`failed: ${result.error.kind}`);
+    expect(stored(h, entry.id)?.autoUpdate).toBe(true);
+  });
+
+  it("publishes the saved version and leaves unsaved edits unsaved", async () => {
+    const { h, entry, hash } = await shared(true);
+    h.engine.editNote(WELCOME, "# Saved\n\nfirst");
+    await h.engine.flush();
+    h.engine.editNote(WELCOME, "# Unsaved\n\nsecond");
+
+    const result = await h.service.publishSavedVersion(entry.id);
+
+    if (!result.ok) throw new Error(`failed: ${result.error.kind}`);
+    expect(result.unchanged).toBe(false);
+    const parsed = parseShareLink(hash);
+    if (parsed.kind !== "valid") throw new Error("invalid link");
+    const opened = (
+      await openShare(
+        hostedEnvelope(h, hash),
+        parsed.linkSecret,
+        undefined,
+        argon2idDirect,
+      )
+    ).note;
+    expect(opened.markdown).toBe("# Saved\n\nfirst");
+    expect(await mainContent(h.fake, WELCOME)).toBe("# Saved\n\nfirst");
+    expect(h.engine.getState().syncStates.unsavedCount).toBe(1);
+  });
+
+  it("reports unchanged when the saved version is already published", async () => {
+    const { h, entry } = await shared(true);
+
+    expect(await h.service.publishSavedVersion(entry.id)).toMatchObject({
+      ok: true,
+      unchanged: true,
+    });
+  });
+});
+
 describe("setShareLabel", () => {
   async function shared() {
     const h = await setup();

@@ -288,6 +288,7 @@ export function applyChangeToOrder(
     case "update-share":
     case "remove-share":
     case "set-share-label":
+    case "set-share-auto-update":
       return index;
     default:
       return assertNever(change);

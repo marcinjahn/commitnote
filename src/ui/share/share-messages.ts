@@ -18,6 +18,13 @@ export const SHARE_UNCHANGED_TEXT = "Link already shows the current version";
 
 export const SHARE_LABEL_FIELD = "Name (optional)";
 export const SHARE_PASSWORD_FIELD = "Password (optional)";
+export const SHARE_AUTO_UPDATE_FIELD = "Keep up to date";
+export const SHARE_AUTO_UPDATE_HINT =
+  "Every saved change to the note is published to this link.";
+export const AUTO_UPDATE_ON_TEXT = "Link is now kept up to date";
+export const AUTO_UPDATE_OFF_TEXT = "Link is no longer kept up to date";
+export const KEPT_UP_TO_DATE_LABEL = "Kept up to date";
+export const NOT_UP_TO_DATE_LABEL = "Not up to date";
 export const SHARE_PASSWORD_HINT =
   "The recipient needs the link and this password. Send the password separately.";
 export const CREATE_LINK_LABEL = "Create link";
@@ -57,8 +64,8 @@ export function shareDialogTitle(noteName: string): string {
 
 export function shareExplanation(forgeId: ForgeId): string {
   return forgeId === "github"
-    ? "Creates an encrypted copy of the saved version of this note as a secret gist on your GitHub account. Anyone with the link can read it. Later edits are not included. Your username is visible on the gist."
-    : "Creates an encrypted copy of the saved version of this note as a public snippet on your GitLab account. Anyone with the link can read it. Later edits are not included. Your username is visible on the snippet.";
+    ? "Creates an encrypted copy of the saved version of this note as a secret gist on your GitHub account. Anyone with the link can read it. Later edits are included only while the link is kept up to date. Your username is visible on the gist."
+    : "Creates an encrypted copy of the saved version of this note as a public snippet on your GitLab account. Anyone with the link can read it. Later edits are included only while the link is kept up to date. Your username is visible on the snippet.";
 }
 
 export function shareActionsLabel(title: string): string {
@@ -170,6 +177,14 @@ export function describeShareUpdate(
   return result.unchanged
     ? { tone: "info", text: SHARE_UNCHANGED_TEXT }
     : { tone: "success", text: SHARE_UPDATED_TEXT };
+}
+
+export function describeAutoUpdateFailure(
+  title: string,
+  error: ShareError,
+  forgeId: ForgeId,
+): string {
+  return `Couldn't update the link “${title}”. ${messageText(describeShareError(error, forgeId))}`;
 }
 
 export function messageText(parts: readonly MessagePart[]): string {

@@ -73,6 +73,7 @@ export function entryPathOf(change: Change): NotePath | null {
     case "set-settings":
     case "remove-share":
     case "set-share-label":
+    case "set-share-auto-update":
       return null;
   }
 }

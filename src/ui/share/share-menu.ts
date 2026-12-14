@@ -2,7 +2,16 @@ import type { ShareEntry } from "../../share/share-index";
 import { shareMenuIcons } from "../browse/action-icons";
 import type { MenuItem } from "../browse/row-menu-types";
 
-export type ShareMenuId = "copy-link" | "copy-password" | "update" | "view" | "open" | "rename" | "revoke";
+export type ShareMenuId =
+  | "copy-link"
+  | "copy-password"
+  | "update"
+  | "auto-update-on"
+  | "auto-update-off"
+  | "view"
+  | "open"
+  | "rename"
+  | "revoke";
 
 export interface ShareMenuContext {
   readonly canOpen: boolean;
@@ -22,11 +31,22 @@ export function shareMenuItems(
 
   const items: MenuItem<ShareMenuId>[] = [item("copy-link", "Copy link")];
   if (entry.password !== null) items.push(item("copy-password", "Copy password"));
-  items.push(
-    item("update", "Update to current version", {
-      disabled: !context.writable || context.updating,
-    }),
-  );
+  if (entry.autoUpdate) {
+    items.push(
+      item("auto-update-off", "Stop keeping up to date", {
+        disabled: !context.writable,
+      }),
+    );
+  } else {
+    items.push(
+      item("update", "Update to current version", {
+        disabled: !context.writable || context.updating,
+      }),
+      item("auto-update-on", "Keep up to date", {
+        disabled: !context.writable,
+      }),
+    );
+  }
   items.push(item("view", "View shared version"));
   if (context.canOpen) items.push(item("open", "Open note"));
   items.push(item("rename", "Rename…", { disabled: !context.writable }));

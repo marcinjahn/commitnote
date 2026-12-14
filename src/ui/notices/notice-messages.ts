@@ -81,6 +81,7 @@ export function describeNotice(
         case "update-share":
         case "remove-share":
         case "set-share-label":
+        case "set-share-auto-update":
           return "A change to your shared links couldn't be saved.";
         case "set-color-tag":
         default:

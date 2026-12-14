@@ -197,6 +197,7 @@ describe("relocateShareEntry", () => {
     note,
     source: null,
     updatedAt: null,
+    autoUpdate: false,
   });
   const trash = [trashEntry("e1", 1, "f", { "f/a.md": "s1" })];
 

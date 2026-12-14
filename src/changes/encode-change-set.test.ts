@@ -1342,6 +1342,7 @@ describe("encodeChangeSet: shares", () => {
       note,
       source: null,
       updatedAt: null,
+      autoUpdate: false,
       ...overrides,
     };
   }
@@ -1550,6 +1551,22 @@ describe("encodeChangeSet: shares", () => {
     );
 
     expect(result.changes).toEqual([]);
+  });
+
+  it("writes the setting with a data-free trailer for a set-share-auto-update", async () => {
+    const { keyring, result } = await encode(
+      [{ kind: "set-share-auto-update", id: ID, autoUpdate: true }],
+      indexOf(entry(ID, activeAlpha)),
+    );
+
+    expect(result.message).toContain("Commitnote-Share: auto-update");
+    for (const secret of [NAME, ID, GIST, SECRET, PASSWORD, "Alpha"]) {
+      expect(result.message).not.toContain(secret);
+    }
+    const written = await writtenShares(keyring, result);
+    expect(written?.entries.get(ID)).toEqual(
+      entry(ID, activeAlpha, { autoUpdate: true }),
+    );
   });
 
   it("keeps both entries of two add-shares with different ids", async () => {

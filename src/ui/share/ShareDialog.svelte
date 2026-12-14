@@ -17,6 +17,8 @@
     LINK_COPIED_TEXT,
     messageText,
     PASSWORD_COPIED_TEXT,
+    SHARE_AUTO_UPDATE_FIELD,
+    SHARE_AUTO_UPDATE_HINT,
     SHARE_LABEL_FIELD,
     SHARE_LINK_LABEL,
     SHARE_PASSWORD_FIELD,
@@ -42,7 +44,9 @@
     onCopyPassword: (entry: ShareEntry) => void;
     onViewVersion: (entry: ShareEntry) => void;
     updatingId: string | null;
+    autoUpdateFailures: ReadonlyMap<string, string>;
     onUpdate: (entry: ShareEntry) => void;
+    onSetAutoUpdate: (entry: ShareEntry, autoUpdate: boolean) => void;
     onRename: (entry: ShareEntry) => void;
     onRevoke: (entry: ShareEntry) => void;
     onCopyText: (text: string, copied: string) => Promise<boolean>;
@@ -62,7 +66,9 @@
     onCopyPassword,
     onViewVersion,
     updatingId,
+    autoUpdateFailures,
     onUpdate,
+    onSetAutoUpdate,
     onRename,
     onRevoke,
     onCopyText,
@@ -73,11 +79,13 @@
   const labelId = `share-label-${uid}`;
   const passwordId = `share-password-${uid}`;
   const hintId = `share-password-hint-${uid}`;
+  const autoUpdateHintId = `share-auto-update-hint-${uid}`;
   const linkFieldId = `share-link-${uid}`;
   const passwordFieldId = `share-password-result-${uid}`;
 
   let label = $state("");
   let password = $state("");
+  let autoUpdate = $state(false);
   let running = $state(false);
   let error = $state<readonly MessagePart[] | null>(null);
   let created = $state<{ link: string; password: string | null } | null>(null);
@@ -98,7 +106,12 @@
     running = true;
     error = null;
     try {
-      const result = await shareService.createShare({ path, password, label });
+      const result = await shareService.createShare({
+        path,
+        password,
+        label,
+        autoUpdate,
+      });
       if (result.ok) {
         created = { link: result.link, password: result.password };
       } else {
@@ -123,6 +136,7 @@
     created = null;
     label = "";
     password = "";
+    autoUpdate = false;
     error = null;
   }
 </script>
@@ -142,7 +156,9 @@
             {onCopyPassword}
             {onViewVersion}
             {updatingId}
+            {autoUpdateFailures}
             {onUpdate}
+            {onSetAutoUpdate}
             onOpenNote={undefined}
             {onRename}
             {onRevoke}
@@ -186,6 +202,20 @@
             />
             <span id={hintId} class="field-hint"
               >{SHARE_PASSWORD_HINT}</span>
+          </div>
+          <div>
+            <label class="checkbox-field">
+              <input
+                type="checkbox"
+                bind:checked={autoUpdate}
+                disabled={unreadable || running}
+                aria-describedby={autoUpdateHintId}
+              />
+              {SHARE_AUTO_UPDATE_FIELD}
+            </label>
+            <p id={autoUpdateHintId} class="field-hint auto-update-hint">
+              {SHARE_AUTO_UPDATE_HINT}
+            </p>
           </div>
           {#if error !== null}
             <p class="alert-error" role="alert">
@@ -288,6 +318,10 @@
   .share-form {
     display: grid;
     gap: var(--space-3);
+  }
+
+  .auto-update-hint {
+    margin: 0;
   }
 
   .copy-row {

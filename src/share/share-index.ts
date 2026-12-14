@@ -36,6 +36,8 @@ export interface ShareEntry {
   readonly note: ShareNoteLocation;
   readonly source: ShareSource | null;
   readonly updatedAt: string | null;
+  /** The share is republished whenever a newer version of its note is saved. */
+  readonly autoUpdate: boolean;
 }
 
 export interface ShareIndex {
@@ -151,6 +153,7 @@ function parseEntry(id: string, value: unknown): ShareEntry | null {
     note,
     source,
     updatedAt: isString(value.updatedAt) ? value.updatedAt : null,
+    autoUpdate: value.autoUpdate === true,
   };
 }
 
@@ -204,6 +207,7 @@ function noteJson(note: ShareNoteLocation): Record<string, unknown> {
 
 function entryJson(entry: ShareEntry): Record<string, unknown> {
   return {
+    ...(entry.autoUpdate ? { autoUpdate: true } : {}),
     ...(entry.label === null ? {} : { label: entry.label }),
     linkSecret: entry.linkSecret,
     locator: locatorJson(entry.locator),
@@ -333,11 +337,22 @@ export function applyChangeToShares(
       entries.set(change.id, { ...existing, label: change.label });
       return { writable: true, entries };
     }
+    case "set-share-auto-update": {
+      const existing = index.entries.get(change.id);
+      if (existing === undefined) return index;
+      const entries = new Map(index.entries);
+      entries.set(change.id, { ...existing, autoUpdate: change.autoUpdate });
+      return { writable: true, entries };
+    }
     case "update-share": {
       const existing = index.entries.get(change.entry.id);
       if (existing === undefined) return index;
       const entries = new Map(index.entries);
-      entries.set(change.entry.id, { ...change.entry, label: existing.label });
+      entries.set(change.entry.id, {
+        ...change.entry,
+        label: existing.label,
+        autoUpdate: existing.autoUpdate,
+      });
       return { writable: true, entries };
     }
     case "rename-note":

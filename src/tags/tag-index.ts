@@ -326,6 +326,7 @@ export function applyChangeToTags(index: TagIndex, change: Change): TagIndex {
     case "update-share":
     case "remove-share":
     case "set-share-label":
+    case "set-share-auto-update":
       return index;
     default: {
       const unreachable: never = change;

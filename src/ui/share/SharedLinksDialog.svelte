@@ -19,7 +19,9 @@
     onCopyPassword: (entry: ShareEntry) => void;
     onViewVersion: (entry: ShareEntry) => void;
     updatingId: string | null;
+    autoUpdateFailures: ReadonlyMap<string, string>;
     onUpdate: (entry: ShareEntry) => void;
+    onSetAutoUpdate: (entry: ShareEntry, autoUpdate: boolean) => void;
     onOpenNote: (entry: ShareEntry) => void;
     onRename: (entry: ShareEntry) => void;
     onRevoke: (entry: ShareEntry) => void;
@@ -35,7 +37,9 @@
     onCopyPassword,
     onViewVersion,
     updatingId,
+    autoUpdateFailures,
     onUpdate,
+    onSetAutoUpdate,
     onOpenNote,
     onRename,
     onRevoke,
@@ -66,7 +70,9 @@
         {onCopyPassword}
         {onViewVersion}
         {updatingId}
+        {autoUpdateFailures}
         {onUpdate}
+        {onSetAutoUpdate}
         {onOpenNote}
         {onRename}
         {onRevoke}

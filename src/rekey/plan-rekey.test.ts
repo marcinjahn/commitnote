@@ -150,6 +150,7 @@ function shareEntry(id: string, source: ShareEntry["source"]): ShareEntry {
     note: { state: "active", path: ["Welcome"] },
     source,
     updatedAt: id === "b" ? "2026-03-01T00:00:00.000Z" : null,
+    autoUpdate: false,
   };
 }
 
