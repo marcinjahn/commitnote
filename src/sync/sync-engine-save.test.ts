@@ -9,8 +9,8 @@ import {
   type Keyring,
 } from "../crypto/keyring";
 import { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
-import { ForgeError } from "../forge/errors";
-import type { CommitRequest, ForgeAdapter } from "../forge/forge-adapter";
+import { StorageError } from "../forge/errors";
+import type { CommitRequest, StorageAdapter } from "../forge/storage-adapter";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
 import { FOLDER_MARKER, TRAILER } from "../format/v1";
 import { createSampleNotesRepoAdapter } from "../testing/sample-notes-repo/seed-sample-notes-repo";
@@ -67,7 +67,7 @@ function wrap(
   commits: CommitRequest[],
   gate: { current: Promise<void> | null },
   readGate: ReadGate,
-): ForgeAdapter {
+): StorageAdapter {
   return delegateAdapter(inner, {
     readBlob: async (sha) => {
       if (
@@ -676,7 +676,7 @@ describe("sync engine saves", () => {
     it("keepMine shows the normal failed state when the save fails", async () => {
       const h = await setup();
       const { mine } = await heldWelcomeConflict(h);
-      h.fake.failNext("commit", new ForgeError("Network"));
+      h.fake.failNext("commit", new StorageError("Network"));
 
       h.engine.resolveConflict(WELCOME, "keepMine");
       h.clock.advance(2_000);
@@ -1190,7 +1190,7 @@ describe("sync engine saves", () => {
   it("keeps changes after a failed save and commits them once on the retry", async () => {
     const h = await setup();
     const start = await h.fake.getHead();
-    h.fake.failNext("commit", new ForgeError("Network"));
+    h.fake.failNext("commit", new StorageError("Network"));
 
     h.engine.editNote(WELCOME, "after failure");
     h.clock.advance(2_000);
@@ -1226,7 +1226,7 @@ describe("sync engine saves", () => {
     const start = await h.fake.getHead();
 
     h.engine.editNote(WELCOME, "committed once");
-    h.fake.failNext("listTree", new ForgeError("Network"));
+    h.fake.failNext("listTree", new StorageError("Network"));
     await h.engine.flush();
     expect(h.engine.getState().save.kind).toBe("waiting");
     expect(h.commits).toHaveLength(1);
@@ -1255,7 +1255,7 @@ describe("sync engine saves", () => {
     expect(await h.engine.flush()).toEqual({ kind: "saved" });
     expect(await welcomeText(h.fake)).toBe("flushed");
 
-    h.fake.failNext("commit", new ForgeError("Server"));
+    h.fake.failNext("commit", new StorageError("Server"));
     h.engine.editNote(WELCOME, "not flushed");
     expect(await h.engine.flush()).toEqual({ kind: "unsaved", count: 1 });
 

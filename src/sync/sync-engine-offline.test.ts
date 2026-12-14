@@ -2,8 +2,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { sampleNotesRepoKeyring } from "../testing/sample-notes-repo/sample-notes-repo-keyring";
 import { type Keyring } from "../crypto/keyring";
 import type { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
-import { ForgeError } from "../forge/errors";
-import type { CommitRequest, ForgeAdapter } from "../forge/forge-adapter";
+import { StorageError } from "../forge/errors";
+import type { CommitRequest, StorageAdapter } from "../forge/storage-adapter";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
 import { createSampleNotesRepoAdapter } from "../testing/sample-notes-repo/seed-sample-notes-repo";
 import { createTestClock } from "./testing/test-clock";
@@ -43,7 +43,7 @@ function wrap(
   inner: FakeForgeAdapter,
   commits: CommitRequest[],
   hooks: Harness["hooks"],
-): ForgeAdapter {
+): StorageAdapter {
   return delegateAdapter(inner, {
     commit: (request) => {
       hooks.beforeCommit?.();
@@ -129,7 +129,7 @@ describe("sync engine offline", () => {
 
   it("going offline cancels a pending back-off retry", async () => {
     const h = await setup();
-    h.fake.failNext("commit", new ForgeError("Network"));
+    h.fake.failNext("commit", new StorageError("Network"));
     h.engine.editNote(WELCOME, "retried later");
     await advance(h, 2_000);
     expect(h.engine.getState().save).toMatchObject({
@@ -162,7 +162,7 @@ describe("sync engine offline", () => {
   it("a commit failing after the probe flipped offline waits offline, and later online failures start at the initial back-off", async () => {
     const h = await setup();
     h.engine.editNote(WELCOME, "failed offline");
-    h.fake.failNext("commit", new ForgeError("Network"));
+    h.fake.failNext("commit", new StorageError("Network"));
     h.hooks.beforeCommit = () => {
       h.probe.online = false;
     };
@@ -175,7 +175,7 @@ describe("sync engine offline", () => {
 
     h.hooks.beforeCommit = null;
     h.probe.online = true;
-    h.fake.failNext("commit", new ForgeError("Network"));
+    h.fake.failNext("commit", new StorageError("Network"));
     h.engine.setOnline(true);
     await settle(h.engine);
 

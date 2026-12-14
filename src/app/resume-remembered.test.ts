@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Keyring } from "../crypto/keyring";
-import { ForgeError, type ForgeErrorKind } from "../forge/errors";
+import { StorageError, type StorageErrorKind } from "../forge/errors";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
-import type { ForgeAdapter } from "../forge/forge-adapter";
+import type { StorageAdapter } from "../forge/storage-adapter";
 import type { Session } from "../session/session";
 import { sampleNotesRepoKeyring } from "../testing/sample-notes-repo/sample-notes-repo-keyring";
 import { createSampleNotesRepoAdapter } from "../testing/sample-notes-repo/seed-sample-notes-repo";
@@ -25,10 +25,10 @@ function rememberedSession(): Session {
 
 function setup(
   session: Session | null,
-  adapter: ForgeAdapter,
+  adapter: StorageAdapter,
   startFromCache?: (
     session: Session,
-    adapter: ForgeAdapter,
+    adapter: StorageAdapter,
   ) => Promise<boolean>,
 ) {
   const clearAfterFailure = vi.fn((_session: Session | null) =>
@@ -46,9 +46,9 @@ function setup(
   return { run, clearAfterFailure, onSessionLoaded };
 }
 
-async function failingAdapter(kind: ForgeErrorKind): Promise<ForgeAdapter> {
+async function failingAdapter(kind: StorageErrorKind): Promise<StorageAdapter> {
   return delegateAdapter(await createSampleNotesRepoAdapter(), {
-    inspect: () => Promise.reject(new ForgeError(kind)),
+    inspect: () => Promise.reject(new StorageError(kind)),
   });
 }
 
@@ -103,7 +103,7 @@ describe("resumeRemembered", () => {
 
   it("starts from the cache without checking the session with the forge", async () => {
     const session = rememberedSession();
-    const inspect = vi.fn(() => Promise.reject(new ForgeError("Network")));
+    const inspect = vi.fn(() => Promise.reject(new StorageError("Network")));
     const adapter = delegateAdapter(await createSampleNotesRepoAdapter(), {
       inspect,
     });

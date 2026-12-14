@@ -102,7 +102,7 @@ export function buildHistoryView(input: {
   readonly phase: HistoryPhase["kind"];
   readonly state: NoteHistoryState | null;
   readonly shared: ReadonlySet<string>;
-  readonly forgeName: string;
+  readonly providerName: string;
   readonly now: number;
 }): HistoryView {
   const { path, state, shared } = input;
@@ -160,7 +160,7 @@ export function buildHistoryView(input: {
   const error =
     state.error === null
       ? null
-      : describeSyncError(state.error, input.forgeName);
+      : describeSyncError(state.error, input.providerName);
   const end = state.end === null ? null : describeHistoryEnd(state.end);
   return {
     ...base,
@@ -226,13 +226,13 @@ export function buildVersionPreview(input: {
   readonly content: VersionContent;
   readonly context: RestoreContext;
   readonly restoreTitle: boolean;
-  readonly forgeName: string;
+  readonly providerName: string;
 }): VersionPreview {
   const { content, context } = input;
   if (content.kind === "failed") {
     return {
       kind: "failed",
-      message: describeSyncError(content.error, input.forgeName),
+      message: describeSyncError(content.error, input.providerName),
     };
   }
   if (content.kind === "undecryptable") {
@@ -309,7 +309,7 @@ export function createHistoryViews(options: {
         shares === null
           ? new Set()
           : sharedVersionShas(sharesOfNote(shares, history.path)),
-      forgeName: app.activeForgeName(),
+      providerName: app.activeProviderName(),
       now: now(),
     });
     const key = JSON.stringify(view);

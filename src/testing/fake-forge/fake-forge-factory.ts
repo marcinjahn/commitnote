@@ -7,8 +7,8 @@ import { encryptPath } from "../../crypto/name-cipher";
 import { encryptNote } from "../../crypto/note-cipher";
 import { parseRepoConfig } from "../../crypto/repo-config";
 import { encodeDeviceTrailer } from "../../changes/device-trailer";
-import type { ForgeErrorKind } from "../../forge/errors";
-import { ForgeError } from "../../forge/errors";
+import type { StorageErrorKind } from "../../forge/errors";
+import { StorageError } from "../../forge/errors";
 import {
   FakeForgeAdapter,
   type FakeForgeAdapterShares,
@@ -22,20 +22,20 @@ import {
   createFakeShareStore,
   type FakeShareStore,
 } from "../../forge/fake/fake-share-store";
-import type { ForgeAdapter } from "../../forge/forge-adapter";
+import type { StorageAdapter } from "../../forge/storage-adapter";
 import type {
-  ForgeProvider,
+  StorageProvider,
   RepositorySummary,
-} from "../../forge/forge-provider";
-import type { ForgeId } from "../../forge/repo-coordinates";
+} from "../../forge/storage-provider";
+import type { ProviderId } from "../../forge/repo-coordinates";
 import {
   GITHUB_WRITE_LIMITS,
   gitHubCommitCost,
 } from "../../forge/github/github-adapter";
 import { createGitHubProvider } from "../../forge/github/github-provider";
 import type {
-  ForgeAdapterFactory,
-  ForgeRegistry,
+  StorageAdapterFactory,
+  StorageProviderRegistry,
 } from "../../forge/registry";
 import {
   INITIALIZE_SUBJECT,
@@ -68,7 +68,7 @@ export const SECOND_FAKE_FORGE_NAME = "Fakelab";
 export const SECOND_FAKE_FORGE_URL_PREFIX = "https://fakelab.test/";
 // Stands in for the second real provider so the login UI can be exercised with
 // several providers; only its display name and fixtures differ.
-const SECOND_FAKE_FORGE_ID: ForgeId = "gitlab";
+const SECOND_FAKE_FORGE_ID: ProviderId = "gitlab";
 export const FAKE_FORGE_CONTROLS_KEY = "__commitNoteFakeForge";
 
 export interface FakeForgeControls {
@@ -110,12 +110,12 @@ export interface FakeForgeControls {
   listTreeCount(repoKey: string): number;
   /**
    * Make the next call of `operation` on that fixture fail with a
-   * ForgeError of `kind` (or "stale" for commit and replaceHistory).
+   * StorageError of `kind` (or "stale" for commit and replaceHistory).
    */
   failNext(
     repoKey: string,
     operation: HoldableOperation,
-    kind: ForgeErrorKind | "stale",
+    kind: StorageErrorKind | "stale",
   ): void;
   /** Drop the failures queued by `failNext` for `operation` on that fixture. */
   clearFailures(repoKey: string, operation: HoldableOperation): void;
@@ -128,7 +128,7 @@ export interface FakeForgeControls {
   release(repoKey: string, operation: HoldableOperation): void;
 }
 
-function createRejectingAdapter(makeError: () => ForgeError): ForgeAdapter {
+function createRejectingAdapter(makeError: () => StorageError): StorageAdapter {
   const reject = () => Promise.reject(makeError());
   return {
     limits: GITHUB_WRITE_LIMITS,
@@ -147,14 +147,14 @@ function createRejectingAdapter(makeError: () => ForgeError): ForgeAdapter {
   };
 }
 
-function unauthorizedAdapter(): ForgeAdapter {
-  return createRejectingAdapter(() => new ForgeError("Unauthorized"));
+function unauthorizedAdapter(): StorageAdapter {
+  return createRejectingAdapter(() => new StorageError("Unauthorized"));
 }
 
-function notFoundAdapter(): ForgeAdapter {
+function notFoundAdapter(): StorageAdapter {
   return createRejectingAdapter(
     () =>
-      new ForgeError("NotFound", {
+      new StorageError("NotFound", {
         message: "No such fixture repository in fake forge mode",
       }),
   );
@@ -216,8 +216,8 @@ export async function createFakeForge(options?: {
   readonly latency?: ForgeLatency;
   readonly shareStorage?: Pick<Storage, "getItem" | "setItem">;
 }): Promise<{
-  factory: ForgeAdapterFactory;
-  registry: ForgeRegistry;
+  factory: StorageAdapterFactory;
+  registry: StorageProviderRegistry;
   controls: FakeForgeControls;
   shareStore: FakeShareStore;
 }> {
@@ -227,13 +227,13 @@ export async function createFakeForge(options?: {
   const githubShares = { store: shareStore, provider: "github" } as const;
   const gitlabShares = { store: shareStore, provider: "gitlab" } as const;
   const holds = createForgeHolds();
-  const slowed = (repoKey: string, adapter: ForgeAdapter): ForgeAdapter =>
+  const slowed = (repoKey: string, adapter: StorageAdapter): StorageAdapter =>
     holds.wrap(
       repoKey,
       latency === undefined ? adapter : withLatency(adapter, latency),
     );
 
-  const fixtures = new Map<string, ForgeAdapter>([
+  const fixtures = new Map<string, StorageAdapter>([
     ["sample/notes", await createSampleNotesRepoAdapter({ shares: githubShares })],
     ["sample/empty", new FakeForgeAdapter({ defaultBranch: "master", shares: githubShares })],
     ["sample/empty-read-only", new FakeForgeAdapter({ canWrite: false, shares: githubShares })],
@@ -395,7 +395,7 @@ export async function createFakeForge(options?: {
       const adapter = fixtureAdapter(repoKey);
       adapter.failNext(
         operation,
-        kind === "stale" ? "stale" : new ForgeError(kind),
+        kind === "stale" ? "stale" : new StorageError(kind),
       );
     },
     clearFailures(repoKey, operation) {
@@ -409,9 +409,9 @@ export async function createFakeForge(options?: {
     },
   };
 
-  const wrappedFixtures = new WeakMap<ForgeAdapter, ForgeAdapter>();
+  const wrappedFixtures = new WeakMap<StorageAdapter, StorageAdapter>();
   const fixtureFactory =
-    (fixtureMap: ReadonlyMap<string, ForgeAdapter>): ForgeAdapterFactory =>
+    (fixtureMap: ReadonlyMap<string, StorageAdapter>): StorageAdapterFactory =>
     (coordinates, factoryOptions) => {
       if (factoryOptions.accessToken === FAKE_FORGE_INVALID_TOKEN) {
         return slowed(
@@ -432,12 +432,12 @@ export async function createFakeForge(options?: {
   const factory = fixtureFactory(fixtures);
 
   function fakeProvider(options: {
-    readonly base: ForgeProvider;
-    readonly fixtures: ReadonlyMap<string, ForgeAdapter>;
+    readonly base: StorageProvider;
+    readonly fixtures: ReadonlyMap<string, StorageAdapter>;
     readonly publicFixtures?: ReadonlySet<string>;
     readonly urlPrefix: string;
-    readonly createAdapter: ForgeAdapterFactory;
-  }): ForgeProvider {
+    readonly createAdapter: StorageAdapterFactory;
+  }): StorageProvider {
     const forge = options.base.id;
     const repositories: RepositorySummary[] = [...options.fixtures.keys()].map(
       (key) => {
@@ -454,7 +454,7 @@ export async function createFakeForge(options?: {
       listRepositories: async (accessToken) => {
         if (latency !== undefined) await delay(latency.listRepositoriesMs);
         if (accessToken === FAKE_FORGE_INVALID_TOKEN) {
-          throw new ForgeError("Unauthorized");
+          throw new StorageError("Unauthorized");
         }
         if (accessToken === FAKE_FORGE_NO_REPOSITORIES_TOKEN) return [];
         return repositories;
@@ -463,7 +463,7 @@ export async function createFakeForge(options?: {
     };
   }
 
-  const secondFixtures = new Map<string, ForgeAdapter>([
+  const secondFixtures = new Map<string, StorageAdapter>([
     ["team/notes", await createSampleNotesRepoAdapter({ shares: gitlabShares })],
     ["team/empty", new FakeForgeAdapter({ shares: gitlabShares })],
   ]);

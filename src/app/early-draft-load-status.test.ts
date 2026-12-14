@@ -12,7 +12,7 @@ const base: EarlyDraftLoadInputs = {
   treeLoaded: false,
   keyChanged: false,
   sessionRemembered: true,
-  forgeName: "GitHub",
+  providerName: "GitHub",
 };
 
 const failed = (

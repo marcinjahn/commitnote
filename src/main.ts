@@ -2,8 +2,8 @@ const bootHref = location.href;
 
 import { mount } from "svelte";
 import App from "./App.svelte";
-import { forgeRegistry } from "./forge/registry";
-import type { ForgeRegistry } from "./forge/registry";
+import { storageProviderRegistry } from "./forge/registry";
+import type { StorageProviderRegistry } from "./forge/registry";
 import { type Argon2idFunction, argon2idInWorker } from "./crypto/argon2";
 import "./app.css";
 import { createShareReaders } from "./forge/share-readers";
@@ -127,7 +127,7 @@ if (isShareHash(location.hash)) {
   await mountViewer(target);
   countVisit();
 } else {
-  let registry: ForgeRegistry = forgeRegistry;
+  let registry: StorageProviderRegistry = storageProviderRegistry;
   let testModeBanner: string | null = null;
   let argon2id: Argon2idFunction | undefined;
   if (__FAKE_FORGE__) {

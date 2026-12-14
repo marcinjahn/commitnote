@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { NotePath } from "../changes/change";
-import type { CommitSummary } from "../forge/forge-adapter";
+import type { CommitSummary } from "../forge/storage-adapter";
 import type { TrashEntry } from "../trash/trash-index";
 import type { FolderNode, NoteTree, TreeNode } from "../tree/note-tree";
 import { locateRemoteRelocation } from "./remote-relocation";

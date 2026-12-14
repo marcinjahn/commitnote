@@ -4,7 +4,7 @@ import { argon2idDirect } from "../crypto/argon2";
 import { encryptPath } from "../crypto/name-cipher";
 import { encryptNote } from "../crypto/note-cipher";
 import type { NotePath } from "../changes/change";
-import { ForgeError } from "../forge/errors";
+import { StorageError } from "../forge/errors";
 import { SHARE_FILE } from "../forge/share-files";
 import type { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
 import {
@@ -339,7 +339,7 @@ describe("createShare", () => {
 
   it("maps a forbidden host to permissionMissing and adds no entry", async () => {
     const h = await setup();
-    h.fake.failNext("createShare", new ForgeError("Forbidden"));
+    h.fake.failNext("createShare", new StorageError("Forbidden"));
 
     const result = await h.service.createShare({ path: WELCOME, password: "" });
 
@@ -667,7 +667,7 @@ describe("updateShare", () => {
   it("keeps the entry unchanged when the host fails", async () => {
     const { h, created } = await shared();
     h.engine.editNote(WELCOME, "# Fresh\n\nnew text");
-    h.fake.failNext("updateShare", new ForgeError("Network"));
+    h.fake.failNext("updateShare", new StorageError("Network"));
 
     expect(await h.service.updateShare(created.entry.id)).toEqual({
       ok: false,
@@ -890,9 +890,9 @@ describe("share images", () => {
     expect(result).toEqual({ ok: false, error: { kind: "tooManyImages" } });
   });
 
-  it("keeps the forge error kind when reading an image fails", async () => {
+  it("keeps the storage error kind when reading an image fails", async () => {
     const { images } = fakeImages({
-      read: () => Promise.reject(new ForgeError("Network")),
+      read: () => Promise.reject(new StorageError("Network")),
     });
     const { result } = await createWith([imageIdOf(1)], { images });
 
@@ -1147,7 +1147,7 @@ describe("revokeShare", () => {
 
   it("keeps the entry when the delete fails", async () => {
     const { h, entry } = await shared();
-    h.fake.failNext("deleteShare", new ForgeError("Network"));
+    h.fake.failNext("deleteShare", new StorageError("Network"));
 
     expect(await h.service.revokeShare(entry.id)).toEqual({
       ok: false,
@@ -1205,7 +1205,7 @@ describe("revokeShares", () => {
       onContentCreatingRequest: ({ operation }) => {
         if (operation !== "deleteShare") return;
         deletes += 1;
-        if (deletes === 1) fake.failNext("deleteShare", new ForgeError("Network"));
+        if (deletes === 1) fake.failNext("deleteShare", new StorageError("Network"));
       },
     });
     const h = await setup(fake, store);
@@ -1237,17 +1237,17 @@ describe("revokeShares", () => {
 
 describe("shareErrorOf", () => {
   it.each([
-    [new ForgeError("Forbidden"), "create", { kind: "permissionMissing" }],
-    [new ForgeError("NotFound"), "create", { kind: "permissionMissing" }],
-    [new ForgeError("NotFound"), "update", { kind: "shareMissing" }],
-    [new ForgeError("NotFound"), "delete", { kind: "server" }],
-    [new ForgeError("Forbidden"), "update", { kind: "permissionMissing" }],
-    [new ForgeError("Network"), "update", { kind: "network" }],
-    [new ForgeError("Network"), "delete", { kind: "network" }],
-    [new ForgeError("Unauthorized"), "delete", { kind: "unauthorized" }],
-    [new ForgeError("Server"), "create", { kind: "server" }],
+    [new StorageError("Forbidden"), "create", { kind: "permissionMissing" }],
+    [new StorageError("NotFound"), "create", { kind: "permissionMissing" }],
+    [new StorageError("NotFound"), "update", { kind: "shareMissing" }],
+    [new StorageError("NotFound"), "delete", { kind: "server" }],
+    [new StorageError("Forbidden"), "update", { kind: "permissionMissing" }],
+    [new StorageError("Network"), "update", { kind: "network" }],
+    [new StorageError("Network"), "delete", { kind: "network" }],
+    [new StorageError("Unauthorized"), "delete", { kind: "unauthorized" }],
+    [new StorageError("Server"), "create", { kind: "server" }],
     [
-      new ForgeError("RateLimited", { retryAfterMs: 5000 }),
+      new StorageError("RateLimited", { retryAfterMs: 5000 }),
       "create",
       { kind: "rateLimited", retryAfterMs: 5000 },
     ],

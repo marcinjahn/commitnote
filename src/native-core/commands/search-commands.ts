@@ -108,7 +108,7 @@ export function createSearchCommands(context: {
         const payload: CoreEvents["searchStatusChanged"] = {
           status: describeSearchStatus(
             state,
-            app.activeForgeName(),
+            app.activeProviderName(),
             host.clock.now(),
           ),
           progress: searchProgress(state),

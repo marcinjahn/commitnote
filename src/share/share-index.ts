@@ -4,7 +4,7 @@ import { toBase64Url } from "../crypto/base64";
 import type { Keyring } from "../crypto/keyring";
 import { decryptNote, encryptNote } from "../crypto/note-cipher";
 import { secureRandom, type RandomSource } from "../crypto/random";
-import type { TreeEntry } from "../forge/forge-adapter";
+import type { TreeEntry } from "../forge/storage-adapter";
 import type { ShareLocator } from "../forge/share-host";
 import { SHARES_PATH } from "../format/v1";
 

@@ -7,7 +7,7 @@ import {
   NAME_SCHEME_ID,
   REPO_CONFIG_PATH,
 } from "../format/v1";
-import type { TreeEntry } from "../forge/forge-adapter";
+import type { TreeEntry } from "../forge/storage-adapter";
 import { fromBase64, toBase64 } from "./base64";
 
 export interface KdfParams {

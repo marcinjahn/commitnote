@@ -1,4 +1,4 @@
-import type { CommitFileChange } from "../forge/forge-adapter";
+import type { CommitFileChange } from "../forge/storage-adapter";
 import { gitBlobSha, gitBlobShaOfBytes } from "../forge/git-blob-sha";
 import type { RepoCoordinates } from "../forge/repo-coordinates";
 import { utf8Encode } from "../crypto/base64";

@@ -2,7 +2,7 @@ import {
   blobShasByPath,
   type CommitFileChange,
   type TreeEntry,
-} from "../forge/forge-adapter";
+} from "../forge/storage-adapter";
 import { gitBlobSha, gitBlobShaOfBytes } from "../forge/git-blob-sha";
 
 /** Blob SHA of every file that `changes` leave on top of `listing`. */

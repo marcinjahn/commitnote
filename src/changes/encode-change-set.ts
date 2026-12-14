@@ -3,7 +3,7 @@ import { encryptPath } from "../crypto/name-cipher";
 import { encryptNote } from "../crypto/note-cipher";
 import { secureRandom, type RandomSource } from "../crypto/random";
 import { serializeRepoConfig, type RepoConfig } from "../crypto/repo-config";
-import type { CommitFileChange, TreeEntry } from "../forge/forge-adapter";
+import type { CommitFileChange, TreeEntry } from "../forge/storage-adapter";
 import {
   CHANGE_PASSPHRASE_SUBJECT,
   FOLDER_MARKER,

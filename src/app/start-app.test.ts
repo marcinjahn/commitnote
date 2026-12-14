@@ -4,9 +4,9 @@ import { cachedTreeStorageKey } from "../blob-cache/cached-tree";
 import { createMemoryBlobStoreProvider } from "../blob-cache/testing/memory-blob-store";
 import { createRepoConfig, type Keyring } from "../crypto/keyring";
 import { sharedMemoizedArgon2id } from "../crypto/testing/shared-argon2id";
-import { ForgeError } from "../forge/errors";
+import { StorageError } from "../forge/errors";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
-import type { ForgeAdapter } from "../forge/forge-adapter";
+import type { StorageAdapter } from "../forge/storage-adapter";
 import type { RepoCoordinates } from "../forge/repo-coordinates";
 import type { SessionStore, StorageLike } from "../session/session-store";
 import type { Session } from "../session/session";
@@ -127,7 +127,7 @@ function createHarness() {
     store: createMemorySessionStore(),
     ports: createFakePorts(),
     clock,
-    rateBudgetFor: (_forge, adapter) => createRateBudget(clock, adapter.limits),
+    rateBudgetFor: (_provider, adapter) => createRateBudget(clock, adapter.limits),
     deviceName: () => "Test device",
     requestPersistentStorageOnResume: false,
     blobStore,
@@ -153,7 +153,7 @@ function createHarness() {
 }
 
 async function inputFor(
-  overrides: Partial<StartAppInput> & { readonly adapter?: ForgeAdapter } = {},
+  overrides: Partial<StartAppInput> & { readonly adapter?: StorageAdapter } = {},
 ): Promise<StartAppInput> {
   return {
     session: sessionWith(keyring),
@@ -339,7 +339,7 @@ describe("startAppFromCache", () => {
     const running = await startAppFromCache(h.deps, {
       session: sessionWith(keyring),
       adapter: delegateAdapter(fake, {
-        getHead: () => Promise.reject(new ForgeError("Network")),
+        getHead: () => Promise.reject(new StorageError("Network")),
         sweepAbandoned,
       }),
       purgeBlobCache: false,

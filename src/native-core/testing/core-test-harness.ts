@@ -1,6 +1,6 @@
 import { expect, vi } from "vitest";
 import { sharedMemoizedArgon2id } from "../../crypto/testing/shared-argon2id";
-import type { ForgeRegistry } from "../../forge/registry";
+import type { StorageProviderRegistry } from "../../forge/registry";
 import { createTestClock } from "../../sync/testing/test-clock";
 import {
   createFakeForge,
@@ -29,11 +29,11 @@ type ExtraCommandsInput = ExtraCommands | ((app: AppSession) => ExtraCommands);
 export interface CoreTestContext {
   readonly host: NodeHostServices;
   readonly clock: ReturnType<typeof createTestClock>;
-  readonly registry: ForgeRegistry;
+  readonly registry: StorageProviderRegistry;
   readonly controls: FakeForgeControls;
   readonly cores: NativeCoreHandle[];
   startCore(
-    forges?: ForgeRegistry,
+    providers?: StorageProviderRegistry,
     extraCommands?: ExtraCommandsInput,
   ): NativeCoreHandle;
   sendRaw(
@@ -99,7 +99,7 @@ export async function createCoreTestContext(
   }
 
   function startCore(
-    forges: ForgeRegistry = registry,
+    providers: StorageProviderRegistry = registry,
     extraCommands?: ExtraCommandsInput,
   ): NativeCoreHandle {
     const core = createNativeCore({
@@ -107,7 +107,7 @@ export async function createCoreTestContext(
       deviceModel: "iPhone",
       platform: options.platform ?? "ios",
       analyticsEndpoint: options.analyticsEndpoint ?? null,
-      registry: () => Promise.resolve(forges),
+      registry: () => Promise.resolve(providers),
       extraCommands: (app) => ({
         ...resolveExtra(options.extraCommands, app),
         ...resolveExtra(extraCommands, app),

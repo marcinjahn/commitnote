@@ -1,5 +1,5 @@
 import { parseCommitMessage } from "../changes/commit-message";
-import type { CommitSummary, ForgeAdapter } from "../forge/forge-adapter";
+import type { CommitSummary, StorageAdapter } from "../forge/storage-adapter";
 import { FOLDER_MARKER, TRASH_DIR } from "../format/v1";
 import { rewindPath, type RewindStep } from "./rewind-path";
 
@@ -9,8 +9,8 @@ export type VersionEvent =
   | "external";
 
 export interface ChainStepDeps {
-  readFileAt: ForgeAdapter["readFileAt"];
-  listTree: ForgeAdapter["listTree"];
+  readFileAt: StorageAdapter["readFileAt"];
+  listTree: StorageAdapter["listTree"];
 }
 
 /** `events` is the version the commit contributes at the path, null for none. */

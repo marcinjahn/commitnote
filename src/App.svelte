@@ -44,11 +44,11 @@ import { flushBeforeLogOut } from "./app/log-out";
     resumeSession,
     unlockNotesRepo,
   } from "./login/login";
-  import type { RepositorySummary } from "./forge/forge-provider";
-  import type { ForgeAdapter } from "./forge/forge-adapter";
-  import type { ForgeId } from "./forge/repo-coordinates";
-  import type { ForgeAdapterFactory, ForgeRegistry } from "./forge/registry";
-  import { adapterFactoryFor, forgeProviders } from "./forge/registry";
+  import type { RepositorySummary } from "./forge/storage-provider";
+  import type { StorageAdapter } from "./forge/storage-adapter";
+  import type { ProviderId } from "./forge/repo-coordinates";
+  import type { StorageAdapterFactory, StorageProviderRegistry } from "./forge/registry";
+  import { adapterFactoryFor, storageProviders } from "./forge/registry";
   import { createSessionStore } from "./session/session-store";
   import type { Session } from "./session/session";
   import { systemClock } from "./sync/clock";
@@ -135,7 +135,7 @@ import { flushBeforeLogOut } from "./app/log-out";
   import { effectiveDeviceName } from "./settings/device-name";
 
   interface Props {
-    registry: ForgeRegistry;
+    registry: StorageProviderRegistry;
     testModeBanner: string | null;
     argon2id?: Argon2idFunction;
     appUpdates: AppUpdates | null;
@@ -164,7 +164,7 @@ import { flushBeforeLogOut } from "./app/log-out";
     | {
         readonly kind: "login";
         readonly initialRepoUrl: string;
-        readonly initialForgeId: string | null;
+        readonly initialProviderId: string | null;
         readonly initialError: LoginError | null;
       }
     | {
@@ -185,7 +185,7 @@ import { flushBeforeLogOut } from "./app/log-out";
         readonly initialMessage: Pick<ToastMessage, "tone" | "text"> | null;
         readonly repoLabel: string;
         readonly repoUrl: string;
-        readonly forgeName: string;
+        readonly providerName: string;
       };
 
   interface WebServices {
@@ -199,19 +199,19 @@ import { flushBeforeLogOut } from "./app/log-out";
 
   const platformPorts = createBrowserPlatformPorts();
   const store = createSessionStore();
-  const rateBudgets = new Map<ForgeId, RateBudget>();
+  const rateBudgets = new Map<ProviderId, RateBudget>();
 
-  function rateBudgetFor(forge: ForgeId, adapter: ForgeAdapter): RateBudget {
-    let budget = rateBudgets.get(forge);
+  function rateBudgetFor(provider: ProviderId, adapter: StorageAdapter): RateBudget {
+    let budget = rateBudgets.get(provider);
     if (budget === undefined) {
       budget = createRateBudget(systemClock, adapter.limits);
-      rateBudgets.set(forge, budget);
+      rateBudgets.set(provider, budget);
     }
     return budget;
   }
 
-  const providers = $derived(forgeProviders(registry));
-  const budgetedCreateAdapter: ForgeAdapterFactory = (coordinates, options) => {
+  const providers = $derived(storageProviders(registry));
+  const budgetedCreateAdapter: StorageAdapterFactory = (coordinates, options) => {
     const adapter = adapterFactoryFor(registry)(coordinates, {
       ...options,
       onContentCreatingRequest: (request) => {
@@ -332,7 +332,7 @@ import { flushBeforeLogOut } from "./app/log-out";
     phase = {
       kind: "login",
       initialRepoUrl: store.lastRepoUrl() ?? "",
-      initialForgeId: store.lastForgeId(),
+      initialProviderId: store.lastForgeId(),
       initialError,
     };
   }
@@ -428,7 +428,7 @@ import { flushBeforeLogOut } from "./app/log-out";
 
   async function startApp(
     session: Session,
-    adapter: ForgeAdapter,
+    adapter: StorageAdapter,
     rememberMe: boolean,
     initialMessage: Pick<ToastMessage, "tone" | "text"> | null = null,
     purgeBlobCache = false,
@@ -450,7 +450,7 @@ import { flushBeforeLogOut } from "./app/log-out";
 
   async function startAppFromCache(
     session: Session,
-    adapter: ForgeAdapter,
+    adapter: StorageAdapter,
   ): Promise<boolean> {
     const running = await startRunningAppFromCache(appDeps, {
       session,
@@ -480,13 +480,13 @@ import { flushBeforeLogOut } from "./app/log-out";
       initialMessage,
       repoLabel: repositoryLabel(session.coordinates),
       repoUrl: session.repoUrl,
-      forgeName: registry[session.coordinates.forge].name,
+      providerName: registry[session.coordinates.forge].name,
     };
   }
 
   async function handleLoggedIn(result: {
     session: Session;
-    adapter: ForgeAdapter;
+    adapter: StorageAdapter;
     rememberMe: boolean;
   }): Promise<void> {
     const carried = earlyDraft !== null && !isUntouched(earlyDraft);
@@ -910,7 +910,7 @@ import { flushBeforeLogOut } from "./app/log-out";
   const EARLY_DRAFT_SAVE_DEBOUNCE_MS = 300;
 
   let resumeError = $state.raw<LoginError | null>(null);
-  let resumeForgeName = $state("");
+  let resumeProviderName = $state("");
 
   const earlyDraftStatus = $derived(
     earlyDraftLoadStatus({
@@ -920,7 +920,7 @@ import { flushBeforeLogOut } from "./app/log-out";
       treeLoaded: appTreeLoaded,
       keyChanged: keyChanged !== null,
       sessionRemembered: phase.kind === "app" ? phase.remembered : true,
-      forgeName: phase.kind === "app" ? phase.forgeName : resumeForgeName,
+      providerName: phase.kind === "app" ? phase.providerName : resumeProviderName,
     }),
   );
 
@@ -946,7 +946,7 @@ import { flushBeforeLogOut } from "./app/log-out";
       earlyDraftOpen = true;
     }
     earlyDraftOffered = true;
-    resumeForgeName = registry[session.coordinates.forge].name;
+    resumeProviderName = registry[session.coordinates.forge].name;
   }
 
   async function clearRememberedData(session: Session | null): Promise<void> {
@@ -1098,7 +1098,7 @@ import { flushBeforeLogOut } from "./app/log-out";
       belowInstallBar={installState.bar !== "none"}
       {providers}
       initialRepoUrl={phase.initialRepoUrl}
-      initialForgeId={phase.initialForgeId}
+      initialProviderId={phase.initialProviderId}
       initialError={phase.initialError}
       inspect={boundInspect}
       unlock={boundUnlock}
@@ -1133,14 +1133,14 @@ import { flushBeforeLogOut } from "./app/log-out";
       contentIndexer={phase.contentIndexer}
       repoLabel={phase.repoLabel}
       repoUrl={phase.repoUrl}
-      forgeName={phase.forgeName}
+      providerName={phase.providerName}
       passphraseChange={phase.passphraseChange}
       noteHistory={phase.noteHistory}
       imageSource={phase.imageResolver.resolve}
       readImage={phase.imageResolver.readPayload}
       shareService={phase.shareService}
       shareAutoUpdater={phase.shareAutoUpdater}
-      forgeId={phase.session.coordinates.forge}
+      providerId={phase.session.coordinates.forge}
       noteDatesResolver={phase.noteDatesResolver}
       keyring={phase.session.keyring}
       repoKey={repoKeyOf(phase.session.coordinates)}

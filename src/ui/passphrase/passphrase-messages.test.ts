@@ -80,7 +80,7 @@ describe("passphrase change messages", () => {
     ).toContain("Nothing was changed.");
     expect(
       describeChangeFailure(
-        { kind: "forge", error: { kind: "network" } },
+        { kind: "storage", error: { kind: "network" } },
         "GitHub",
         0,
       ),
@@ -183,7 +183,7 @@ describe("change passphrase dialog copy", () => {
     ]);
   });
 
-  it("names the forge when enabling the merge method fails", () => {
+  it("names the provider when enabling the merge method fails", () => {
     expect(describeEnableAtomicChangeFailure("GitHub")).toBe(
       "Couldn't change the GitHub project settings. Try again later.",
     );

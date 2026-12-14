@@ -1,7 +1,7 @@
 import type { NotePath } from "../changes/change";
 import type { Keyring } from "../crypto/keyring";
 import { decryptPath } from "../crypto/name-cipher";
-import type { TreeEntry } from "../forge/forge-adapter";
+import type { TreeEntry } from "../forge/storage-adapter";
 import { TRASH_DIR } from "../format/v1";
 import { buildNoteTree, findNode, type TreeNode } from "../tree/note-tree";
 import { parseTrashEntryId } from "./trash-entry-id";

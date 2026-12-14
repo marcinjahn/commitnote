@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { NotePath } from "../changes/change";
 import { decryptImage } from "../crypto/image-cipher";
 import type { Keyring } from "../crypto/keyring";
-import { ForgeError } from "../forge/errors";
+import { StorageError } from "../forge/errors";
 import type { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
 import { IMAGES_DIR } from "../format/v1";
 import { createImageId, type ImageId } from "../images/image-id";
@@ -191,7 +191,7 @@ describe("sync engine image clones", () => {
     expect(await h.engine.cloneImage(createImageId())).toBeNull();
 
     const image = await committedImage(h);
-    h.fake.failNext("readBlobBytes", new ForgeError("Server"));
+    h.fake.failNext("readBlobBytes", new StorageError("Server"));
     expect(await h.engine.cloneImage(image.imageId)).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { NotePath } from "../changes/change";
 import { NoteDecryptionError } from "../crypto/note-cipher";
-import { ForgeError } from "../forge/errors";
+import { StorageError } from "../forge/errors";
 import type { SearchSource } from "../sync/search-source";
 import type { SyncEngineState } from "../sync/sync-engine";
 import { createTestClock } from "../sync/testing/test-clock";
@@ -235,7 +235,7 @@ describe("createContentIndexer", () => {
     await flush();
     engine
       .take("sha0")
-      .reject(new ForgeError("RateLimited", { retryAfterMs: 5_000 }));
+      .reject(new StorageError("RateLimited", { retryAfterMs: 5_000 }));
     await flush();
 
     const status = indexer.getState().status;
@@ -257,7 +257,7 @@ describe("createContentIndexer", () => {
     await flush();
     const countReads = () => engine.readCalls.length;
 
-    engine.take("sha0").reject(new ForgeError("Network"));
+    engine.take("sha0").reject(new StorageError("Network"));
     await flush();
     clock.advance(999);
     await flush();
@@ -266,7 +266,7 @@ describe("createContentIndexer", () => {
     await flush();
     expect(countReads()).toBe(2);
 
-    engine.take("sha0").reject(new ForgeError("Server"));
+    engine.take("sha0").reject(new StorageError("Server"));
     await flush();
     clock.advance(1_999);
     await flush();
@@ -275,7 +275,7 @@ describe("createContentIndexer", () => {
     await flush();
     expect(countReads()).toBe(3);
 
-    engine.take("sha0").reject(new ForgeError("Network"));
+    engine.take("sha0").reject(new StorageError("Network"));
     await flush();
     clock.advance(3_999);
     await flush();
@@ -284,7 +284,7 @@ describe("createContentIndexer", () => {
     await flush();
     expect(countReads()).toBe(4);
 
-    engine.take("sha0").reject(new ForgeError("Network"));
+    engine.take("sha0").reject(new StorageError("Network"));
     await flush();
     clock.advance(10_000);
     await flush();
@@ -300,7 +300,7 @@ describe("createContentIndexer", () => {
     indexer.open();
     await flush();
     engine.take("sha0").reject(new NoteDecryptionError("bad"));
-    engine.take("sha1").reject(new ForgeError("NotFound"));
+    engine.take("sha1").reject(new StorageError("NotFound"));
     await flush();
 
     expect(indexer.getState()).toEqual({
@@ -320,7 +320,7 @@ describe("createContentIndexer", () => {
     const { engine, indexer } = setup(sources);
     indexer.open();
     await flush();
-    engine.take("sha0").reject(new ForgeError("Unauthorized"));
+    engine.take("sha0").reject(new StorageError("Unauthorized"));
     await flush();
 
     expect(indexer.getState().status).toEqual({ kind: "idle" });
@@ -594,9 +594,9 @@ describe("createContentIndexer", () => {
       });
     });
 
-    it("falls back to the network when a lookup fails with a forge error", async () => {
+    it("falls back to the network when a lookup fails with a storage error", async () => {
       const { engine, indexer } = setup([blob("a", "sha0")]);
-      engine.setCacheRead(() => Promise.reject(new ForgeError("Network")));
+      engine.setCacheRead(() => Promise.reject(new StorageError("Network")));
       engine.setAutoRead(() => "remote");
       indexer.open();
       await flush();
@@ -629,7 +629,7 @@ describe("createContentIndexer", () => {
       const { engine, indexer } = setup([blob("a", "sha0")]);
       indexer.open();
       await flush();
-      engine.take("sha0").reject(new ForgeError("RateLimited"));
+      engine.take("sha0").reject(new StorageError("RateLimited"));
       await flush();
       expect(indexer.getState().status.kind).toBe("paused");
 
@@ -646,14 +646,14 @@ describe("createContentIndexer", () => {
       const { engine, clock, indexer } = setup([blob("a", "sha0")]);
       indexer.open();
       await flush();
-      engine.take("sha0").reject(new ForgeError("RateLimited"));
+      engine.take("sha0").reject(new StorageError("RateLimited"));
       await flush();
       clock.advance(60_000);
       await flush();
       expect(engine.cacheCalls).toEqual(["sha0"]);
       expect(engine.readCalls).toEqual(["sha0", "sha0"]);
 
-      engine.take("sha0").reject(new ForgeError("Unauthorized"));
+      engine.take("sha0").reject(new StorageError("Unauthorized"));
       await flush();
       indexer.close();
       engine.cached.set("sha0", "zero");

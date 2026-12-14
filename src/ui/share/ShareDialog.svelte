@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { NotePath } from "../../changes/change";
-  import type { ForgeId } from "../../forge/repo-coordinates";
+  import type { ProviderId } from "../../forge/repo-coordinates";
   import { sharesOfNote, type ShareEntry, type ShareIndex } from "../../share/share-index";
   import type { ShareError, ShareService } from "../../share/share-service";
   import type { WorkingTree } from "../../sync/working-tree";
@@ -38,7 +38,7 @@
     shares: ShareIndex | null;
     tree: WorkingTree | null;
     linkBase: string;
-    forgeId: ForgeId;
+    providerId: ProviderId;
     shareService: ShareService;
     onCopyLink: (entry: ShareEntry) => void;
     onCopyPassword: (entry: ShareEntry) => void;
@@ -60,7 +60,7 @@
     shares,
     tree,
     linkBase,
-    forgeId,
+    providerId,
     shareService,
     onCopyLink,
     onCopyPassword,
@@ -94,10 +94,10 @@
 
   const existing = $derived(shares === null ? [] : sharesOfNote(shares, path));
   const unreadable = $derived(shares !== null && !shares.writable);
-  const explanation = $derived(shareExplanation(forgeId));
+  const explanation = $derived(shareExplanation(providerId));
 
   function fail(shareError: ShareError): void {
-    error = describeShareError(shareError, forgeId);
+    error = describeShareError(shareError, providerId);
   }
 
   async function handleSubmit(event: SubmitEvent): Promise<void> {
@@ -168,7 +168,7 @@
 
       {#if unreadable}
         <p class="alert-error" role="alert">
-          {messageText(describeShareError({ kind: "sharesUnavailable" }, forgeId))}
+          {messageText(describeShareError({ kind: "sharesUnavailable" }, providerId))}
         </p>
       {:else}
         <p class="explanation">{explanation}</p>

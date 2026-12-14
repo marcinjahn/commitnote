@@ -20,7 +20,7 @@ export type SharedVersionOutcome =
 export async function readSharedVersion(
   deps: {
     readonly noteHistory: Pick<NoteHistory, "readVersion">;
-    readonly forgeName: string;
+    readonly providerName: string;
   },
   entry: ShareEntry,
 ): Promise<SharedVersionOutcome> {
@@ -52,7 +52,7 @@ export async function readSharedVersion(
         ? { kind: "message", message: SHARED_VERSION_GONE_MESSAGE }
         : {
             kind: "failed",
-            message: describeSyncError(result.error, deps.forgeName),
+            message: describeSyncError(result.error, deps.providerName),
           };
   }
 }

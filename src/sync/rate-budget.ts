@@ -1,5 +1,5 @@
 import type { Clock } from "./clock";
-import type { ForgeWriteLimits } from "../forge/forge-adapter";
+import type { StorageWriteLimits } from "../forge/storage-adapter";
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
@@ -11,7 +11,7 @@ export interface RateBudget {
 
 export function createRateBudget(
   clock: Clock,
-  limits: ForgeWriteLimits,
+  limits: StorageWriteLimits,
 ): RateBudget {
   const { perMinute, perHour } = limits;
 

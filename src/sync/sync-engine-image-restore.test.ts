@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { Keyring } from "../crypto/keyring";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
 import type { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
-import type { CommitRequest } from "../forge/forge-adapter";
+import type { CommitRequest } from "../forge/storage-adapter";
 import { TRASH_RETENTION_MS } from "../format/v1";
 import { findRestorableImages } from "../history/restorable-images";
 import { type ImageId, imageFilePath } from "../images/image-id";

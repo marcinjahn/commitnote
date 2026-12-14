@@ -68,7 +68,7 @@ export function describeSyncStatus(input: {
 
 export function describeSyncError(
   error: SyncError,
-  forgeName: string,
+  providerName: string,
 ): string {
   switch (error.kind) {
     case "unauthorized":
@@ -77,12 +77,12 @@ export function describeSyncError(
     case "notFound":
       return "The notes repo is no longer accessible with this access token.";
     case "rateLimited": {
-      return `${forgeName}'s rate limit was reached. Refresh again in ${describeMinutes(error.retryAfterMs)}.`;
+      return `${providerName}'s rate limit was reached. Refresh again in ${describeMinutes(error.retryAfterMs)}.`;
     }
     case "network":
-      return `Could not reach ${forgeName}. Showing the last loaded notes.`;
+      return `Could not reach ${providerName}. Showing the last loaded notes.`;
     case "server":
-      return `${forgeName} returned an error. Try Refresh again later.`;
+      return `${providerName} returned an error. Try Refresh again later.`;
     case "treeTruncated":
       return "This notes repo is too large to load.";
     case "undecryptable":

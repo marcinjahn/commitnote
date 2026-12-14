@@ -278,7 +278,7 @@ export function createEngineEvents(options: {
       tree: state.workingTree,
       updatingId: updatingShareId ?? autoUpdates.updatingId,
       autoUpdateFailures: autoUpdates.failures,
-      forgeId: running.session.coordinates.forge,
+      providerId: running.session.coordinates.forge,
       linkBase: app.ports.navigation.shareLinkBase(),
     });
     const key = JSON.stringify(payload);
@@ -328,7 +328,7 @@ export function createEngineEvents(options: {
       });
       failureReport = state;
       if (action.kind === "show") {
-        showRefreshError(describeSyncError(action.error, app.activeForgeName()));
+        showRefreshError(describeSyncError(action.error, app.activeProviderName()));
       } else if (action.kind === "clear") {
         clearRefreshNotice();
       }
@@ -342,7 +342,7 @@ export function createEngineEvents(options: {
       failureReport = state;
       if (action.kind === "show") {
         showRefreshError(
-          describeSyncError(action.error, app.activeForgeName()),
+          describeSyncError(action.error, app.activeProviderName()),
         );
       }
     });
@@ -415,7 +415,7 @@ export function createEngineEvents(options: {
 
   function onState(engine: SyncEngine): void {
     const state = engine.getState();
-    const forgeName = app.activeForgeName();
+    const providerName = app.activeProviderName();
 
     emitTree(state);
     emitTrash(state);
@@ -426,7 +426,7 @@ export function createEngineEvents(options: {
     }
 
     const view = toOpenNote(state, {
-      forgeName,
+      providerName,
       deviceName: app.deviceName,
     });
     const viewKey = JSON.stringify(view);
@@ -466,7 +466,7 @@ export function createEngineEvents(options: {
     const lastRefreshError =
       state.refresh.lastError === null
         ? null
-        : toCoreError(state.refresh.lastError, { source: "sync", forgeName });
+        : toCoreError(state.refresh.lastError, { source: "sync", providerName });
     const sync = syncStatePayload(state, lastRefreshError);
     const syncKey = JSON.stringify(sync);
     if (syncKey !== syncState) {
@@ -501,7 +501,7 @@ export function createEngineEvents(options: {
         return;
       }
       failureReport = manualRefreshFailureState(error);
-      showRefreshError(describeSyncError(error, app.activeForgeName()));
+      showRefreshError(describeSyncError(error, app.activeProviderName()));
     },
     clearRefreshNotice,
     noteSwitched() {

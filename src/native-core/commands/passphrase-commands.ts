@@ -67,7 +67,7 @@ interface HeldChange {
   readonly stage: "review" | "unsettled";
 }
 
-function changeCopy(forgeName: string): PassphraseChangeCopy {
+function changeCopy(providerName: string): PassphraseChangeCopy {
   return {
     title: CHANGE_PASSPHRASE_TITLE,
     intro: CHANGE_PASSPHRASE_INTRO,
@@ -76,7 +76,7 @@ function changeCopy(forgeName: string): PassphraseChangeCopy {
     repeatLabel: REPEAT_PASSPHRASE_LABEL,
     newHint: NEW_PASSPHRASE_HINT,
     removeHistoryLabel: REMOVE_HISTORY_LABEL,
-    removeHistoryDescription: describeRemoveHistory(forgeName),
+    removeHistoryDescription: describeRemoveHistory(providerName),
     historyWarning: HISTORY_WARNING,
     otherDevicesWarning: otherDevicesWarning(true),
     versionHistoryNotice: VERSION_HISTORY_NOTICE,
@@ -138,8 +138,8 @@ export function createPassphraseCommands(context: {
     });
   }
 
-  function forgeNameOf(current: NativeRunningApp): Promise<string> {
-    return app.forgeName(current.session.coordinates.forge);
+  function providerNameOf(current: NativeRunningApp): Promise<string> {
+    return app.providerName(current.session.coordinates.forge);
   }
 
   const onStep = (step: PassphraseChangeStep) => {
@@ -150,18 +150,18 @@ export function createPassphraseCommands(context: {
     current: NativeRunningApp,
     failure: PassphraseChangeFailure,
   ): Promise<PassphraseChangeOutcome> {
-    const forgeName = await forgeNameOf(current);
+    const providerName = await providerNameOf(current);
     if (failure.kind === "needsSetup") {
       return {
         kind: "needsSetup",
         canConfigure: failure.canConfigure,
-        message: describeChangeAtomicSetup(forgeName, failure.canConfigure),
+        message: describeChangeAtomicSetup(providerName, failure.canConfigure),
         actionLabel: ENABLE_ATOMIC_LABEL,
       };
     }
     return {
       kind: "failed",
-      message: describeChangeFailure(failure, forgeName, host.clock.now()),
+      message: describeChangeFailure(failure, providerName, host.clock.now()),
       clearCurrent: failure.kind === "wrongPassphrase",
     };
   }
@@ -210,7 +210,7 @@ export function createPassphraseCommands(context: {
         kind: "unsettled",
         message: describeChangeFailure(
           result.failure,
-          await forgeNameOf(current),
+          await providerNameOf(current),
           host.clock.now(),
         ),
       };
@@ -237,7 +237,7 @@ export function createPassphraseCommands(context: {
     async "passphrase.changeForm"(): Promise<Result<"passphrase.changeForm">> {
       const current = running();
       return {
-        copy: changeCopy(await forgeNameOf(current)),
+        copy: changeCopy(await providerNameOf(current)),
         canRemoveHistory: changeFor(current).canRemoveHistory,
         repositoryLabel: repositoryLabel(current.session.coordinates),
       };
@@ -336,7 +336,7 @@ export function createPassphraseCommands(context: {
         return {
           error: enabled
             ? null
-            : describeEnableAtomicChangeFailure(await forgeNameOf(current)),
+            : describeEnableAtomicChangeFailure(await providerNameOf(current)),
         };
       });
     },

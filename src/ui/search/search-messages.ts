@@ -14,7 +14,7 @@ function formatCount(count: number): string {
 
 export function describeIndexStatus(
   status: IndexStatus,
-  forgeName: string,
+  providerName: string,
   now: number,
 ): string | null {
   switch (status.kind) {
@@ -24,7 +24,7 @@ export function describeIndexStatus(
     case "indexing":
       return `Reading notes for content search… ${formatCount(status.done)} of ${formatCount(status.total)}`;
     case "paused":
-      return `Content search paused: ${forgeName} rate limit. Resuming in ${describeMinutes(status.resumeAt - now)}.`;
+      return `Content search paused: ${providerName} rate limit. Resuming in ${describeMinutes(status.resumeAt - now)}.`;
     case "offline":
       return "Content search is offline. Some contents may be missing.";
     case "limited":
@@ -41,11 +41,11 @@ export function describeUnreadable(count: number): string | null {
 
 export function describeSearchStatus(
   state: IndexerState,
-  forgeName: string,
+  providerName: string,
   now: number,
 ): string | null {
   const parts = [
-    describeIndexStatus(state.status, forgeName, now),
+    describeIndexStatus(state.status, providerName, now),
     describeUnreadable(state.unreadable),
   ].filter((part): part is string => part !== null);
   return parts.length > 0 ? parts.join(" ") : null;

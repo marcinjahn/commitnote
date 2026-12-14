@@ -18,7 +18,7 @@ import {
   commitFiles,
   InMemoryGitRepo,
 } from "../../forge/fake/in-memory-git-repo";
-import type { ForgeAdapter, TreeEntry } from "../../forge/forge-adapter";
+import type { StorageAdapter, TreeEntry } from "../../forge/storage-adapter";
 import { gitBlobShaOfBytes } from "../../forge/git-blob-sha";
 import {
   FOLDER_MARKER,
@@ -199,7 +199,7 @@ export async function createRekeyFixture(
 
 /** `files` holds every text file; `images` the files under the images directory. */
 export async function readTree(
-  adapter: Pick<ForgeAdapter, "getHead" | "listTree" | "readBlob" | "readBlobBytes">,
+  adapter: Pick<StorageAdapter, "getHead" | "listTree" | "readBlob" | "readBlobBytes">,
 ): Promise<{
   readonly head: string;
   readonly files: Map<string, string>;

@@ -3,7 +3,7 @@ import type { Change, NotePath } from "../changes/change";
 import type { Keyring } from "../crypto/keyring";
 import { encryptNote } from "../crypto/note-cipher";
 import { testKeyring } from "../crypto/testing/test-keyring";
-import type { TreeEntry } from "../forge/forge-adapter";
+import type { TreeEntry } from "../forge/storage-adapter";
 import { TAGS_PATH } from "../format/v1";
 import type { ColorTag } from "./color-tag";
 import {

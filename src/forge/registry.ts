@@ -1,28 +1,28 @@
 import { createGitHubProvider } from "./github/github-provider";
 import { createGitLabProvider } from "./gitlab/gitlab-provider";
-import type { ForgeAdapter, ForgeAdapterOptions } from "./forge-adapter";
-import type { ForgeProvider } from "./forge-provider";
-import type { ForgeId, RepoCoordinates } from "./repo-coordinates";
+import type { StorageAdapter, StorageAdapterOptions } from "./storage-adapter";
+import type { StorageProvider } from "./storage-provider";
+import type { ProviderId, RepoCoordinates } from "./repo-coordinates";
 
-export type ForgeAdapterFactory = (
+export type StorageAdapterFactory = (
   coordinates: RepoCoordinates,
-  options: ForgeAdapterOptions,
-) => ForgeAdapter;
+  options: StorageAdapterOptions,
+) => StorageAdapter;
 
-export type ForgeRegistry = Readonly<Record<ForgeId, ForgeProvider>>;
+export type StorageProviderRegistry = Readonly<Record<ProviderId, StorageProvider>>;
 
-export const forgeRegistry: ForgeRegistry = {
+export const storageProviderRegistry: StorageProviderRegistry = {
   github: createGitHubProvider(),
   gitlab: createGitLabProvider(),
 };
 
-export function forgeProviders(registry: ForgeRegistry): ForgeProvider[] {
+export function storageProviders(registry: StorageProviderRegistry): StorageProvider[] {
   return Object.values(registry);
 }
 
 export function adapterFactoryFor(
-  registry: ForgeRegistry,
-): ForgeAdapterFactory {
+  registry: StorageProviderRegistry,
+): StorageAdapterFactory {
   return (coordinates, options) =>
     registry[coordinates.forge].createAdapter(coordinates, options);
 }

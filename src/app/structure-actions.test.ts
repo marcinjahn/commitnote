@@ -89,7 +89,7 @@ function trashDeps(
     revoked: 0,
   }),
 ): TrashNodeDeps {
-  return { engine, revokeShares, forgeId: "github" };
+  return { engine, revokeShares, providerId: "github" };
 }
 
 describe("renameNode", () => {

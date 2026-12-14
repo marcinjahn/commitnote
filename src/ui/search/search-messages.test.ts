@@ -63,8 +63,8 @@ describe("describeIndexStatus", () => {
       "GitHub",
       "Content search covers 1,200 of 3,400 notes (memory limit).",
     ],
-  ])("describes %s", (_name, status, forgeName, expected) => {
-    expect(describeIndexStatus(status, forgeName, NOW)).toBe(expected);
+  ])("describes %s", (_name, status, providerName, expected) => {
+    expect(describeIndexStatus(status, providerName, NOW)).toBe(expected);
   });
 });
 

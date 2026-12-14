@@ -20,13 +20,13 @@ import {
   type Settings,
   type SettingsEdits,
 } from "../settings/settings";
-import { isForgeError, type ForgeError } from "../forge/errors";
+import { isStorageError, type StorageError } from "../forge/errors";
 import type {
   AtomicCommitSupport,
-  ForgeAdapter,
+  StorageAdapter,
   KeyBoundFile,
   TreeEntry,
-} from "../forge/forge-adapter";
+} from "../forge/storage-adapter";
 import {
   mergeChangeSet,
   type MergeNotice,
@@ -435,7 +435,7 @@ export interface SyncEngine {
   dispose(): void;
 }
 
-export function mapForgeError(error: ForgeError): SyncError {
+export function mapStorageError(error: StorageError): SyncError {
   switch (error.kind) {
     case "Unauthorized":
       return { kind: "unauthorized" };
@@ -609,7 +609,7 @@ export interface CachedBlobReader {
 }
 
 export function createSyncEngine(options: {
-  readonly adapter: ForgeAdapter;
+  readonly adapter: StorageAdapter;
   readonly keyring: Keyring;
   readonly clock: Clock;
   readonly rateBudget?: RateBudget;
@@ -764,8 +764,8 @@ export function createSyncEngine(options: {
     if (error instanceof NoteDecryptionError) {
       return { kind: "undecryptable" };
     }
-    if (isForgeError(error)) {
-      return mapForgeError(error);
+    if (isStorageError(error)) {
+      return mapStorageError(error);
     }
     throw error;
   }
@@ -824,10 +824,10 @@ export function createSyncEngine(options: {
     return parsed.config;
   }
 
-  const readForgeBlob: BlobReader = (blobSha) => adapter.readBlob(blobSha);
+  const readStorageBlob: BlobReader = (blobSha) => adapter.readBlob(blobSha);
 
   async function loadSynced(head: string): Promise<SyncedState> {
-    return buildSynced(head, await adapter.listTree(head), readForgeBlob);
+    return buildSynced(head, await adapter.listTree(head), readStorageBlob);
   }
 
   async function buildSynced(
@@ -1695,7 +1695,7 @@ export function createSyncEngine(options: {
         stopForKeyChange();
         return;
       }
-      if (isForgeError(error)) {
+      if (isStorageError(error)) {
         if (
           error.kind === "Forbidden" &&
           atomicAttempt &&
@@ -1703,7 +1703,7 @@ export function createSyncEngine(options: {
         ) {
           return;
         }
-        const mapped = mapForgeError(error);
+        const mapped = mapStorageError(error);
         failAttempt(mapped);
         return;
       }
@@ -2300,8 +2300,8 @@ export function createSyncEngine(options: {
       const mapped =
         error instanceof KeyChangedError
           ? KEY_CHANGED
-          : isForgeError(error)
-            ? mapForgeError(error)
+          : isStorageError(error)
+            ? mapStorageError(error)
             : null;
       if (mapped !== null) {
         update((current) => ({

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ForgeError } from "../../forge/errors";
+import { StorageError } from "../../forge/errors";
 import { FakeForgeAdapter } from "../../forge/fake/fake-forge-adapter";
 import { createForgeHolds } from "./forge-hold";
 
@@ -61,10 +61,10 @@ describe("createForgeHolds", () => {
     const call = adapter.inspect();
     const outcome = call.then(
       () => "resolved",
-      (error: unknown) => (error instanceof ForgeError ? error.kind : "other"),
+      (error: unknown) => (error instanceof StorageError ? error.kind : "other"),
     );
 
-    fake.failNext("inspect", new ForgeError("Network"));
+    fake.failNext("inspect", new StorageError("Network"));
     holds.release("a/b", "inspect");
 
     expect(await outcome).toBe("Network");

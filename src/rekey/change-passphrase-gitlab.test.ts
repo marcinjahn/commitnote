@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { commitFiles } from "../forge/fake/in-memory-git-repo";
-import type { ForgeAdapter } from "../forge/forge-adapter";
+import type { StorageAdapter } from "../forge/storage-adapter";
 import { createGitLabAdapter } from "../forge/gitlab/gitlab-adapter";
 import {
   MockGitLabRepo,
@@ -54,7 +54,7 @@ async function setup(options?: Partial<MockGitLabRepoOptions>) {
     message: "seed",
     branch: MAIN_BRANCH,
   });
-  const adapter: ForgeAdapter = createGitLabAdapter(
+  const adapter: StorageAdapter = createGitLabAdapter(
     { owner: "acme", repo: "notes" },
     {
       accessToken: TOKEN,

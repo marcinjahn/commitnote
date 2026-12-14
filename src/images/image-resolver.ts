@@ -4,7 +4,7 @@ import {
   type ImagePayload,
 } from "../crypto/image-cipher";
 import type { Keyring } from "../crypto/keyring";
-import type { ForgeAdapter } from "../forge/forge-adapter";
+import type { StorageAdapter } from "../forge/storage-adapter";
 import { type ImageId, isImageId } from "./image-id";
 import type { ImageIndex } from "./image-index";
 import type { PendingImage } from "./pending-image";
@@ -18,7 +18,7 @@ export interface ImageLookup {
 
 export interface ImageResolverDeps {
   readonly keyring: Keyring;
-  readonly adapter: Pick<ForgeAdapter, "readBlobBytes">;
+  readonly adapter: Pick<StorageAdapter, "readBlobBytes">;
   readonly engine: ImageLookup;
   readonly maxBytes?: number;
   readonly maxEntries?: number;

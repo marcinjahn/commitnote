@@ -1,4 +1,4 @@
-import type { TreeEntry } from "../forge/forge-adapter";
+import type { TreeEntry } from "../forge/storage-adapter";
 import { type ImageId, imageFilePath } from "../images/image-id";
 import type { ImageIndex } from "../images/image-index";
 import { referencedImageIds } from "../images/image-reference";

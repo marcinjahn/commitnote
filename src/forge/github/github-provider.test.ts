@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
-import { ForgeError } from "../errors";
-import { adapterFactoryFor, forgeRegistry } from "../registry";
+import { StorageError } from "../errors";
+import { adapterFactoryFor, storageProviderRegistry } from "../registry";
 import { createGitHubProvider } from "./github-provider";
 import { MockGitHubRepo } from "./testing/mock-github-server";
 import { useMswServer } from "../fake/msw-test-server";
@@ -88,7 +88,7 @@ describe("GitHub provider", () => {
     expect(authorizations).toEqual([`Bearer ${TOKEN}`, `Bearer ${TOKEN}`]);
   });
 
-  it("throws an Unauthorized ForgeError for a rejected token", async () => {
+  it("throws an Unauthorized StorageError for a rejected token", async () => {
     getServer().use(
       http.get("https://api.github.com/user/repos", () =>
         HttpResponse.json({ message: "Bad credentials" }, { status: 401 }),
@@ -97,11 +97,11 @@ describe("GitHub provider", () => {
 
     const listing = createGitHubProvider().listRepositories("bad");
 
-    await expect(listing).rejects.toBeInstanceOf(ForgeError);
+    await expect(listing).rejects.toBeInstanceOf(StorageError);
     await expect(listing).rejects.toMatchObject({ kind: "Unauthorized" });
   });
 
-  it("throws a Network ForgeError when the request fails", async () => {
+  it("throws a Network StorageError when the request fails", async () => {
     getServer().use(
       http.get("https://api.github.com/user/repos", () => HttpResponse.error()),
     );
@@ -119,7 +119,7 @@ describe("GitHub provider", () => {
     });
     getServer().use(...mock.handlers());
 
-    const adapter = adapterFactoryFor(forgeRegistry)(
+    const adapter = adapterFactoryFor(storageProviderRegistry)(
       { forge: "github", owner: "acme", repo: "notes" },
       { accessToken: TOKEN },
     );

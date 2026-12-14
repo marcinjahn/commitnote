@@ -4,8 +4,8 @@ import {
   hasCachedTree,
 } from "../blob-cache/cached-tree";
 import { withBlobCache } from "../blob-cache/caching-adapter";
-import type { ForgeAdapter } from "../forge/forge-adapter";
-import type { ForgeId } from "../forge/repo-coordinates";
+import type { StorageAdapter } from "../forge/storage-adapter";
+import type { ProviderId } from "../forge/repo-coordinates";
 import {
   createContentIndexer,
   type ContentIndexer,
@@ -41,8 +41,8 @@ import type { PlatformPorts } from "./platform-ports";
 
 export interface AppServicesContext {
   readonly session: Session;
-  readonly sourceAdapter: ForgeAdapter;
-  readonly adapter: ForgeAdapter;
+  readonly sourceAdapter: StorageAdapter;
+  readonly adapter: StorageAdapter;
   readonly engine: SyncEngine;
   readonly rateBudget: RateBudget;
   readonly clock: Clock;
@@ -58,7 +58,7 @@ export interface StartAppDeps<S = undefined> {
   readonly store: SessionStore;
   readonly ports: PlatformPorts;
   readonly clock: Clock;
-  rateBudgetFor(forge: ForgeId, adapter: ForgeAdapter): RateBudget;
+  rateBudgetFor(provider: ProviderId, adapter: StorageAdapter): RateBudget;
   readonly deviceName: () => string;
   readonly requestPersistentStorageOnResume: boolean;
   readonly blobStore?: BlobStoreProvider;
@@ -80,7 +80,7 @@ export interface StartAppDeps<S = undefined> {
 
 export interface StartAppInput {
   readonly session: Session;
-  readonly adapter: ForgeAdapter;
+  readonly adapter: StorageAdapter;
   readonly rememberMe: boolean;
   readonly resumed: boolean;
   readonly knownHead?: string;
@@ -89,8 +89,8 @@ export interface StartAppInput {
 
 export interface RunningApp<S = undefined> {
   readonly session: Session;
-  readonly sourceAdapter: ForgeAdapter;
-  readonly adapter: ForgeAdapter;
+  readonly sourceAdapter: StorageAdapter;
+  readonly adapter: StorageAdapter;
   readonly engine: SyncEngine;
   readonly autoRefresh: AutoRefresh;
   readonly settingsSaver: SettingsSaver;
@@ -267,7 +267,7 @@ async function launch<S>(
   const disposeAfterStart =
     deps.afterStart?.({ engine, settingsSaver, onUnsavedChange }) ?? null;
 
-  // Forge errors resolve with `refresh.lastError` set, which the shell shows.
+  // Storage errors resolve with `refresh.lastError` set, which the shell shows.
   let refreshed = true;
   if (!fromCache) {
     try {

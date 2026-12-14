@@ -3,7 +3,7 @@ import type { Change } from "../changes/change";
 import type { Keyring } from "../crypto/keyring";
 import { encryptNote } from "../crypto/note-cipher";
 import { testKeyring } from "../crypto/testing/test-keyring";
-import type { TreeEntry } from "../forge/forge-adapter";
+import type { TreeEntry } from "../forge/storage-adapter";
 import { IMAGE_INDEX_PATH, TRASH_RETENTION_MS } from "../format/v1";
 import { type ImageId, imageFilePath } from "./image-id";
 import {

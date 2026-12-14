@@ -35,7 +35,7 @@ function toConflict(
 
 export function toOpenNote(
   state: Pick<SyncEngineState, "openNote" | "conflicts" | "workingTree">,
-  context: { readonly forgeName: string; readonly deviceName: () => string },
+  context: { readonly providerName: string; readonly deviceName: () => string },
 ): OpenNote | null {
   const open = state.openNote;
   if (open === null) return null;
@@ -66,7 +66,7 @@ export function toOpenNote(
     case "failed": {
       const error = toCoreError(open.error, {
         source: "sync",
-        forgeName: context.forgeName,
+        providerName: context.providerName,
       });
       return { state: "failed", path, message: error.message, error };
     }

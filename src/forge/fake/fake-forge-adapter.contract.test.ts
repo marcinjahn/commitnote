@@ -3,29 +3,29 @@ import type {
   ContractShareOperation,
   ContractSeed,
   ContractSubject,
-  ForgeContractHarness,
+  StorageAdapterContractHarness,
   InjectedFailure,
-} from "../contract/forge-adapter-contract";
+} from "../contract/storage-adapter-contract";
 import {
-  describeForgeAdapterContract,
+  describeStorageAdapterContract,
   inMemorySubjectHooks,
-} from "../contract/forge-adapter-contract";
-import { ForgeError } from "../errors";
-import type { ContentCreatingRequest } from "../forge-adapter";
+} from "../contract/storage-adapter-contract";
+import { StorageError } from "../errors";
+import type { ContentCreatingRequest } from "../storage-adapter";
 import { createFakeShareStore, type FakeShareStore } from "./fake-share-store";
 import { InMemoryGitRepo, seedCommits } from "./in-memory-git-repo";
 import { FakeForgeAdapter } from "./fake-forge-adapter";
 
-function translateFailure(failure: InjectedFailure): ForgeError | "stale" {
+function translateFailure(failure: InjectedFailure): StorageError | "stale" {
   if (failure.kind === "stale") {
     return "stale";
   }
   if (failure.kind === "RateLimited") {
-    return new ForgeError("RateLimited", {
+    return new StorageError("RateLimited", {
       retryAfterMs: failure.retryAfterSeconds * 1000,
     });
   }
-  return new ForgeError(failure.kind);
+  return new StorageError(failure.kind);
 }
 
 const stores = new WeakMap<ContractSubject, FakeShareStore>();
@@ -61,7 +61,7 @@ function buildSubject(
   return subject;
 }
 
-const harness: ForgeContractHarness = {
+const harness: StorageAdapterContractHarness = {
   async readShare(subject, locator) {
     return stores.get(subject)?.read(locator) ?? null;
   },
@@ -77,4 +77,4 @@ const harness: ForgeContractHarness = {
   },
 };
 
-describeForgeAdapterContract("FakeForgeAdapter", harness);
+describeStorageAdapterContract("FakeForgeAdapter", harness);

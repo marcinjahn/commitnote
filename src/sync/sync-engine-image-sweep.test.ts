@@ -1,10 +1,10 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { ChangeSet } from "../changes/change";
 import type { Keyring } from "../crypto/keyring";
-import { ForgeError } from "../forge/errors";
+import { StorageError } from "../forge/errors";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
 import type { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
-import type { CommitRequest } from "../forge/forge-adapter";
+import type { CommitRequest } from "../forge/storage-adapter";
 import {
   FORMAT_VERSION,
   IMAGE_INDEX_PATH,
@@ -275,7 +275,7 @@ describe("sync engine orphan image sweep", () => {
 
   it("is skipped after a failed refresh", async () => {
     const h = await setup({ seed: ORPHAN_SEED });
-    h.fake.failNext("getHead", new ForgeError("Network"));
+    h.fake.failNext("getHead", new StorageError("Network"));
     await h.engine.refresh();
     expect(h.engine.getState().refresh.lastError).toEqual({ kind: "network" });
 
@@ -323,7 +323,7 @@ describe("sync engine orphan image sweep", () => {
 
   it("drops a failed sweep without a failed status, unsaved work or retries", async () => {
     const h = await setup({ seed: ORPHAN_SEED });
-    h.fake.failNext("commit", new ForgeError("Network"));
+    h.fake.failNext("commit", new StorageError("Network"));
 
     h.engine.sweepOrphanImages();
     expect(await h.engine.flush()).toEqual({ kind: "saved" });

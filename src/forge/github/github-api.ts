@@ -1,4 +1,4 @@
-import { ForgeError } from "../errors";
+import { StorageError } from "../errors";
 import { retryAfterMs, sendForgeRequest } from "../forge-http";
 
 export const API_BASE = "https://api.github.com";
@@ -37,7 +37,7 @@ export async function sendGitHubRequest(
 export async function gitHubErrorFor(
   response: Response,
   now: () => number,
-): Promise<ForgeError> {
+): Promise<StorageError> {
   const status = response.status;
   let message: string | undefined;
   try {
@@ -55,10 +55,10 @@ export async function gitHubErrorFor(
   }
 
   if (status === 401) {
-    return new ForgeError("Unauthorized", { status, message });
+    return new StorageError("Unauthorized", { status, message });
   }
   if (status === 429) {
-    return new ForgeError("RateLimited", {
+    return new StorageError("RateLimited", {
       status,
       message,
       retryAfterMs: retryAfterMs(response, now, "x-ratelimit-reset"),
@@ -70,16 +70,16 @@ export async function gitHubErrorFor(
       response.headers.get("x-ratelimit-remaining") === "0" ||
       (message !== undefined && /rate limit/i.test(message));
     if (isRateLimited) {
-      return new ForgeError("RateLimited", {
+      return new StorageError("RateLimited", {
         status,
         message,
         retryAfterMs: retryAfterMs(response, now, "x-ratelimit-reset"),
       });
     }
-    return new ForgeError("Forbidden", { status, message });
+    return new StorageError("Forbidden", { status, message });
   }
   if (status === 404) {
-    return new ForgeError("NotFound", { status, message });
+    return new StorageError("NotFound", { status, message });
   }
-  return new ForgeError("Server", { status, message });
+  return new StorageError("Server", { status, message });
 }

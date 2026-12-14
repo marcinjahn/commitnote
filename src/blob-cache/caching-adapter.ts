@@ -1,10 +1,10 @@
-import type { ForgeAdapter } from "../forge/forge-adapter";
+import type { StorageAdapter } from "../forge/storage-adapter";
 import type { BlobCache } from "./blob-cache";
 
 export function withBlobCache(
-  inner: ForgeAdapter,
+  inner: StorageAdapter,
   cache: BlobCache,
-): ForgeAdapter {
+): StorageAdapter {
   const createBlob = inner.createBlob?.bind(inner);
   return {
     limits: inner.limits,

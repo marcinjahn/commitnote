@@ -3,8 +3,8 @@ import { flushBeforeLogOut } from "../../app/log-out";
 import { resumeRemembered } from "../../app/resume-remembered";
 import { repoKeyOf } from "../../blob-cache/blob-cache";
 import { removeCachedTree } from "../../blob-cache/cached-tree";
-import type { ForgeAdapter } from "../../forge/forge-adapter";
-import type { ForgeId } from "../../forge/repo-coordinates";
+import type { StorageAdapter } from "../../forge/storage-adapter";
+import type { ProviderId } from "../../forge/repo-coordinates";
 import type { Session } from "../../session/session";
 import { describeLoginStep } from "../../ui/login/login-messages";
 import { describeLogoutUnsaved } from "../../ui/session/session-messages";
@@ -44,7 +44,7 @@ export function createSessionCommands(context: {
     async "session.resume"(params): Promise<Result<"session.resume">> {
       const fromCache = optionalBooleanParam(params, "fromCache") ?? false;
       if (app.current() !== null) throw notReady();
-      const loaded: { forge: ForgeId | null } = { forge: null };
+      const loaded: { providerId: ProviderId | null } = { providerId: null };
       const result = await resumeRemembered({
         store: app.store,
         loginDeps: await app.loginDeps(),
@@ -52,11 +52,11 @@ export function createSessionCommands(context: {
           emit("loadingProgress", { step, message: describeLoginStep(step) });
         },
         onSessionLoaded: async (session) => {
-          loaded.forge = session.coordinates.forge;
+          loaded.providerId = session.coordinates.forge;
         },
         ...(fromCache
           ? {
-              startFromCache: (session: Session, adapter: ForgeAdapter) =>
+              startFromCache: (session: Session, adapter: StorageAdapter) =>
                 app.startFromCache({ session, adapter }),
             }
           : {}),
@@ -89,8 +89,10 @@ export function createSessionCommands(context: {
             kind: "failed",
             error: toCoreError(result.error, {
               source: "login",
-              forgeName:
-                loaded.forge === null ? "" : await app.forgeName(loaded.forge),
+              providerName:
+                loaded.providerId === null
+                  ? ""
+                  : await app.providerName(loaded.providerId),
             }),
             canRetry: result.transient,
           };

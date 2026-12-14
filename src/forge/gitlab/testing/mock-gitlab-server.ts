@@ -6,7 +6,7 @@ import {
   utf8Decode,
   utf8Encode,
 } from "../../../crypto/base64";
-import type { CommitFileChange, TreeEntry } from "../../forge-adapter";
+import type { CommitFileChange, TreeEntry } from "../../storage-adapter";
 import { InMemoryGitRepo } from "../../fake/in-memory-git-repo";
 import { MockFaults } from "../../fake/mock-faults";
 import type { FailureMatch, MockFailure } from "../../fake/mock-faults";

@@ -1,4 +1,4 @@
-import type { ForgeAdapter } from "../forge-adapter";
+import type { StorageAdapter } from "../storage-adapter";
 
 /**
  * Forwards the required members to `inner` and applies `overrides`. Optional
@@ -6,9 +6,9 @@ import type { ForgeAdapter } from "../forge-adapter";
  * `observedRateLimit`, which is forwarded when `inner` has it.
  */
 export function delegateAdapter(
-  inner: ForgeAdapter,
-  overrides: Partial<ForgeAdapter> = {},
-): ForgeAdapter {
+  inner: StorageAdapter,
+  overrides: Partial<StorageAdapter> = {},
+): StorageAdapter {
   return {
     limits: inner.limits,
     shareHost: inner.shareHost,

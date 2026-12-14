@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { lastViewStorageKey } from "../app/last-view";
 import { fromBase64 } from "../crypto/base64";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
-import type { ForgeRegistry } from "../forge/registry";
+import type { StorageProviderRegistry } from "../forge/registry";
 import { parseImageReferences } from "../images/image-reference";
 import { SAMPLE_IMAGE_WEBP_BASE64 } from "../testing/sample-notes-repo/sample-image";
 import { sampleImageNote } from "../testing/sample-notes-repo/sample-source";
@@ -33,7 +33,7 @@ afterEach(() => {
   ctx.dispose();
 });
 
-async function started(registry?: ForgeRegistry): Promise<NativeCoreHandle> {
+async function started(registry?: StorageProviderRegistry): Promise<NativeCoreHandle> {
   const core = ctx.startCore(registry);
   await ctx.logIn(core);
   return core;
@@ -48,10 +48,10 @@ async function openNote(
   return note.content as string;
 }
 
-function countingRegistry(): { registry: ForgeRegistry; reads: () => number } {
+function countingRegistry(): { registry: StorageProviderRegistry; reads: () => number } {
   let reads = 0;
   const github = ctx.registry.github;
-  const registry: ForgeRegistry = {
+  const registry: StorageProviderRegistry = {
     ...ctx.registry,
     github: {
       ...github,

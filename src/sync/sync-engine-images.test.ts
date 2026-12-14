@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Keyring } from "../crypto/keyring";
-import { ForgeError } from "../forge/errors";
+import { StorageError } from "../forge/errors";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
 import type { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
-import type { CommitRequest } from "../forge/forge-adapter";
+import type { CommitRequest } from "../forge/storage-adapter";
 import { IMAGE_INDEX_PATH, IMAGES_DIR } from "../format/v1";
 import { type ImageId, imageFilePath } from "../images/image-id";
 import { type ImageIndex, readImageIndex } from "../images/image-index";
@@ -149,7 +149,7 @@ describe("sync engine images", () => {
       withReference(await welcomeText(h.fake), image.imageId),
     );
 
-    h.fake.failNext("commit", new ForgeError("Server"));
+    h.fake.failNext("commit", new StorageError("Server"));
     expect(await h.engine.flush()).toEqual({ kind: "unsaved", count: 1 });
     expect(h.engine.getState().syncStates.hasUnsaved).toBe(true);
     expect(h.engine.getPendingImage(image.imageId)).toBe(image);

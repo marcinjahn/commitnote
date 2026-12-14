@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { REPO_CONFIG_PATH } from "../../format/v1";
-import { ForgeError } from "../errors";
-import type { ContentCreatingRequest } from "../forge-adapter";
+import { StorageError } from "../errors";
+import type { ContentCreatingRequest } from "../storage-adapter";
 import { FakeForgeAdapter } from "./fake-forge-adapter";
 import { createFakeShareStore } from "./fake-share-store";
 
@@ -231,8 +231,8 @@ describe("FakeForgeAdapter read-only mode", () => {
 describe("FakeForgeAdapter.failNext", () => {
   it("queues one-shot failures per operation in FIFO order", async () => {
     const adapter = new FakeForgeAdapter();
-    const first = new ForgeError("Network");
-    const second = new ForgeError("Server");
+    const first = new StorageError("Network");
+    const second = new StorageError("Server");
     adapter.failNext("inspect", first);
     adapter.failNext("inspect", second);
 
@@ -241,14 +241,14 @@ describe("FakeForgeAdapter.failNext", () => {
     expect(await adapter.inspect()).toEqual({ kind: "empty", canWrite: true });
   });
 
-  it("rejects a commit before any effect when a ForgeError is queued", async () => {
+  it("rejects a commit before any effect when a StorageError is queued", async () => {
     const adapter = new FakeForgeAdapter();
     const initResult = await adapter.initialize("{}", "init");
     if (initResult.kind !== "ok") {
       throw new Error("expected ok");
     }
 
-    const error = new ForgeError("RateLimited");
+    const error = new StorageError("RateLimited");
     adapter.failNext("commit", error);
 
     await expect(
@@ -291,13 +291,13 @@ describe("FakeForgeAdapter call counters", () => {
     const adapter = new FakeForgeAdapter();
     expect([adapter.getHeadCalls, adapter.listTreeCalls]).toEqual([0, 0]);
 
-    adapter.failNext("getHead", new ForgeError("Network"));
-    adapter.failNext("listTree", new ForgeError("Network"));
-    await expect(adapter.getHead()).rejects.toBeInstanceOf(ForgeError);
+    adapter.failNext("getHead", new StorageError("Network"));
+    adapter.failNext("listTree", new StorageError("Network"));
+    await expect(adapter.getHead()).rejects.toBeInstanceOf(StorageError);
     await expect(adapter.listTree("missing")).rejects.toBeInstanceOf(
-      ForgeError,
+      StorageError,
     );
-    await expect(adapter.getHead()).rejects.toBeInstanceOf(ForgeError);
+    await expect(adapter.getHead()).rejects.toBeInstanceOf(StorageError);
 
     expect(adapter.getHeadCalls).toBe(2);
     expect(adapter.listTreeCalls).toBe(1);
@@ -320,7 +320,7 @@ describe("FakeForgeAdapter.readBlob", () => {
 
     expect(await adapter.readBlob(configSha)).toBe("{}");
 
-    adapter.failNext("readBlob", new ForgeError("Network"));
+    adapter.failNext("readBlob", new StorageError("Network"));
     expect(await adapter.readBlob(configSha)).toBe("{}");
 
     await expect(adapter.readBlob("unknown-sha")).rejects.toMatchObject({

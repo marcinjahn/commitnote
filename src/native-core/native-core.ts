@@ -1,4 +1,4 @@
-import type { ForgeRegistry } from "../forge/registry";
+import type { StorageProviderRegistry } from "../forge/registry";
 import type {
   CoreError,
   CoreEventMessage,
@@ -87,7 +87,7 @@ export function createNativeCore(options: {
   readonly deviceModel: string;
   readonly platform: NativePlatform;
   readonly analyticsEndpoint: string | null;
-  readonly registry: () => Promise<ForgeRegistry>;
+  readonly registry: () => Promise<StorageProviderRegistry>;
   readonly extraCommands?: ExtraCommands | ((app: AppSession) => ExtraCommands);
 }): NativeCoreHandle {
   const { host } = options;

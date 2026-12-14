@@ -4,7 +4,7 @@ import type { Keyring } from "../crypto/keyring";
 import { encryptPath } from "../crypto/name-cipher";
 import { decryptNote, encryptNote } from "../crypto/note-cipher";
 import { commitFiles } from "../forge/fake/in-memory-git-repo";
-import type { CommitFileChange, TreeEntry } from "../forge/forge-adapter";
+import type { CommitFileChange, TreeEntry } from "../forge/storage-adapter";
 import { gitBlobShaOfBytes } from "../forge/git-blob-sha";
 import {
   IMAGE_INDEX_PATH,

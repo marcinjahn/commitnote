@@ -1,4 +1,4 @@
-import type { ForgeId } from "../forge/repo-coordinates";
+import type { ProviderId } from "../forge/repo-coordinates";
 import { formatShareLink } from "../share/share-link";
 import type { ShareAutoUpdaterState } from "../share/share-auto-updater";
 import { sortedShares, type ShareIndex } from "../share/share-index";
@@ -41,9 +41,9 @@ import {
 } from "../ui/share/share-messages";
 import type { CoreEvents, ShareCopy, ShareRowView } from "./api";
 
-export function shareCopy(forgeId: ForgeId): ShareCopy {
+export function shareCopy(providerId: ProviderId): ShareCopy {
   return {
-    explanation: shareExplanation(forgeId),
+    explanation: shareExplanation(providerId),
     labelField: SHARE_LABEL_FIELD,
     passwordField: SHARE_PASSWORD_FIELD,
     passwordHint: SHARE_PASSWORD_HINT,
@@ -82,10 +82,10 @@ export function buildSharesView(input: {
   readonly tree: WorkingTree | null;
   readonly updatingId: string | null;
   readonly autoUpdateFailures: ShareAutoUpdaterState["failures"];
-  readonly forgeId: ForgeId;
+  readonly providerId: ProviderId;
   readonly linkBase: string;
 }): CoreEvents["sharesChanged"] {
-  const { shares, tree, updatingId, autoUpdateFailures, forgeId, linkBase } =
+  const { shares, tree, updatingId, autoUpdateFailures, providerId, linkBase } =
     input;
   const writable = shares?.writable ?? false;
   const rows: ShareRowView[] =
@@ -106,7 +106,7 @@ export function buildSharesView(input: {
             autoUpdateFailure:
               failure === undefined
                 ? null
-                : messageText(describeShareError(failure.error, forgeId)),
+                : messageText(describeShareError(failure.error, providerId)),
             link: formatShareLink(linkBase, entry.locator, entry.linkSecret),
             password: entry.password,
             notePath:
@@ -128,9 +128,9 @@ export function buildSharesView(input: {
     shares: rows,
     unreadable:
       shares !== null && !shares.writable
-        ? messageText(describeShareError({ kind: "sharesUnavailable" }, forgeId))
+        ? messageText(describeShareError({ kind: "sharesUnavailable" }, providerId))
         : null,
     updatingId,
-    copy: shareCopy(forgeId),
+    copy: shareCopy(providerId),
   };
 }

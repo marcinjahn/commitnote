@@ -5,7 +5,7 @@ import { deriveKeyring, verifyKeyCheck, type Keyring } from "../../src/crypto/ke
 import { decryptImage, type ImageType } from "../../src/crypto/image-cipher";
 import { decryptNote } from "../../src/crypto/note-cipher";
 import { parseRepoConfig } from "../../src/crypto/repo-config";
-import type { TreeEntry } from "../../src/forge/forge-adapter";
+import type { TreeEntry } from "../../src/forge/storage-adapter";
 import { FakeForgeAdapter } from "../../src/forge/fake/fake-forge-adapter";
 import {
   InMemoryGitRepo,

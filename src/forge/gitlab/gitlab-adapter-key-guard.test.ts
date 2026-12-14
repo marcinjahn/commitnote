@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAIN_BRANCH, REPO_CONFIG_PATH } from "../../format/v1";
-import type { CommitRequest, KeyBoundFile } from "../forge-adapter";
+import type { CommitRequest, KeyBoundFile } from "../storage-adapter";
 import {
   ATOMIC_BRANCH_PREFIX,
   UNDO_COMMIT_MESSAGE,

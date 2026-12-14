@@ -3,8 +3,8 @@ import type { NotePath } from "../changes/change";
 import { sampleNotesRepoKeyring } from "../testing/sample-notes-repo/sample-notes-repo-keyring";
 import { type Keyring } from "../crypto/keyring";
 import type { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
-import { ForgeError } from "../forge/errors";
-import type { CommitRequest, ForgeAdapter } from "../forge/forge-adapter";
+import { StorageError } from "../forge/errors";
+import type { CommitRequest, StorageAdapter } from "../forge/storage-adapter";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
 import { createSampleNotesRepoAdapter } from "../testing/sample-notes-repo/seed-sample-notes-repo";
 import { buildNoteTree, findNode } from "../tree/note-tree";
@@ -35,13 +35,13 @@ interface Harness {
   readonly fake: FakeForgeAdapter;
   readonly clock: ReturnType<typeof createTestClock>;
   readonly engine: SyncEngine;
-  readonly adapter: ForgeAdapter;
+  readonly adapter: StorageAdapter;
   readonly commits: CommitRequest[];
   readonly requestTimes: number[];
   readonly start: string;
 }
 
-function wrap(inner: FakeForgeAdapter, commits: CommitRequest[]): ForgeAdapter {
+function wrap(inner: FakeForgeAdapter, commits: CommitRequest[]): StorageAdapter {
   return delegateAdapter(inner, {
     commit: (request) => {
       commits.push(request);
@@ -99,7 +99,7 @@ function retryAtOf(engine: SyncEngine): number | null {
 describe("sync engine failure handling", () => {
   it("retries a network failure after the back-off delay", async () => {
     const h = await setup();
-    h.fake.failNext("commit", new ForgeError("Network"));
+    h.fake.failNext("commit", new StorageError("Network"));
 
     h.engine.editNote(WELCOME, "retried");
     await advance(h, 2_000);
@@ -131,7 +131,7 @@ describe("sync engine failure handling", () => {
       5_000, 10_000, 20_000, 40_000, 80_000, 160_000, 300_000, 300_000,
     ];
     for (let index = 0; index < expected.length; index++) {
-      h.fake.failNext("commit", new ForgeError("Network"));
+      h.fake.failNext("commit", new StorageError("Network"));
     }
 
     h.engine.editNote(WELCOME, "eventually");
@@ -143,7 +143,7 @@ describe("sync engine failure handling", () => {
     expect(h.engine.getState().save).toEqual({ kind: "idle" });
     expect(await mainContent(h.fake, WELCOME)).toBe("eventually");
 
-    h.fake.failNext("commit", new ForgeError("Network"));
+    h.fake.failNext("commit", new StorageError("Network"));
     h.engine.editNote(WELCOME, "again");
     await h.engine.flush();
     expect(retryAtOf(h.engine)).toBe(h.clock.now() + 5_000);
@@ -174,11 +174,11 @@ describe("sync engine failure handling", () => {
     const h = await setup();
     h.fake.failNext(
       "commit",
-      new ForgeError("RateLimited", { retryAfterMs: 10_000 }),
+      new StorageError("RateLimited", { retryAfterMs: 10_000 }),
     );
     h.fake.failNext(
       "commit",
-      new ForgeError("RateLimited", { retryAfterMs: 90_000 }),
+      new StorageError("RateLimited", { retryAfterMs: 90_000 }),
     );
 
     h.engine.editNote(WELCOME, "limited");
@@ -203,7 +203,7 @@ describe("sync engine failure handling", () => {
 
   it("includes edits made during back-off in the single retry commit", async () => {
     const h = await setup();
-    h.fake.failNext("commit", new ForgeError("Server"));
+    h.fake.failNext("commit", new StorageError("Server"));
 
     h.engine.editNote(WELCOME, "first");
     await h.engine.flush();
@@ -232,7 +232,7 @@ describe("sync engine failure handling", () => {
     expect(h.commits).toHaveLength(0);
     expect(h.engine.getState().save).toEqual({ kind: "idle" });
 
-    h.fake.failNext("commit", new ForgeError("Network"));
+    h.fake.failNext("commit", new StorageError("Network"));
     await h.engine.flush();
     expect(h.engine.getState().save.kind).toBe("waiting");
 
@@ -310,7 +310,7 @@ describe("sync engine failure handling", () => {
 
   it("keeps the changes pending and retries when a save's access token is rejected", async () => {
     const h = await setup();
-    h.fake.failNext("commit", new ForgeError("Unauthorized"));
+    h.fake.failNext("commit", new StorageError("Unauthorized"));
 
     h.engine.editNote(WELCOME, "kept");
     await h.engine.flush();
@@ -337,7 +337,7 @@ describe("sync engine failure handling", () => {
 
   it("reports a rejected refresh as a refresh error without stopping saves", async () => {
     const h = await setup();
-    h.fake.failNext("getHead", new ForgeError("Unauthorized"));
+    h.fake.failNext("getHead", new StorageError("Unauthorized"));
 
     await h.engine.refresh();
     const state = h.engine.getState();
@@ -352,7 +352,7 @@ describe("sync engine failure handling", () => {
 
   it("flush bypasses back-off but not the rate budget", async () => {
     const backedOff = await setup();
-    backedOff.fake.failNext("commit", new ForgeError("Network"));
+    backedOff.fake.failNext("commit", new StorageError("Network"));
     backedOff.engine.editNote(WELCOME, "flushed");
     expect(await backedOff.engine.flush()).toEqual({
       kind: "unsaved",
@@ -382,7 +382,7 @@ describe("sync engine failure handling", () => {
 
   it("never commits after dispose during back-off", async () => {
     const h = await setup();
-    h.fake.failNext("commit", new ForgeError("Network"));
+    h.fake.failNext("commit", new StorageError("Network"));
     h.engine.editNote(WELCOME, "disposed");
     await h.engine.flush();
     expect(h.engine.getState().save.kind).toBe("waiting");

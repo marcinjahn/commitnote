@@ -1,5 +1,5 @@
 import { defaultFetch, localDateStamp } from "../forge-http";
-import type { ForgeProvider, RepositorySummary } from "../forge-provider";
+import type { StorageProvider, RepositorySummary } from "../storage-provider";
 import { parseLinkHeader } from "../link-header";
 import { createGitHubAdapter } from "./github-adapter";
 import { gitHubErrorFor, sendGitHubRequest } from "./github-api";
@@ -37,7 +37,7 @@ function accessTokenCreationUrl(now: Date): string {
 
 export function createGitHubProvider(
   options: GitHubProviderOptions = {},
-): ForgeProvider {
+): StorageProvider {
   const fetchImpl = options.fetch ?? defaultFetch;
   const now = options.now ?? Date.now;
 

@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { NotePath } from "../changes/change";
 import type { Keyring } from "../crypto/keyring";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
-import type { AtomicCommitSupport } from "../forge/forge-adapter";
+import type { AtomicCommitSupport } from "../forge/storage-adapter";
 import type { ImportSummary } from "../import/plan-import";
 import type { ArchiveImportEntry } from "../import/read-notes-archive";
 import {
@@ -70,7 +70,7 @@ async function setup(atomic?: {
 }
 
 function deps(engine: CommitImportDeps["engine"]): CommitImportDeps {
-  return { engine, forgeName: "GitHub" };
+  return { engine, providerName: "GitHub" };
 }
 
 function exists(engine: SyncEngine, path: NotePath): boolean {
@@ -172,7 +172,7 @@ describe("commitImport", () => {
       plan: null,
     });
     expect(
-      await enableAtomicCommits({ engine, forgeName: "GitLab" }),
+      await enableAtomicCommits({ engine, providerName: "GitLab" }),
     ).toBeNull();
     expect((await commitImport(deps(engine), request)).outcome).toEqual({
       kind: "queued",
@@ -184,7 +184,7 @@ describe("commitImport", () => {
       support: { kind: "needsSetup", canConfigure: true },
       enableResult: { kind: "needsSetup", canConfigure: true },
     });
-    expect(await enableAtomicCommits({ engine, forgeName: "GitLab" })).toBe(
+    expect(await enableAtomicCommits({ engine, providerName: "GitLab" })).toBe(
       "Couldn't change the GitLab project settings. Try again later.",
     );
     const unreachable = {

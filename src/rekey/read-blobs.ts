@@ -1,5 +1,5 @@
-import { isForgeError } from "../forge/errors";
-import type { ForgeAdapter } from "../forge/forge-adapter";
+import { isStorageError } from "../forge/errors";
+import type { StorageAdapter } from "../forge/storage-adapter";
 
 const READ_CONCURRENCY = 4;
 const MAX_READ_ATTEMPTS = 4;
@@ -14,7 +14,7 @@ export interface ReadBlobsOptions {
 }
 
 function retryDelay(error: unknown, attempt: number): number | null {
-  if (!isForgeError(error) || attempt >= MAX_READ_ATTEMPTS) return null;
+  if (!isStorageError(error) || attempt >= MAX_READ_ATTEMPTS) return null;
   switch (error.kind) {
     case "RateLimited": {
       const wait = error.retryAfterMs ?? RETRY_BASE_MS;
@@ -76,7 +76,7 @@ async function readEach<T>(
 
 /** Reads each distinct blob once, a few at a time, retrying transient failures. */
 export function readBlobs(
-  adapter: Pick<ForgeAdapter, "readBlob">,
+  adapter: Pick<StorageAdapter, "readBlob">,
   shas: Iterable<string>,
   options: ReadBlobsOptions,
 ): Promise<Map<string, string>> {
@@ -85,7 +85,7 @@ export function readBlobs(
 
 /** Like `readBlobs`, for blobs that hold bytes rather than text. */
 export function readBlobBytes(
-  adapter: Pick<ForgeAdapter, "readBlobBytes">,
+  adapter: Pick<StorageAdapter, "readBlobBytes">,
   shas: Iterable<string>,
   options: ReadBlobsOptions,
 ): Promise<Map<string, Uint8Array>> {

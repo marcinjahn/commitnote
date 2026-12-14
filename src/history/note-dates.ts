@@ -1,8 +1,8 @@
 import type { NotePath } from "../changes/change";
 import type { Keyring } from "../crypto/keyring";
 import { encryptPath } from "../crypto/name-cipher";
-import { ForgeError, isForgeError } from "../forge/errors";
-import type { CommitSummary, ForgeAdapter } from "../forge/forge-adapter";
+import { StorageError, isStorageError } from "../forge/errors";
+import type { CommitSummary, StorageAdapter } from "../forge/storage-adapter";
 import type { Clock } from "../sync/clock";
 import { createChainStep } from "./chain-step";
 import { Lru } from "./lru";
@@ -14,7 +14,7 @@ export interface NoteDates {
 
 export interface NoteDatesDeps {
   adapter: Pick<
-    ForgeAdapter,
+    StorageAdapter,
     "listCommits" | "findOldestCommit" | "readFileAt" | "listTree"
   >;
   keyring: Keyring;
@@ -89,7 +89,7 @@ export function createNoteDates(deps: NoteDatesDeps): NoteDatesResolver {
     try {
       return await request();
     } catch (error) {
-      if (isForgeError(error, "RateLimited")) {
+      if (isStorageError(error, "RateLimited")) {
         pausedUntil =
           clock.now() + (error.retryAfterMs ?? DEFAULT_RETRY_AFTER_MS);
       }
@@ -97,9 +97,9 @@ export function createNoteDates(deps: NoteDatesDeps): NoteDatesResolver {
     }
   }
 
-  const listCommits: ForgeAdapter["listCommits"] = (request) =>
+  const listCommits: StorageAdapter["listCommits"] = (request) =>
     guarded(() => adapter.listCommits(request));
-  const findOldestCommit: ForgeAdapter["findOldestCommit"] = (request) =>
+  const findOldestCommit: StorageAdapter["findOldestCommit"] = (request) =>
     guarded(() => adapter.findOldestCommit(request));
   const chainStep = createChainStep({
     readFileAt: (sha, path) => guarded(() => adapter.readFileAt(sha, path)),
@@ -252,7 +252,7 @@ const resolution = (created: Created): Resolution =>
       const now = clock.now();
       if (now < pausedUntil) {
         return Promise.reject(
-          new ForgeError("RateLimited", { retryAfterMs: pausedUntil - now }),
+          new StorageError("RateLimited", { retryAfterMs: pausedUntil - now }),
         );
       }
       const generation = supersede(key);

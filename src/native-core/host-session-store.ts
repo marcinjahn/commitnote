@@ -1,4 +1,4 @@
-import { isForgeId } from "../forge/repo-coordinates";
+import { isProviderId } from "../forge/repo-coordinates";
 import type { Session } from "../session/session";
 import {
   FORGE_ID_STORAGE_KEY,
@@ -24,7 +24,7 @@ function isWellFormed(value: unknown): value is RememberedSessionRecord {
   if (
     typeof coordinates !== "object" ||
     coordinates === null ||
-    !isForgeId(coordinates.forge) ||
+    !isProviderId(coordinates.forge) ||
     typeof coordinates.owner !== "string" ||
     typeof coordinates.repo !== "string"
   ) {

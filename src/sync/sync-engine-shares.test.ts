@@ -3,7 +3,7 @@ import type { NotePath } from "../changes/change";
 import type { Keyring } from "../crypto/keyring";
 import { decryptNote, encryptNote } from "../crypto/note-cipher";
 import { testKeyring } from "../crypto/testing/test-keyring";
-import { ForgeError } from "../forge/errors";
+import { StorageError } from "../forge/errors";
 import type { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
 import { SHARES_PATH, TRAILER } from "../format/v1";
 import {
@@ -121,7 +121,7 @@ describe("SyncEngine.addShare", () => {
 
   it("marks the note shared while pending and follows a local rename", async () => {
     const h = await setup();
-    h.fake.failNext("commit", new ForgeError("Network"));
+    h.fake.failNext("commit", new StorageError("Network"));
 
     h.engine.addShare(ENTRY);
     expect(isShared(h.engine, WELCOME)).toBe(true);
@@ -253,7 +253,7 @@ describe("SyncEngine.setShareAutoUpdate", () => {
 
   it("keeps the setting changed elsewhere over a local update rebased on it", async () => {
     const h = await withShare();
-    h.fake.failNext("commit", new ForgeError("Network"));
+    h.fake.failNext("commit", new StorageError("Network"));
     h.engine.updateShare({
       ...ENTRY,
       name: "Welcome v2",
@@ -353,7 +353,7 @@ describe("SyncEngine.setShareLabel", () => {
 
   it("is rebased over an unrelated remote commit", async () => {
     const h = await withShare();
-    h.fake.failNext("commit", new ForgeError("Network"));
+    h.fake.failNext("commit", new StorageError("Network"));
     h.engine.setShareLabel(ENTRY.id, "For Anna");
     await waitIdle(h.engine);
     await pushRemote(h.fake, [
@@ -370,7 +370,7 @@ describe("SyncEngine.setShareLabel", () => {
 
   it("keeps a label set elsewhere over a local update rebased on it", async () => {
     const h = await withShare();
-    h.fake.failNext("commit", new ForgeError("Network"));
+    h.fake.failNext("commit", new StorageError("Network"));
     h.engine.updateShare({
       ...ENTRY,
       name: "Welcome v2",
@@ -394,7 +394,7 @@ describe("SyncEngine.setShareLabel", () => {
 
   it("resolves quietly when the remote revoked the share meanwhile", async () => {
     const h = await withShare();
-    h.fake.failNext("commit", new ForgeError("Network"));
+    h.fake.failNext("commit", new StorageError("Network"));
     h.engine.setShareLabel(ENTRY.id, "For Anna");
     await waitIdle(h.engine);
     await pushRemote(h.fake, [{ kind: "remove-share", id: ENTRY.id }]);
@@ -464,7 +464,7 @@ describe("SyncEngine.updateShare", () => {
 
   it("does not bring back a share the remote revoked", async () => {
     const h = await withShare();
-    h.fake.failNext("commit", new ForgeError("Network"));
+    h.fake.failNext("commit", new StorageError("Network"));
     h.engine.updateShare(UPDATED);
     await waitIdle(h.engine);
     await pushRemote(h.fake, [{ kind: "remove-share", id: ENTRY.id }]);
@@ -492,7 +492,7 @@ describe("SyncEngine.updateShare", () => {
     "drops the update when the remote %s the note, and keeps saving",
     async (_, remoteChange, location) => {
       const h = await withShare();
-      h.fake.failNext("commit", new ForgeError("Network"));
+      h.fake.failNext("commit", new StorageError("Network"));
       h.engine.updateShare(UPDATED);
       await waitIdle(h.engine);
       await pushRemote(h.fake, [remoteChange]);
@@ -571,7 +571,7 @@ describe("SyncEngine.addShare rebased over a remote commit", () => {
     changes: Parameters<typeof pushRemote>[1],
   ): Promise<Harness> {
     const h = await setup();
-    h.fake.failNext("commit", new ForgeError("Network"));
+    h.fake.failNext("commit", new StorageError("Network"));
     h.engine.addShare(ENTRY);
     await waitIdle(h.engine);
     await pushRemote(h.fake, changes);

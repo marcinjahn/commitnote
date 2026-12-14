@@ -14,15 +14,15 @@ import type { RandomSource } from "../crypto/random";
 import type { RepoConfig } from "../crypto/repo-config";
 import { parseRepoConfig, serializeRepoConfig } from "../crypto/repo-config";
 import { REPO_CONFIG_PATH } from "../format/v1";
-import { isForgeError } from "../forge/errors";
+import { isStorageError } from "../forge/errors";
 import type {
   CommitResult,
-  ForgeAdapter,
+  StorageAdapter,
   RepoInspection,
   RootEntry,
-} from "../forge/forge-adapter";
-import type { ForgeProvider, RepositorySummary } from "../forge/forge-provider";
-import type { ForgeAdapterFactory } from "../forge/registry";
+} from "../forge/storage-adapter";
+import type { StorageProvider, RepositorySummary } from "../forge/storage-provider";
+import type { StorageAdapterFactory } from "../forge/registry";
 import type { RepoCoordinates } from "../forge/repo-coordinates";
 import type { Session } from "../session/session";
 
@@ -45,7 +45,7 @@ export type LoginStep =
   | "checkingRepository" | "derivingKeys" | "initializing";
 
 export interface LoginDependencies {
-  readonly createAdapter: ForgeAdapterFactory;
+  readonly createAdapter: StorageAdapterFactory;
   readonly argon2id?: Argon2idFunction;
   readonly random?: RandomSource;
   readonly now?: () => Date;
@@ -56,7 +56,7 @@ export interface PendingInitialization {
   readonly repoUrl: string;
   readonly coordinates: RepoCoordinates;
   readonly accessToken: string;
-  readonly adapter: ForgeAdapter;
+  readonly adapter: StorageAdapter;
   /** Null for an empty repository; otherwise main's head, which is kept. */
   readonly base: { readonly head: string; readonly hasReadme: boolean } | null;
   readonly existingFiles: readonly string[];
@@ -66,7 +66,7 @@ export interface NotesRepoTarget {
   readonly repoUrl: string;
   readonly coordinates: RepoCoordinates;
   readonly accessToken: string;
-  readonly adapter: ForgeAdapter;
+  readonly adapter: StorageAdapter;
   readonly config: RepoConfig;
 }
 
@@ -79,7 +79,7 @@ export type LoginResult =
   | {
       readonly kind: "loggedIn";
       readonly session: Session;
-      readonly adapter: ForgeAdapter;
+      readonly adapter: StorageAdapter;
       readonly head?: string;
     }
   | { readonly kind: "failed"; readonly error: LoginError };
@@ -109,7 +109,7 @@ type RepositoryCheck =
   | { readonly kind: "error"; readonly error: LoginError };
 
 function mapInspectError(error: unknown): LoginError {
-  if (!isForgeError(error)) throw error;
+  if (!isStorageError(error)) throw error;
   switch (error.kind) {
     case "Unauthorized":
       return { kind: "unauthorized" };
@@ -130,7 +130,7 @@ function mapInspectError(error: unknown): LoginError {
 }
 
 function mapInitializeError(error: unknown): LoginError {
-  if (!isForgeError(error)) throw error;
+  if (!isStorageError(error)) throw error;
   if (error.kind === "Forbidden") return { kind: "readOnly" };
   return mapInspectError(error);
 }
@@ -167,7 +167,7 @@ export function classifyRoot(
 }
 
 async function checkRepository(
-  adapter: ForgeAdapter,
+  adapter: StorageAdapter,
   onStep?: (step: LoginStep) => void,
 ): Promise<RepositoryCheck> {
   onStep?.("checkingRepository");
@@ -228,7 +228,7 @@ export function repositoryLabel(coordinates: RepoCoordinates): string {
 }
 
 export async function listRepositories(
-  provider: ForgeProvider,
+  provider: StorageProvider,
   accessToken: string,
 ): Promise<RepositoryListResult> {
   let repositories: RepositorySummary[];
@@ -395,7 +395,7 @@ export async function initializeNotesRepo(
     // landed after its head check, and then fails with Server.
     if (
       pending.base !== null &&
-      isForgeError(error) &&
+      isStorageError(error) &&
       error.kind === "Server"
     ) {
       return { kind: "failed", error: { kind: "initializationRaced" } };

@@ -2,9 +2,9 @@ import type { Argon2idFunction } from "../crypto/argon2";
 import {
   ShareReadError,
   type HostedShare,
-  type ShareLocator,
   type ShareReaders,
 } from "../forge/share-host";
+import type { ProviderId } from "../forge/repo-coordinates";
 import {
   envelopeNeedsPassword,
   openShare,
@@ -40,7 +40,7 @@ export type ViewerState =
   | {
       readonly kind: "error";
       readonly error: ViewerErrorKind;
-      readonly provider: ShareLocator["provider"] | null;
+      readonly provider: ProviderId | null;
       readonly retryable: boolean;
     };
 
@@ -97,7 +97,7 @@ export function createViewerController(deps: ViewerDeps): ViewerController {
 
   function fail(
     error: ViewerErrorKind,
-    provider: ShareLocator["provider"] | null,
+    provider: ProviderId | null,
   ): void {
     set({
       kind: "error",
@@ -192,7 +192,7 @@ export function createViewerController(deps: ViewerDeps): ViewerController {
     }
   }
 
-  function parseProvider(): ShareLocator["provider"] | null {
+  function parseProvider(): ProviderId | null {
     const link = parseShareLink(deps.hash);
     return link.kind === "valid" ? link.locator.provider : null;
   }

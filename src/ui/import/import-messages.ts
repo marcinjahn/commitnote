@@ -63,8 +63,8 @@ export const IMPORT_DESTINATION_GONE_MESSAGE =
 export const IMPORT_IMAGES_FAILED_MESSAGE =
   "Couldn't prepare the images in this archive. Try again.";
 
-export function describeImportUnreachable(forgeName: string): string {
-  return `Could not reach ${forgeName}. Try again later.`;
+export function describeImportUnreachable(providerName: string): string {
+  return `Could not reach ${providerName}. Try again later.`;
 }
 
 export function describeSkipped(skipped: number): string | null {
@@ -129,10 +129,10 @@ export const IMPORT_RETRYING_MESSAGE =
   "The import isn't saved yet. It will be retried automatically.";
 
 export function describeAtomicSetup(
-  forgeName: string,
+  providerName: string,
   canConfigure: boolean,
 ): string {
-  const need = `Imports are saved as a single commit, which needs the ${forgeName} project to use the “Fast-forward merge” method.`;
+  const need = `Imports are saved as a single commit, which needs the ${providerName} project to use the “Fast-forward merge” method.`;
   return canConfigure
     ? `${need} commitnote can switch the project's merge method for you.`
     : `${need} Ask a project Maintainer to change it in the project's merge request settings, then try again.`;
@@ -150,8 +150,8 @@ export const IMPORT_BLOCKED_KEPT =
 export const SAVE_WITHOUT_ATOMIC_HINT =
   "You can also save it now without the single-commit guarantee. That is how other changes are saved, and it can rarely clash with a save from another device at the same moment.";
 
-export function describeEnableAtomicFailure(forgeName: string): string {
-  return `Couldn't change the ${forgeName} project settings. Try again later.`;
+export function describeEnableAtomicFailure(providerName: string): string {
+  return `Couldn't change the ${providerName} project settings. Try again later.`;
 }
 
 export function describeDropSkipped(skipped: DropSkipCounts): string | null {

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { ForgeError } from "../forge/errors";
+import { StorageError } from "../forge/errors";
 import {
   MAX_RATE_LIMIT_WAIT_MS,
   readBlobBytes,
   readBlobs,
 } from "./read-blobs";
 
-function adapterWith(failures: Map<string, ForgeError[]>) {
+function adapterWith(failures: Map<string, StorageError[]>) {
   const reads: string[] = [];
   let active = 0;
   let maxActive = 0;
@@ -45,7 +45,7 @@ describe("readBlobs", () => {
   it("waits out a rate limit and retries", async () => {
     const adapter = adapterWith(
       new Map([
-        ["a", [new ForgeError("RateLimited", { retryAfterMs: 30_000 })]],
+        ["a", [new StorageError("RateLimited", { retryAfterMs: 30_000 })]],
       ]),
     );
     const sleeps: number[] = [];
@@ -66,7 +66,7 @@ describe("readBlobs", () => {
         [
           "a",
           [
-            new ForgeError("RateLimited", {
+            new StorageError("RateLimited", {
               retryAfterMs: MAX_RATE_LIMIT_WAIT_MS + 1,
             }),
           ],
@@ -82,7 +82,7 @@ describe("readBlobs", () => {
   it("fails after repeated network errors and reports progress up to then", async () => {
     const adapter = adapterWith(
       new Map([
-        ["b", Array.from({ length: 10 }, () => new ForgeError("Network"))],
+        ["b", Array.from({ length: 10 }, () => new StorageError("Network"))],
       ]),
     );
     const progress: number[] = [];
@@ -98,7 +98,7 @@ describe("readBlobs", () => {
   });
 
   it("does not retry a missing blob", async () => {
-    const adapter = adapterWith(new Map([["a", [new ForgeError("NotFound")]]]));
+    const adapter = adapterWith(new Map([["a", [new StorageError("NotFound")]]]));
 
     await expect(
       readBlobs(adapter, ["a"], { sleep: async () => {} }),
@@ -110,7 +110,7 @@ describe("readBlobs", () => {
 describe("readBlobBytes", () => {
   it("reads each distinct blob once as bytes, retrying transient failures", async () => {
     const reads: string[] = [];
-    const failures = new Map([["b", [new ForgeError("Server")]]]);
+    const failures = new Map([["b", [new StorageError("Server")]]]);
     const adapter = {
       async readBlobBytes(sha: string): Promise<Uint8Array> {
         reads.push(sha);

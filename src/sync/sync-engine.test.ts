@@ -11,8 +11,8 @@ import { type Keyring } from "../crypto/keyring";
 import { encryptPath } from "../crypto/name-cipher";
 import { encryptNote } from "../crypto/note-cipher";
 import type { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
-import { ForgeError } from "../forge/errors";
-import type { ForgeAdapter } from "../forge/forge-adapter";
+import { StorageError } from "../forge/errors";
+import type { StorageAdapter } from "../forge/storage-adapter";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
 import { createSampleNotesRepoAdapter } from "../testing/sample-notes-repo/seed-sample-notes-repo";
 import {
@@ -34,8 +34,8 @@ interface CallCounts {
   readBlob: number;
 }
 
-function wrapWithCounts(inner: ForgeAdapter): {
-  readonly adapter: ForgeAdapter;
+function wrapWithCounts(inner: StorageAdapter): {
+  readonly adapter: StorageAdapter;
   readonly counts: CallCounts;
 } {
   const counts: CallCounts = { getHead: 0, listTree: 0, readBlob: 0 };
@@ -422,7 +422,7 @@ describe("createSyncEngine", () => {
     await engine.refresh();
     const syncedBefore = engine.getState().synced;
 
-    fake.failNext("getHead", new ForgeError("Network"));
+    fake.failNext("getHead", new StorageError("Network"));
     await engine.refresh();
 
     const afterFailure = engine.getState();
@@ -438,7 +438,7 @@ describe("createSyncEngine", () => {
     const { fake, engine } = await setup();
     await engine.refresh();
 
-    fake.failNext("readBlob", new ForgeError("Unauthorized"));
+    fake.failNext("readBlob", new StorageError("Unauthorized"));
     await engine.openNote(["Welcome"]);
 
     expect(engine.getState().openNote).toEqual({

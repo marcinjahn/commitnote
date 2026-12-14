@@ -3,7 +3,7 @@ import { isAtOrWithin, notePathEquals, parentPath } from "../changes/change";
 import type { Keyring } from "../crypto/keyring";
 import { decryptNote, encryptNote } from "../crypto/note-cipher";
 import type { RandomSource } from "../crypto/random";
-import type { TreeEntry } from "../forge/forge-adapter";
+import type { TreeEntry } from "../forge/storage-adapter";
 import { ORDER_PATH } from "../format/v1";
 import { compareNames } from "../tree/note-names";
 import { compareKeys, isValidKey } from "./fractional-key";

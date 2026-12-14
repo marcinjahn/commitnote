@@ -1,13 +1,13 @@
 import { IDBFactory, IDBKeyRange as FakeIDBKeyRange } from "fake-indexeddb";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { ForgeError } from "../forge/errors";
+import { StorageError } from "../forge/errors";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
 import { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
 import type {
   CommitRequest,
   CommitResult,
-  ForgeAdapter,
-} from "../forge/forge-adapter";
+  StorageAdapter,
+} from "../forge/storage-adapter";
 import { gitBlobSha, gitBlobShaOfBytes } from "../forge/git-blob-sha";
 import { createTestClock } from "../sync/testing/test-clock";
 import { createBlobCache } from "./blob-cache";
@@ -36,8 +36,8 @@ describe("withBlobCache", () => {
   let byteBlobs: Map<string, Uint8Array>;
   let readBlobBytesCalls: string[];
   let readBlobCalls: string[];
-  let commitResult: CommitResult | ForgeError;
-  let inner: ForgeAdapter;
+  let commitResult: CommitResult | StorageError;
+  let inner: StorageAdapter;
 
   beforeAll(() => {
     vi.stubGlobal("IDBKeyRange", FakeIDBKeyRange);
@@ -54,17 +54,17 @@ describe("withBlobCache", () => {
       readBlob: async (sha) => {
         readBlobCalls.push(sha);
         const text = blobs.get(sha);
-        if (text === undefined) throw new ForgeError("NotFound");
+        if (text === undefined) throw new StorageError("NotFound");
         return text;
       },
       readBlobBytes: async (sha) => {
         readBlobBytesCalls.push(sha);
         const bytes = byteBlobs.get(sha);
-        if (bytes === undefined) throw new ForgeError("NotFound");
+        if (bytes === undefined) throw new StorageError("NotFound");
         return bytes;
       },
       commit: async () => {
-        if (commitResult instanceof ForgeError) throw commitResult;
+        if (commitResult instanceof StorageError) throw commitResult;
         return commitResult;
       },
     });
@@ -137,7 +137,7 @@ describe("withBlobCache", () => {
 
     expect(await adapter.readBlob(sha)).toBe("v1:real");
     await expect(adapter.readBlob("wrong-sha")).rejects.toBeInstanceOf(
-      ForgeError,
+      StorageError,
     );
 
     expect(readBlobCalls).toEqual([sha, "wrong-sha"]);
@@ -159,7 +159,7 @@ describe("withBlobCache", () => {
     expect(await adapter.readBlob(sha)).toBe("v1:committed");
     expect(readBlobCalls).toEqual([]);
     await expect(adapter.readBlob("kept-sha")).rejects.toBeInstanceOf(
-      ForgeError,
+      StorageError,
     );
     expect(await store.get(REPO, sha)).toMatchObject({ content: "v1:committed" });
   });
@@ -198,7 +198,7 @@ describe("withBlobCache", () => {
     expect(await adapter.commit(commitRequest(changes))).toEqual({
       kind: "stale",
     });
-    commitResult = new ForgeError("Network");
+    commitResult = new StorageError("Network");
     await expect(adapter.commit(commitRequest(changes))).rejects.toBe(
       commitResult,
     );

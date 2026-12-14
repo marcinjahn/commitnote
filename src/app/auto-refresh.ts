@@ -1,4 +1,4 @@
-import type { ObservedRateLimit } from "../forge/forge-adapter";
+import type { ObservedRateLimit } from "../forge/storage-adapter";
 import type { Clock } from "../sync/clock";
 import type { SyncError } from "../sync/sync-engine";
 import {

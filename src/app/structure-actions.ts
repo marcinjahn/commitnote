@@ -4,7 +4,7 @@ import {
   parentPath,
   type NotePath,
 } from "../changes/change";
-import type { ForgeId } from "../forge/repo-coordinates";
+import type { ProviderId } from "../forge/repo-coordinates";
 import { sharesWithin } from "../share/share-index";
 import type { RevokeSharesResult } from "../share/share-service";
 import type { SyncEngine, SyncEngineState } from "../sync/sync-engine";
@@ -69,7 +69,7 @@ export interface TrashPreview {
 export interface TrashNodeDeps {
   readonly engine: Pick<SyncEngine, "getState" | "delete">;
   readonly revokeShares: (path: NotePath) => Promise<RevokeSharesResult>;
-  readonly forgeId: ForgeId;
+  readonly providerId: ProviderId;
   readonly onRevoking?: (shareCount: number) => void;
   readonly proceed?: () => boolean;
 }
@@ -275,7 +275,7 @@ export async function trashNode(
       return {
         kind: "error",
         message: describeRevokeFailed(
-          messageText(describeShareError(result.error, deps.forgeId)),
+          messageText(describeShareError(result.error, deps.providerId)),
           result.revoked,
         ),
         shareCount: remaining,

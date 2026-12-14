@@ -15,20 +15,20 @@ import {
   parseRepoConfig,
   serializeRepoConfig,
 } from "../crypto/repo-config";
-import { isForgeError } from "../forge/errors";
+import { isStorageError } from "../forge/errors";
 import type {
   AtomicCommitSupport,
   CommitFileChange,
   CommitResult,
-  ForgeAdapter,
-} from "../forge/forge-adapter";
-import { REPLACE_HISTORY_COST } from "../forge/forge-adapter";
+  StorageAdapter,
+} from "../forge/storage-adapter";
+import { REPLACE_HISTORY_COST } from "../forge/storage-adapter";
 import { gitBlobShaOfBytes } from "../forge/git-blob-sha";
 import { IMAGES_DIR } from "../format/v1";
 import type { Clock } from "../sync/clock";
 import type { RateBudget } from "../sync/rate-budget";
 import {
-  mapForgeError,
+  mapStorageError,
   type SyncEngine,
   type SyncError,
 } from "../sync/sync-engine";
@@ -41,7 +41,7 @@ import { verifyRekey } from "./verify-rekey";
 export const MAX_BUDGET_WAIT_MS = 120_000;
 
 export interface PassphraseChangeDeps {
-  readonly adapter: ForgeAdapter;
+  readonly adapter: StorageAdapter;
   readonly engine: Pick<
     SyncEngine,
     "flush" | "getState" | "suspend" | "resume" | "refresh"
@@ -89,7 +89,7 @@ export type PassphraseChangeFailure =
   | { readonly kind: "unsaved"; readonly count: number }
   | { readonly kind: "needsSetup"; readonly canConfigure: boolean }
   | { readonly kind: "rateBudget"; readonly retryAt: number }
-  | { readonly kind: "forge"; readonly error: SyncError };
+  | { readonly kind: "storage"; readonly error: SyncError };
 
 export interface PreparedPassphraseChange {
   readonly summary: RekeySummary;
@@ -156,14 +156,14 @@ function toFailure(error: unknown): PassphraseChangeFailure {
       kind: error.kind === "invalidName" ? "invalidName" : "undecryptableNote",
     };
   }
-  if (isForgeError(error)) {
-    return { kind: "forge", error: mapForgeError(error) };
+  if (isStorageError(error)) {
+    return { kind: "storage", error: mapStorageError(error) };
   }
   console.error(
     "Passphrase change failed",
     error instanceof Error ? error.name : typeof error,
   );
-  return { kind: "forge", error: { kind: "server" } };
+  return { kind: "storage", error: { kind: "server" } };
 }
 
 function sleepFor(deps: PassphraseChangeDeps): (ms: number) => Promise<void> {
@@ -527,7 +527,7 @@ export async function commitPassphraseChange(
     return landed(deps, prepared, result.head, onStep);
   }
 
-  const untouched = isForgeError(error) && error.mainUnchanged;
+  const untouched = isStorageError(error) && error.mainUnchanged;
   if (!untouched) {
     // Some failures still mean the commit landed, e.g. a GitLab merge that
     // went through with an extra commit, or a lost response.
@@ -538,7 +538,7 @@ export async function commitPassphraseChange(
     }
     if (
       outcome.kind !== "notLanded" &&
-      (isForgeError(error, "Network") || !isForgeError(error)) &&
+      (isStorageError(error, "Network") || !isStorageError(error)) &&
       result === null
     ) {
       return UNSETTLED;
@@ -549,7 +549,7 @@ export async function commitPassphraseChange(
   if (result?.kind === "stale") {
     return { ok: false, failure: { kind: "changedElsewhere" } };
   }
-  if (isForgeError(error, "Forbidden")) {
+  if (isStorageError(error, "Forbidden")) {
     const support = await adapter.atomicCommitSupport?.().catch(() => null);
     if (support?.kind === "needsSetup") {
       return {

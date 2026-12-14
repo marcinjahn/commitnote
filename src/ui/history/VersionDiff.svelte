@@ -20,11 +20,11 @@
     /** Null when the note is no longer open. */
     current: string | null;
     currentName: string;
-    forgeName: string;
+    providerName: string;
     onRetry: () => void;
   }
 
-  const { content, current, currentName, forgeName, onRetry }: Props =
+  const { content, current, currentName, providerName, onRetry }: Props =
     $props();
 
   const diff = $derived(
@@ -64,7 +64,7 @@
     <span class="visually-hidden" role="status">Loading version…</span>
   {:else if content.kind === "failed"}
     <div class="diff-message diff-error" role="alert">
-      <span>{describeSyncError(content.error, forgeName)}</span>
+      <span>{describeSyncError(content.error, providerName)}</span>
       <button type="button" class="button" onclick={onRetry}>Retry</button>
     </div>
   {:else if content.kind === "undecryptable"}

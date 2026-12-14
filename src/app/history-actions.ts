@@ -1,5 +1,5 @@
 import { notePathEquals, parentPath, type NotePath } from "../changes/change";
-import type { TreeEntry } from "../forge/forge-adapter";
+import type { TreeEntry } from "../forge/storage-adapter";
 import type { NoteHistory, NoteVersion } from "../history/note-history";
 import type { RestorePlan } from "../history/plan-restore";
 import {

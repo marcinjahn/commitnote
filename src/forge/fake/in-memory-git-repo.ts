@@ -1,9 +1,9 @@
 import { MAIN_BRANCH } from "../../format/v1";
-import { ForgeError } from "../errors";
+import { StorageError } from "../errors";
 import { byPath } from "../forge-http";
 import { fromBase64, toBase64, utf8Encode } from "../../crypto/base64";
 import { gitBlobSha, gitBlobShaOfBytes } from "../git-blob-sha";
-import type { CommitFileChange, TreeEntry } from "../forge-adapter";
+import type { CommitFileChange, TreeEntry } from "../storage-adapter";
 
 /** Every object of a repo, in a JSON-serializable form. */
 export interface GitObjectsSnapshot {
@@ -218,7 +218,7 @@ export class InMemoryGitRepo {
   async listTreeEntries(treeSha: string): Promise<TreeEntry[]> {
     const files = this.trees.get(treeSha);
     if (files === undefined) {
-      throw new ForgeError("NotFound", { message: `unknown tree ${treeSha}` });
+      throw new StorageError("NotFound", { message: `unknown tree ${treeSha}` });
     }
 
     const dirOrder: string[] = [];
@@ -261,7 +261,7 @@ export class InMemoryGitRepo {
   ): Promise<string> {
     const base = treeSha === null ? undefined : this.trees.get(treeSha);
     if (treeSha !== null && base === undefined) {
-      throw new ForgeError("NotFound", { message: `unknown tree ${treeSha}` });
+      throw new StorageError("NotFound", { message: `unknown tree ${treeSha}` });
     }
     const files = new Map<string, string>(base ?? []);
 
@@ -273,7 +273,7 @@ export class InMemoryGitRepo {
         files.set(change.path, await this.putBlobBytes(change.bytes));
       } else if (change.kind === "upsert-blob") {
         if (!this.blobs.has(change.blobSha)) {
-          throw new ForgeError("NotFound", {
+          throw new StorageError("NotFound", {
             message: `unknown blob ${change.blobSha}`,
           });
         }

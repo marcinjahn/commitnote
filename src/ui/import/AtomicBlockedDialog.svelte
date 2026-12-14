@@ -10,7 +10,7 @@
   } from "./import-messages";
 
   interface Props {
-    forgeName: string;
+    providerName: string;
     canConfigure: boolean;
     onEnable: () => Promise<string | null>;
     onSaveWithoutAtomic: () => void;
@@ -18,7 +18,7 @@
   }
 
   const {
-    forgeName,
+    providerName,
     canConfigure,
     onEnable,
     onSaveWithoutAtomic,
@@ -49,7 +49,7 @@
     {#if error !== null}
       <p role="alert" class="alert-error">{error}</p>
     {/if}
-    <p>{describeAtomicSetup(forgeName, canConfigure)}</p>
+    <p>{describeAtomicSetup(providerName, canConfigure)}</p>
     <p class="field-hint">{IMPORT_BLOCKED_KEPT}</p>
     <p class="field-hint">{SAVE_WITHOUT_ATOMIC_HINT}</p>
   {/snippet}

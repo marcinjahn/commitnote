@@ -284,7 +284,7 @@ describe("createFakeForge controls", () => {
     expect(await decryptNote(keyring, storedText)).toBe("# Changed\n");
   });
 
-  it("failNext makes the next commit reject with the given ForgeError kind", async () => {
+  it("failNext makes the next commit reject with the given StorageError kind", async () => {
     const { factory, controls } = await createFakeForge();
     const adapter = factory(coordinatesFor("sample/notes"), {
       accessToken: TOKEN,

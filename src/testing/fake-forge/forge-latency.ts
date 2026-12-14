@@ -1,4 +1,4 @@
-import type { ForgeAdapter } from "../../forge/forge-adapter";
+import type { StorageAdapter } from "../../forge/storage-adapter";
 
 export interface ForgeLatency {
   readonly listRepositoriesMs: number;
@@ -47,9 +47,9 @@ function delayed<T>(ms: number, run: () => Promise<T>): Promise<T> {
 }
 
 export function withLatency(
-  adapter: ForgeAdapter,
+  adapter: StorageAdapter,
   latency: ForgeLatency,
-): ForgeAdapter {
+): StorageAdapter {
   const replaceHistory = adapter.replaceHistory?.bind(adapter);
   const createBlob = adapter.createBlob?.bind(adapter);
   const shareHost = adapter.shareHost;

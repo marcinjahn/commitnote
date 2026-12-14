@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cachedTreeStorageKey } from "../blob-cache/cached-tree";
-import type { ForgeRegistry } from "../forge/registry";
+import type { StorageProviderRegistry } from "../forge/registry";
 import {
   AUTO_REFRESH_THROTTLE_MS,
   CACHED_TREE_SAVE_DELAY_MS,
@@ -35,7 +35,7 @@ const SAMPLE_URL = "https://github.com/sample/notes";
 let ctx: CoreTestContext;
 let host: NodeHostServices;
 let clock: CoreTestContext["clock"];
-let registry: ForgeRegistry;
+let registry: StorageProviderRegistry;
 let controls: FakeForgeControls;
 let cores: NativeCoreHandle[];
 
@@ -135,7 +135,7 @@ describe("native core requests", () => {
 
 describe("login commands", () => {
   it("lists the forges with their token hints and creation URLs", async () => {
-    const withoutHint: ForgeRegistry = {
+    const withoutHint: StorageProviderRegistry = {
       ...registry,
       gitlab: { ...registry.gitlab, accessTokenHint: undefined },
     };

@@ -1,5 +1,5 @@
 import type { FailableOperation } from "../../forge/fake/fake-forge-adapter";
-import type { ForgeAdapter } from "../../forge/forge-adapter";
+import type { StorageAdapter } from "../../forge/storage-adapter";
 
 export type HoldableOperation = Exclude<
   FailableOperation,
@@ -9,7 +9,7 @@ export type HoldableOperation = Exclude<
 export interface ForgeHolds {
   hold(repoKey: string, operation: HoldableOperation): void;
   release(repoKey: string, operation: HoldableOperation): void;
-  wrap(repoKey: string, adapter: ForgeAdapter): ForgeAdapter;
+  wrap(repoKey: string, adapter: StorageAdapter): StorageAdapter;
 }
 
 export function createForgeHolds(): ForgeHolds {

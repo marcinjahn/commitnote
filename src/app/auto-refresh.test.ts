@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ObservedRateLimit } from "../forge/forge-adapter";
+import type { ObservedRateLimit } from "../forge/storage-adapter";
 import type { SyncError } from "../sync/sync-engine";
 import { createTestClock } from "../sync/testing/test-clock";
 import { createAutoRefresh } from "./auto-refresh";

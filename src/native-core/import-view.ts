@@ -77,7 +77,7 @@ export function toImportForm(
 
 export function toImportOutcomeView(
   outcome: ImportOutcome,
-  forgeName: string,
+  providerName: string,
   expand: NotePath | null,
 ): ImportOutcomeView {
   switch (outcome.kind) {
@@ -93,7 +93,7 @@ export function toImportOutcomeView(
       return {
         kind: "needsSetup",
         canConfigure: outcome.canConfigure,
-        message: describeAtomicSetup(forgeName, outcome.canConfigure),
+        message: describeAtomicSetup(providerName, outcome.canConfigure),
         actionLabel: ENABLE_ATOMIC_LABEL,
       };
     case "error":
@@ -103,13 +103,13 @@ export function toImportOutcomeView(
 
 export function toAtomicBlockedView(
   blocked: SyncEngineState["atomicBlocked"],
-  forgeName: string,
+  providerName: string,
 ): AtomicBlockedView | null {
   if (blocked === null) return null;
   return {
     title: IMPORT_BLOCKED_TITLE,
     message: [
-      describeAtomicSetup(forgeName, blocked.canConfigure),
+      describeAtomicSetup(providerName, blocked.canConfigure),
       IMPORT_BLOCKED_KEPT,
       SAVE_WITHOUT_ATOMIC_HINT,
     ].join("\n\n"),

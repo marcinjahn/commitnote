@@ -5,13 +5,13 @@ import { parseRepoConfig, serializeRepoConfig } from "../crypto/repo-config";
 import { encryptPath } from "../crypto/name-cipher";
 import type { Keyring } from "../crypto/keyring";
 import { encryptNote } from "../crypto/note-cipher";
-import { ForgeError, type ForgeErrorKind } from "../forge/errors";
+import { StorageError, type StorageErrorKind } from "../forge/errors";
 import type { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
 import type {
   AtomicCommitSupport,
   CommitFileChange,
-  ForgeAdapter,
-} from "../forge/forge-adapter";
+  StorageAdapter,
+} from "../forge/storage-adapter";
 import { gitBlobShaOfBytes } from "../forge/git-blob-sha";
 import { GITHUB_WRITE_LIMITS } from "../forge/github/github-adapter";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
@@ -65,7 +65,7 @@ type Operation = "getHead" | "listTree" | "readBlob" | "commit";
 type Injection = (
   operation: Operation,
   call: number,
-) => { readonly when: "before" | "after"; readonly error: ForgeError } | null;
+) => { readonly when: "before" | "after"; readonly error: StorageError } | null;
 
 function instrument(
   fake: FakeForgeAdapter,
@@ -73,7 +73,7 @@ function instrument(
     readonly inject?: Injection;
     readonly support?: AtomicCommitSupport;
   },
-): ForgeAdapter & { calls: () => number } {
+): StorageAdapter & { calls: () => number } {
   let calls = 0;
   async function run<T>(operation: Operation, action: () => Promise<T>) {
     calls++;
@@ -109,7 +109,7 @@ interface Harness {
 
 async function setup(options?: {
   readonly fixture?: RekeyFixture;
-  readonly adapter?: (fake: FakeForgeAdapter) => ForgeAdapter;
+  readonly adapter?: (fake: FakeForgeAdapter) => StorageAdapter;
 }): Promise<Harness> {
   const fixture = options?.fixture ?? (await createRekeyFixture());
   const clock = createTestClock(1_000_000);
@@ -461,7 +461,7 @@ describe("changing the passphrase", () => {
 
   it("refuses while edits can't be saved", async () => {
     const h = await setup();
-    h.fixture.adapter.failNext("commit", new ForgeError("Server"));
+    h.fixture.adapter.failNext("commit", new StorageError("Server"));
     h.engine.editNote(["Welcome"], "unsaved");
 
     const result = await preparePassphraseChange(h.deps, INPUT);
@@ -552,7 +552,7 @@ describe("changing the passphrase", () => {
           inject: (operation) => {
             if (operation !== "commit" || lost) return null;
             lost = true;
-            return { when: "after", error: new ForgeError("Network") };
+            return { when: "after", error: new StorageError("Network") };
           },
         }),
     });
@@ -575,7 +575,7 @@ describe("changing the passphrase", () => {
           inject: (operation) => {
             if (operation !== "commit" || failed) return null;
             failed = true;
-            return { when: "after", error: new ForgeError("Server") };
+            return { when: "after", error: new StorageError("Server") };
           },
         }),
     });
@@ -593,7 +593,7 @@ describe("changing the passphrase", () => {
             operation === "commit"
               ? {
                   when: "before",
-                  error: new ForgeError("Network", { mainUnchanged: true }),
+                  error: new StorageError("Network", { mainUnchanged: true }),
                 }
               : null,
         }),
@@ -603,7 +603,7 @@ describe("changing the passphrase", () => {
 
     expect(result).toEqual({
       ok: false,
-      failure: { kind: "forge", error: { kind: "network" } },
+      failure: { kind: "storage", error: { kind: "network" } },
     });
     await expectUnchanged(h);
   });
@@ -618,9 +618,9 @@ describe("changing the passphrase", () => {
             inject: (operation) =>
               failing && operation !== "listTree" && operation !== "readBlob"
                 ? operation === "commit"
-                  ? { when: "before", error: new ForgeError("Network") }
+                  ? { when: "before", error: new StorageError("Network") }
                   : operation === "getHead" && committing
-                    ? { when: "before", error: new ForgeError("Network") }
+                    ? { when: "before", error: new StorageError("Network") }
                     : null
                 : null,
           }),
@@ -814,7 +814,7 @@ describe("changing the passphrase and removing the history", () => {
     expect(result).toMatchObject({ ok: true, history: "kept" });
   });
 
-  for (const failure of [new ForgeError("Server"), "stale"] as const) {
+  for (const failure of [new StorageError("Server"), "stale"] as const) {
     const name = failure === "stale" ? "main moved on" : "the forge fails";
     it(`reports the passphrase changed but the history kept when ${name}`, async () => {
       const h = await setup();
@@ -841,10 +841,10 @@ describe("changing the passphrase and removing the history", () => {
           inject: (operation) => {
             if (operation === "commit" && !lost) {
               lost = true;
-              return { when: "after", error: new ForgeError("Network") };
+              return { when: "after", error: new StorageError("Network") };
             }
             return operation === "getHead" && lost && !settling
-              ? { when: "before", error: new ForgeError("Network") }
+              ? { when: "before", error: new StorageError("Network") }
               : null;
           },
         }),
@@ -898,7 +898,7 @@ function randomNotes(random: () => number): Record<string, string> {
   return notes;
 }
 
-const ERROR_KINDS: readonly ForgeErrorKind[] = [
+const ERROR_KINDS: readonly StorageErrorKind[] = [
   "Network",
   "Server",
   "RateLimited",
@@ -934,7 +934,7 @@ describe("changing the passphrase with a failure at any forge call", () => {
             instrument(fake, {
               inject: (operation, call) => {
                 if (call !== k) return null;
-                const error = new ForgeError(
+                const error = new StorageError(
                   operation === "commit" && afterCommit ? "Network" : kind,
                   { retryAfterMs: 1 },
                 );
@@ -1073,13 +1073,13 @@ describe("changing the passphrase with more images than the per-minute budget", 
     const h = await setupPaced();
     const prepared = await preparePassphraseChange(h.deps, INPUT);
     if (!prepared.ok) throw new Error(prepared.failure.kind);
-    h.fixture.adapter.failNext("createBlob", new ForgeError("Server"));
+    h.fixture.adapter.failNext("createBlob", new StorageError("Server"));
 
     const result = await commitPassphraseChange(h.deps, prepared.prepared);
 
     expect(result).toEqual({
       ok: false,
-      failure: { kind: "forge", error: { kind: "server" } },
+      failure: { kind: "storage", error: { kind: "server" } },
     });
     await expectUnchanged(h);
   });

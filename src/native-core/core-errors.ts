@@ -66,14 +66,14 @@ function withRetryAfter(
 
 export function toCoreError(
   error: unknown,
-  context: { readonly source: "login" | "sync"; readonly forgeName: string },
+  context: { readonly source: "login" | "sync"; readonly providerName: string },
 ): CoreError {
   const kind = kindOf(error);
   if (context.source === "login" && kind !== null && LOGIN_KINDS.has(kind)) {
     const loginError = error as LoginError;
     const base: CoreError = {
       kind: loginError.kind,
-      message: describeLoginError(loginError, context.forgeName),
+      message: describeLoginError(loginError, context.providerName),
       transient: isTransient(loginError),
     };
     if (loginError.kind === "newerFormat") {
@@ -86,7 +86,7 @@ export function toCoreError(
     return withRetryAfter(
       {
         kind: syncError.kind,
-        message: describeSyncError(syncError, context.forgeName),
+        message: describeSyncError(syncError, context.providerName),
         transient:
           syncError.kind === "network" ||
           syncError.kind === "server" ||
@@ -98,9 +98,9 @@ export function toCoreError(
   return coreLevelError("internal");
 }
 
-export function toCoreErrorFromForge(
+export function toCoreErrorFromStorage(
   result: Extract<RepositoryListResult, { kind: "failed" }>,
-  forgeName: string,
+  providerName: string,
 ): CoreError {
-  return toCoreError(result.error, { source: "login", forgeName });
+  return toCoreError(result.error, { source: "login", providerName });
 }

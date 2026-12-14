@@ -8,11 +8,11 @@ import {
   verifyKeyCheck,
 } from "../crypto/keyring";
 import { parseRepoConfig, type RepoConfig } from "../crypto/repo-config";
-import { ForgeError } from "../forge/errors";
+import { StorageError } from "../forge/errors";
 import type {
-  ForgeProvider,
+  StorageProvider,
   RepositorySummary,
-} from "../forge/forge-provider";
+} from "../forge/storage-provider";
 import { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
 import { commitFiles, InMemoryGitRepo } from "../forge/fake/in-memory-git-repo";
 import { APP_ID, MAIN_BRANCH, REPO_CONFIG_PATH } from "../format/v1";
@@ -36,7 +36,7 @@ import {
   type NotesRepoTarget,
   type PendingInitialization,
 } from "./login";
-import type { RootEntry } from "../forge/forge-adapter";
+import type { RootEntry } from "../forge/storage-adapter";
 import type { Session } from "../session/session";
 
 const REPO_URL = "https://github.com/alice/notes";
@@ -171,19 +171,19 @@ describe("inspecting and unlocking", () => {
   });
 
   it.each([
-    ["Unauthorized", new ForgeError("Unauthorized"), { kind: "unauthorized" }],
-    ["NotFound", new ForgeError("NotFound"), { kind: "noAccess" }],
-    ["Forbidden", new ForgeError("Forbidden"), { kind: "noAccess" }],
+    ["Unauthorized", new StorageError("Unauthorized"), { kind: "unauthorized" }],
+    ["NotFound", new StorageError("NotFound"), { kind: "noAccess" }],
+    ["Forbidden", new StorageError("Forbidden"), { kind: "noAccess" }],
     [
       "RateLimited",
-      new ForgeError("RateLimited", { retryAfterMs: 120_000 }),
+      new StorageError("RateLimited", { retryAfterMs: 120_000 }),
       { kind: "rateLimited", retryAfterMs: 120_000 },
     ],
-    ["Network", new ForgeError("Network"), { kind: "network" }],
-    ["Server", new ForgeError("Server"), { kind: "server" }],
-  ])("maps a %s inspect failure", async (_label, forgeError, error) => {
+    ["Network", new StorageError("Network"), { kind: "network" }],
+    ["Server", new StorageError("Server"), { kind: "server" }],
+  ])("maps a %s inspect failure", async (_label, storageError, error) => {
     const adapter = new FakeForgeAdapter();
-    adapter.failNext("inspect", forgeError);
+    adapter.failNext("inspect", storageError);
 
     expect(await inspectState(adapter)).toEqual({ kind: "unusable", error });
   });
@@ -370,7 +370,7 @@ describe("inspecting and unlocking", () => {
   it("reports server when initializing an empty repository fails with Server", async () => {
     const adapter = new FakeForgeAdapter();
     const pending = await inspectUninitialized(adapter);
-    adapter.failNext("initialize", new ForgeError("Server"));
+    adapter.failNext("initialize", new StorageError("Server"));
 
     const result = await initializeNotesRepo(pending, "pass", deps(adapter));
 
@@ -612,7 +612,7 @@ describe("unlockNotesRepo after the repository changed since it was inspected", 
   it("still reports wrongPassphrase when re-reading the repository fails transiently", async () => {
     const adapter = await createSampleNotesRepoAdapter();
     const target = await inspectedTarget(adapter);
-    adapter.failNext("inspect", new ForgeError("Network"));
+    adapter.failNext("inspect", new StorageError("Network"));
 
     const result = await unlockNotesRepo(target, "wrong one", deps(adapter));
 
@@ -625,7 +625,7 @@ describe("unlockNotesRepo after the repository changed since it was inspected", 
   it("reports why the repository can no longer be used", async () => {
     const adapter = await createSampleNotesRepoAdapter();
     const target = await inspectedTarget(adapter);
-    adapter.failNext("inspect", new ForgeError("NotFound"));
+    adapter.failNext("inspect", new StorageError("NotFound"));
 
     const result = await unlockNotesRepo(target, "wrong one", deps(adapter));
 
@@ -717,7 +717,7 @@ describe("initializeNotesRepo on an almost-empty repository", () => {
   it("reports initializationRaced when the config commit fails with Server, as GitLab does when main moved meanwhile", async () => {
     const { adapter } = await almostEmptyAdapter({ "README.md": "x" });
     const pending = await inspectUninitialized(adapter);
-    adapter.failNext("commit", new ForgeError("Server"));
+    adapter.failNext("commit", new StorageError("Server"));
 
     const result = await initializeNotesRepo(pending, "pass", deps(adapter));
 
@@ -730,7 +730,7 @@ describe("initializeNotesRepo on an almost-empty repository", () => {
   it("reports readOnly when the config commit is forbidden", async () => {
     const { adapter } = await almostEmptyAdapter({ "README.md": "x" });
     const pending = await inspectUninitialized(adapter);
-    adapter.failNext("commit", new ForgeError("Forbidden"));
+    adapter.failNext("commit", new StorageError("Forbidden"));
 
     const result = await initializeNotesRepo(pending, "pass", deps(adapter));
 
@@ -819,7 +819,7 @@ describe("resumeSession", () => {
   });
 
   it("maps an inspect failure the same way inspecting does", async () => {
-    adapter.failNext("inspect", new ForgeError("Unauthorized"));
+    adapter.failNext("inspect", new StorageError("Unauthorized"));
 
     const result = await resumeSession(session, deps(adapter));
 
@@ -830,7 +830,7 @@ describe("resumeSession", () => {
 describe("listRepositories", () => {
   function providerListing(
     listing: () => Promise<RepositorySummary[]>,
-  ): ForgeProvider {
+  ): StorageProvider {
     return {
       id: "github",
       name: "GitHub",
@@ -870,15 +870,15 @@ describe("listRepositories", () => {
   });
 
   it.each([
-    ["Unauthorized", new ForgeError("Unauthorized"), { kind: "unauthorized" }],
-    ["Network", new ForgeError("Network"), { kind: "network" }],
+    ["Unauthorized", new StorageError("Unauthorized"), { kind: "unauthorized" }],
+    ["Network", new StorageError("Network"), { kind: "network" }],
     [
       "RateLimited",
-      new ForgeError("RateLimited", { retryAfterMs: 5_000 }),
+      new StorageError("RateLimited", { retryAfterMs: 5_000 }),
       { kind: "rateLimited", retryAfterMs: 5_000 },
     ],
-  ])("maps a %s listing failure", async (_label, forgeError, error) => {
-    const provider = providerListing(() => Promise.reject(forgeError));
+  ])("maps a %s listing failure", async (_label, storageError, error) => {
+    const provider = providerListing(() => Promise.reject(storageError));
 
     expect(await listRepositories(provider, "token")).toEqual({
       kind: "failed",

@@ -1,6 +1,7 @@
 import { SHARE_FILE, isShareImageFileName } from "../share-files";
 import { ShareReadError } from "../share-host";
 import type { HostedShare, ShareLocator, ShareReaders } from "../share-host";
+import type { ProviderId } from "../repo-coordinates";
 
 export const FAKE_SHARE_STORE_KEY = "__commitNoteFakeShares";
 
@@ -8,7 +9,7 @@ const FIRST_SNIPPET_ID = 1000;
 
 export interface FakeShareStore {
   create(
-    provider: ShareLocator["provider"],
+    provider: ProviderId,
     files: Readonly<Record<string, string>>,
   ): ShareLocator;
   update(locator: ShareLocator, files: Readonly<Record<string, string>>): boolean;

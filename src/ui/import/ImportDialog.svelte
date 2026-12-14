@@ -42,7 +42,7 @@
     fileName: string;
     contents: NotesArchiveContents;
     tree: WorkingTree;
-    forgeName: string;
+    providerName: string;
     onEnableAtomic: () => Promise<string | null>;
     onImport: (
       destination: ImportDestination,
@@ -56,7 +56,7 @@
     fileName,
     contents,
     tree,
-    forgeName,
+    providerName,
     onEnableAtomic,
     onImport,
     onClose,
@@ -171,7 +171,7 @@
       <p role="alert" class="alert-error">{error}</p>
     {/if}
     {#if setup !== null}
-      <p>{describeAtomicSetup(forgeName, setup.canConfigure)}</p>
+      <p>{describeAtomicSetup(providerName, setup.canConfigure)}</p>
     {:else if conflicts !== null}
       <p>{describeImportConflicts(conflicts)}</p>
       <p class="field-hint">{IMPORT_CONFLICTS_HINT}</p>

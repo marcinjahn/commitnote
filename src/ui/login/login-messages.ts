@@ -5,7 +5,7 @@ export const GENERIC_LOGIN_ERROR = "Something went wrong. Try again.";
 
 export function describeLoginError(
   error: LoginError,
-  forgeName: string,
+  providerName: string,
 ): string {
   switch (error.kind) {
     case "unauthorized":
@@ -13,12 +13,12 @@ export function describeLoginError(
     case "noAccess":
       return "The repository was not found, or the access token has no access to it.";
     case "rateLimited": {
-      return `${forgeName}'s rate limit was reached. Try again in ${describeMinutes(error.retryAfterMs)}.`;
+      return `${providerName}'s rate limit was reached. Try again in ${describeMinutes(error.retryAfterMs)}.`;
     }
     case "network":
-      return `Could not reach ${forgeName}. Check your connection and try again.`;
+      return `Could not reach ${providerName}. Check your connection and try again.`;
     case "server":
-      return `${forgeName} returned an error. Try again later.`;
+      return `${providerName} returned an error. Try again later.`;
     case "readOnly":
       return 'This access token cannot write to the repository. Give it read and write access to the repository contents.';
     case "foreign":

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { argon2idDirect } from "../crypto/argon2";
 import type { Keyring } from "../crypto/keyring";
-import { ForgeError } from "../forge/errors";
+import { StorageError } from "../forge/errors";
 import { createFakeShareStore } from "../forge/fake/fake-share-store";
 import { SHARE_FILE } from "../forge/share-files";
 import { createNoteHistory } from "../history/note-history";
@@ -225,7 +225,7 @@ describe("share auto updater", () => {
   it("retries after a network failure", async () => {
     const h = await setup();
     const entry = await h.share(true);
-    h.fake.failNext("updateShare", new ForgeError("Network"));
+    h.fake.failNext("updateShare", new StorageError("Network"));
 
     await h.save(WELCOME, "# Fresh\n\nnew text");
 
@@ -241,7 +241,7 @@ describe("share auto updater", () => {
   it("gives up on a share that no longer exists until the note changes again", async () => {
     const h = await setup();
     const entry = await h.share(true);
-    h.fake.failNext("updateShare", new ForgeError("NotFound"));
+    h.fake.failNext("updateShare", new StorageError("NotFound"));
 
     await h.save(WELCOME, "first");
 
@@ -260,7 +260,7 @@ describe("share auto updater", () => {
   it("forgets a failure when automatic updates are turned off", async () => {
     const h = await setup();
     const entry = await h.share(true);
-    h.fake.failNext("updateShare", new ForgeError("NotFound"));
+    h.fake.failNext("updateShare", new StorageError("NotFound"));
     await h.save(WELCOME, "first");
     await expectFailure(h, entry.id, "shareMissing");
 

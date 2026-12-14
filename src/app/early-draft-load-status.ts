@@ -21,17 +21,17 @@ export interface EarlyDraftLoadInputs {
   readonly treeLoaded: boolean;
   readonly keyChanged: boolean;
   readonly sessionRemembered: boolean;
-  readonly forgeName: string;
+  readonly providerName: string;
 }
 
 export function earlyDraftLoadStatus(inputs: EarlyDraftLoadInputs): EarlyDraftLoadStatus {
-  const { resumeError, refreshError, forgeName } = inputs;
+  const { resumeError, refreshError, providerName } = inputs;
   const notSavedYet = !inputs.sessionRemembered;
   if (inputs.keyChanged) {
     return { kind: "failed", message: KEY_CHANGED_MESSAGE, actions: ["logIn"], notSavedYet };
   }
   if (resumeError !== null) {
-    const message = describeLoginError(resumeError, forgeName);
+    const message = describeLoginError(resumeError, providerName);
     return isTransient(resumeError)
       ? { kind: "failed", message, actions: ["tryAgain", "logIn"], notSavedYet }
       : { kind: "failed", message, actions: ["logIn"], notSavedYet: true };
@@ -39,7 +39,7 @@ export function earlyDraftLoadStatus(inputs: EarlyDraftLoadInputs): EarlyDraftLo
   if (inputs.phase === "app" && !inputs.treeLoaded && refreshError !== null) {
     return {
       kind: "failed",
-      message: describeSyncError(refreshError, forgeName),
+      message: describeSyncError(refreshError, providerName),
       actions: [],
       notSavedYet,
     };

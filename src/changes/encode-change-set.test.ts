@@ -23,7 +23,7 @@ import {
   serializeRepoConfig,
   type RepoConfig,
 } from "../crypto/repo-config";
-import type { TreeEntry } from "../forge/forge-adapter";
+import type { TreeEntry } from "../forge/storage-adapter";
 import { FOLDER_MARKER, ORDER_PATH, REPO_CONFIG_PATH, SHARES_PATH, TAGS_PATH } from "../format/v1";
 import {
   decryptOrderIndex,

@@ -1,5 +1,5 @@
 import { MAIN_BRANCH, REPO_CONFIG_PATH, SAVE_SUBJECT } from "../../format/v1";
-import { ForgeError } from "../errors";
+import { StorageError } from "../errors";
 import type {
   CommitFileChange,
   CommitRequest,
@@ -8,17 +8,18 @@ import type {
   ContentCreatingRequest,
   FileAtCommit,
   FindOldestCommitRequest,
-  ForgeAdapter,
-  ForgeWriteLimits,
+  StorageAdapter,
+  StorageWriteLimits,
   ListCommitsRequest,
   ReplaceHistoryRequest,
   RepoInspection,
   RootEntry,
   TreeEntry,
   ObservedRateLimit,
-} from "../forge-adapter";
+} from "../storage-adapter";
 import { shareContentFiles } from "../share-files";
-import type { ShareHost, ShareLocator } from "../share-host";
+import type { ShareHost } from "../share-host";
+import type { ProviderId } from "../repo-coordinates";
 import { createFakeShareStore, type FakeShareStore } from "./fake-share-store";
 import {
   GITHUB_WRITE_LIMITS,
@@ -33,7 +34,7 @@ import {
 
 export interface FakeForgeAdapterShares {
   readonly store: FakeShareStore;
-  readonly provider: ShareLocator["provider"];
+  readonly provider: ProviderId;
 }
 
 export type FailableOperation =
@@ -57,7 +58,7 @@ function persistShare<T>(write: () => T): T {
   try {
     return write();
   } catch {
-    throw new ForgeError("Server");
+    throw new StorageError("Server");
   }
 }
 
@@ -83,13 +84,13 @@ function isStaleCapable(
 }
 
 /**
- * In-memory ForgeAdapter used by tests and the fake-forge mode: no network.
+ * In-memory StorageAdapter used by tests and the fake-forge mode: no network.
  * Supports a simulated push from another device and one-shot error injection
  * so the layers above the forge can be exercised without a real backend.
  */
-export class FakeForgeAdapter implements ForgeAdapter {
+export class FakeForgeAdapter implements StorageAdapter {
   readonly repo: InMemoryGitRepo;
-  readonly limits: ForgeWriteLimits = GITHUB_WRITE_LIMITS;
+  readonly limits: StorageWriteLimits = GITHUB_WRITE_LIMITS;
   readonly shareHost: ShareHost;
   private readonly canWrite: boolean;
   private readonly defaultBranch: string;
@@ -101,7 +102,7 @@ export class FakeForgeAdapter implements ForgeAdapter {
   private listTreeCount = 0;
   private readonly pendingFailures = new Map<
     FailableOperation,
-    Array<ForgeError | "stale">
+    Array<StorageError | "stale">
   >();
 
   constructor(options?: {
@@ -121,7 +122,7 @@ export class FakeForgeAdapter implements ForgeAdapter {
       maxImages: provider === "github" ? 20 : 9,
       create: async (content) => {
         if (!this.canWrite) {
-          throw new ForgeError("Forbidden");
+          throw new StorageError("Forbidden");
         }
         this.throwIfFailing("createShare");
         this.report({ operation: "createShare" });
@@ -137,7 +138,7 @@ export class FakeForgeAdapter implements ForgeAdapter {
             store.update(locator, shareContentFiles(content)),
           )
         ) {
-          throw new ForgeError("NotFound");
+          throw new StorageError("NotFound");
         }
       },
       delete: async (locator) => {
@@ -155,7 +156,7 @@ export class FakeForgeAdapter implements ForgeAdapter {
     return commitOnBranch(this.repo, changes, message);
   }
 
-  failNext(operation: FailableOperation, failure: ForgeError | "stale"): void {
+  failNext(operation: FailableOperation, failure: StorageError | "stale"): void {
     if (failure === "stale" && !isStaleCapable(operation)) {
       throw new Error(
         `'stale' is only valid for 'initialize', 'commit' and 'replaceHistory', got '${operation}'`,
@@ -172,14 +173,14 @@ export class FakeForgeAdapter implements ForgeAdapter {
 
   private takeFailure(
     operation: FailableOperation,
-  ): ForgeError | "stale" | undefined {
+  ): StorageError | "stale" | undefined {
     const queue = this.pendingFailures.get(operation);
     return queue?.shift();
   }
 
   private takeErrorFailure(
     operation: Exclude<FailableOperation, StaleCapableOperation>,
-  ): ForgeError | undefined {
+  ): StorageError | undefined {
     const failure = this.takeFailure(operation);
     if (failure === undefined) {
       return undefined;
@@ -271,7 +272,7 @@ export class FakeForgeAdapter implements ForgeAdapter {
 
   async initialize(configText: string, message: string): Promise<CommitResult> {
     if (!this.canWrite) {
-      throw new ForgeError("Forbidden");
+      throw new StorageError("Forbidden");
     }
 
     if (this.takeStaleOrThrow("initialize")) {
@@ -311,7 +312,7 @@ export class FakeForgeAdapter implements ForgeAdapter {
 
     const head = this.repo.getRef(MAIN_BRANCH);
     if (head === undefined) {
-      throw new ForgeError("NotFound", {
+      throw new StorageError("NotFound", {
         message: `branch '${MAIN_BRANCH}' not found`,
       });
     }
@@ -324,7 +325,7 @@ export class FakeForgeAdapter implements ForgeAdapter {
 
     const commit = this.repo.getCommit(commitSha);
     if (commit === undefined) {
-      throw new ForgeError("NotFound", {
+      throw new StorageError("NotFound", {
         message: `unknown commit ${commitSha}`,
       });
     }
@@ -354,7 +355,7 @@ export class FakeForgeAdapter implements ForgeAdapter {
 
     const text = this.repo.getBlob(sha);
     if (text === undefined) {
-      throw new ForgeError("NotFound", { message: `unknown blob ${sha}` });
+      throw new StorageError("NotFound", { message: `unknown blob ${sha}` });
     }
     this.blobCache.set(sha, text);
     return text;
@@ -366,7 +367,7 @@ export class FakeForgeAdapter implements ForgeAdapter {
 
     const bytes = this.repo.getBlobBytes(sha);
     if (bytes === undefined) {
-      throw new ForgeError("NotFound", { message: `unknown blob ${sha}` });
+      throw new StorageError("NotFound", { message: `unknown blob ${sha}` });
     }
     return bytes;
   }
@@ -376,7 +377,7 @@ export class FakeForgeAdapter implements ForgeAdapter {
 
     const touching = this.repo.commitsTouching(request.from, request.path);
     if (touching === undefined) {
-      throw new ForgeError("NotFound", {
+      throw new StorageError("NotFound", {
         message: `unknown commit ${request.from}`,
       });
     }
@@ -392,7 +393,7 @@ export class FakeForgeAdapter implements ForgeAdapter {
 
     const touching = this.repo.commitsTouching(request.from, request.path);
     if (touching === undefined) {
-      throw new ForgeError("NotFound", {
+      throw new StorageError("NotFound", {
         message: `unknown commit ${request.from}`,
       });
     }
@@ -418,7 +419,7 @@ export class FakeForgeAdapter implements ForgeAdapter {
 
   async commit(request: CommitRequest): Promise<CommitResult> {
     if (!this.canWrite) {
-      throw new ForgeError("Forbidden");
+      throw new StorageError("Forbidden");
     }
 
     if (this.takeStaleOrThrow("commit")) {
@@ -454,7 +455,7 @@ export class FakeForgeAdapter implements ForgeAdapter {
 
   async createBlob(bytes: Uint8Array): Promise<string> {
     if (!this.canWrite) {
-      throw new ForgeError("Forbidden");
+      throw new StorageError("Forbidden");
     }
     this.throwIfFailing("createBlob");
     this.report({ operation: "createBlob" });
@@ -463,7 +464,7 @@ export class FakeForgeAdapter implements ForgeAdapter {
 
   async replaceHistory(request: ReplaceHistoryRequest): Promise<CommitResult> {
     if (!this.canWrite) {
-      throw new ForgeError("Forbidden");
+      throw new StorageError("Forbidden");
     }
 
     if (this.takeStaleOrThrow("replaceHistory")) {
@@ -472,7 +473,7 @@ export class FakeForgeAdapter implements ForgeAdapter {
 
     const head = this.repo.getCommit(request.head);
     if (head === undefined) {
-      throw new ForgeError("NotFound", {
+      throw new StorageError("NotFound", {
         message: `unknown commit ${request.head}`,
       });
     }

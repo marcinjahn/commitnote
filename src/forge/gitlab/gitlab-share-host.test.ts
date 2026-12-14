@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ContentCreatingRequest } from "../forge-adapter";
+import type { ContentCreatingRequest } from "../storage-adapter";
 import { createGitLabAdapter } from "./gitlab-adapter";
 
 const TOKEN = "s3cr3t-token";

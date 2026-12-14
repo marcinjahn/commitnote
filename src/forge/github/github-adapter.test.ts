@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { MAIN_BRANCH, REPO_CONFIG_PATH } from "../../format/v1";
-import { isForgeError } from "../errors";
+import { isStorageError } from "../errors";
 import type {
   CommitFileChange,
   ContentCreatingRequest,
-} from "../forge-adapter";
+} from "../storage-adapter";
 import { gitBlobShaOfBytes } from "../git-blob-sha";
 import { commitFiles } from "../fake/in-memory-git-repo";
 import {
@@ -555,8 +555,8 @@ describe("GitHubAdapter", () => {
     const error: unknown = await adapter
       .getHead()
       .catch((caught: unknown) => caught);
-    expect(isForgeError(error, "Network")).toBe(true);
-    if (isForgeError(error, "Network")) {
+    expect(isStorageError(error, "Network")).toBe(true);
+    if (isStorageError(error, "Network")) {
       expect(error.cause).toBeDefined();
     }
   });

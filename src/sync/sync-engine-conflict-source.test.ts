@@ -1,10 +1,10 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { encodeDeviceTrailer } from "../changes/device-trailer";
 import type { Keyring } from "../crypto/keyring";
-import { ForgeError } from "../forge/errors";
+import { StorageError } from "../forge/errors";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
 import type { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
-import type { CommitSummary, ListCommitsRequest } from "../forge/forge-adapter";
+import type { CommitSummary, ListCommitsRequest } from "../forge/storage-adapter";
 import { TRAILER } from "../format/v1";
 import { CONFLICT_MARKER_PREFIX } from "../merge/merge-text";
 import { sampleNotesRepoKeyring } from "../testing/sample-notes-repo/sample-notes-repo-keyring";
@@ -192,7 +192,7 @@ describe("conflict source lookup", () => {
   it("holds the conflict with an unknown source when the lookup fails, without touching the sync state", async () => {
     const h = await setup();
     h.overrideListCommits(() =>
-      Promise.reject(new ForgeError("Network", { message: "offline" })),
+      Promise.reject(new StorageError("Network", { message: "offline" })),
     );
 
     await heldWelcomeConflict(h, "Pixel app");

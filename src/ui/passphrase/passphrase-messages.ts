@@ -54,8 +54,8 @@ export const HISTORY_WARNING =
   "Earlier versions of your notes stay in the repository's history, so the current passphrase still decrypts them after the change, though commitnote can no longer restore them.";
 export const REMOVE_HISTORY_LABEL = "Also delete the old history";
 
-export function describeRemoveHistory(forgeName: string): string {
-  return `Every earlier version of your notes and images stays in the repository's history, encrypted with the passphrase that was current back then. Selecting this replaces the whole history with the one commit of re-encrypted notes, so earlier versions and older passphrases no longer unlock anything in it. It can't be undone and the notes' change history is lost. Copies made before, such as clones or forks, keep the old history, and ${forgeName} may keep old commits reachable by their direct link for a while.`;
+export function describeRemoveHistory(providerName: string): string {
+  return `Every earlier version of your notes and images stays in the repository's history, encrypted with the passphrase that was current back then. Selecting this replaces the whole history with the one commit of re-encrypted notes, so earlier versions and older passphrases no longer unlock anything in it. It can't be undone and the notes' change history is lost. Copies made before, such as clones or forks, keep the old history, and ${providerName} may keep old commits reachable by their direct link for a while.`;
 }
 
 export const REMOVE_HISTORY_REVIEW =
@@ -133,16 +133,16 @@ export function describeCarriedOver(summary: RekeySummary): string[] {
 }
 
 export function describeChangeAtomicSetup(
-  forgeName: string,
+  providerName: string,
   canConfigure: boolean,
 ): string {
-  const need = `The passphrase change is saved as a single commit, which needs the ${forgeName} project to use the “Fast-forward merge” method.`;
+  const need = `The passphrase change is saved as a single commit, which needs the ${providerName} project to use the “Fast-forward merge” method.`;
   return canConfigure
     ? `${need} commitnote can switch the project's merge method for you.`
     : `${need} Ask a project Maintainer to change it in the project's merge request settings, then try again.`;
 }
 
-function describeForgeError(error: SyncError, forgeName: string): string {
+function describeStorageError(error: SyncError, providerName: string): string {
   switch (error.kind) {
     case "unauthorized":
       return "Your access token is no longer valid.";
@@ -150,12 +150,12 @@ function describeForgeError(error: SyncError, forgeName: string): string {
     case "notFound":
       return "The notes repo is no longer accessible with this access token.";
     case "rateLimited": {
-      return `${forgeName}'s rate limit was reached. Try again in ${describeMinutes(error.retryAfterMs)}.`;
+      return `${providerName}'s rate limit was reached. Try again in ${describeMinutes(error.retryAfterMs)}.`;
     }
     case "network":
-      return `Could not reach ${forgeName}. Check your connection and try again.`;
+      return `Could not reach ${providerName}. Check your connection and try again.`;
     case "server":
-      return `${forgeName} returned an error. Try again later.`;
+      return `${providerName} returned an error. Try again later.`;
     case "treeTruncated":
       return "This notes repo is too large to load.";
     case "undecryptable":
@@ -167,7 +167,7 @@ function describeForgeError(error: SyncError, forgeName: string): string {
 
 export function describeChangeFailure(
   failure: PassphraseChangeFailure,
-  forgeName: string,
+  providerName: string,
   now: number,
 ): string {
   switch (failure.kind) {
@@ -196,12 +196,12 @@ export function describeChangeFailure(
     case "outcomeUnknown":
       return "Couldn't confirm whether the passphrase was changed. Editing is paused until that is known, so check again in a moment. If you log out instead, try the new passphrase first when logging in.";
     case "needsSetup":
-      return describeChangeAtomicSetup(forgeName, failure.canConfigure);
+      return describeChangeAtomicSetup(providerName, failure.canConfigure);
     case "rateBudget": {
-      return `commitnote is pacing its requests to ${forgeName}. ${NOTHING_CHANGED} Try again in ${describeMinutes(failure.retryAt - now)}.`;
+      return `commitnote is pacing its requests to ${providerName}. ${NOTHING_CHANGED} Try again in ${describeMinutes(failure.retryAt - now)}.`;
     }
-    case "forge":
-      return `${describeForgeError(failure.error, forgeName)} ${NOTHING_CHANGED}`;
+    case "storage":
+      return `${describeStorageError(failure.error, providerName)} ${NOTHING_CHANGED}`;
   }
 }
 
@@ -221,6 +221,6 @@ export const CHANGE_PASSPHRASE_REVIEW_TITLE = "Ready to change passphrase";
 export const CHANGE_PASSPHRASE_UNSETTLED_TITLE = "Checking the passphrase change";
 export const CHANGE_PASSPHRASE_SETUP_TITLE = "Project setting needed";
 
-export function describeEnableAtomicChangeFailure(forgeName: string): string {
-  return `Couldn't change the ${forgeName} project settings. Try again later.`;
+export function describeEnableAtomicChangeFailure(providerName: string): string {
+  return `Couldn't change the ${providerName} project settings. Try again later.`;
 }

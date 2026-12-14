@@ -228,7 +228,7 @@ describe("InMemoryGitRepo.listTreeEntries", () => {
   it("throws NotFound for an unknown tree", async () => {
     const repo = new InMemoryGitRepo();
     await expect(repo.listTreeEntries("missing")).rejects.toMatchObject({
-      name: "ForgeError",
+      name: "StorageError",
       kind: "NotFound",
     });
   });
@@ -276,7 +276,7 @@ describe("InMemoryGitRepo.applyChanges", () => {
       repo.applyChanges(null, [
         { kind: "upsert-blob", path: "x.txt", blobSha: "unknown" },
       ]),
-    ).rejects.toMatchObject({ name: "ForgeError", kind: "NotFound" });
+    ).rejects.toMatchObject({ name: "StorageError", kind: "NotFound" });
   });
 });
 

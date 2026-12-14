@@ -1,4 +1,4 @@
-import type { TreeEntry } from "../forge/forge-adapter";
+import type { TreeEntry } from "../forge/storage-adapter";
 import { gitBlobSha } from "../forge/git-blob-sha";
 import type { StorageLike } from "../session/session-store";
 import type { BlobCache } from "./blob-cache";

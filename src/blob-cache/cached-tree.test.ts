@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { TreeEntry } from "../forge/forge-adapter";
+import type { TreeEntry } from "../forge/storage-adapter";
 import type { StorageLike } from "../session/session-store";
 import { createTestClock } from "../sync/testing/test-clock";
 import { createBlobCache } from "./blob-cache";

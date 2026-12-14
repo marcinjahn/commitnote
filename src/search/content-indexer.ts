@@ -1,4 +1,4 @@
-import { isForgeError } from "../forge/errors";
+import { isStorageError } from "../forge/errors";
 import type { Clock } from "../sync/clock";
 import type { SearchSource } from "../sync/search-source";
 import type { SyncEngine, SyncEngineState } from "../sync/sync-engine";
@@ -268,7 +268,7 @@ export function createContentIndexer(deps: {
       if (lookupGeneration !== generation) return;
       looking.delete(sha);
       if (wanted(sha)) {
-        if (isForgeError(error)) {
+        if (isStorageError(error)) {
           handToNetwork(sha);
         } else {
           unreadable.add(sha);
@@ -353,7 +353,7 @@ export function createContentIndexer(deps: {
   }
 
   function handleReadError(sha: string, error: unknown): void {
-    if (!isForgeError(error)) {
+    if (!isStorageError(error)) {
       attempts.delete(sha);
       unreadable.add(sha);
       return;

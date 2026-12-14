@@ -1,4 +1,4 @@
-import { ForgeError } from "../errors";
+import { StorageError } from "../errors";
 import { retryAfterMs, sendForgeRequest } from "../forge-http";
 import { parseLinkHeader } from "../link-header";
 
@@ -24,14 +24,14 @@ export async function sendGitLabRequest(
 }
 
 // GitLab's error bodies can quote file paths (e.g. on a rejected commit
-// action), so their text is never carried into the ForgeError.
+// action), so their text is never carried into the StorageError.
 export function gitLabErrorFor(
   response: Response,
   now: () => number,
-): ForgeError {
+): StorageError {
   const status = response.status;
   if (status === 401) {
-    return new ForgeError("Unauthorized", { status });
+    return new StorageError("Unauthorized", { status });
   }
   const isRateLimited =
     status === 429 ||
@@ -39,18 +39,18 @@ export function gitLabErrorFor(
       (response.headers.get("retry-after") !== null ||
         response.headers.get("ratelimit-remaining") === "0"));
   if (isRateLimited) {
-    return new ForgeError("RateLimited", {
+    return new StorageError("RateLimited", {
       status,
       retryAfterMs: retryAfterMs(response, now, "ratelimit-reset"),
     });
   }
   if (status === 403) {
-    return new ForgeError("Forbidden", { status });
+    return new StorageError("Forbidden", { status });
   }
   if (status === 404) {
-    return new ForgeError("NotFound", { status });
+    return new StorageError("NotFound", { status });
   }
-  return new ForgeError("Server", { status });
+  return new StorageError("Server", { status });
 }
 
 // Follows keyset pagination (Link rel="next") and falls back to offset

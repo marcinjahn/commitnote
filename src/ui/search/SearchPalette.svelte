@@ -40,13 +40,13 @@
 
   interface Props {
     indexer: ContentIndexer;
-    forgeName: string;
+    providerName: string;
     recent: readonly NotePath[];
     onOpen: (path: NotePath) => void;
     onClose: () => void;
   }
 
-  const { indexer, forgeName, recent, onOpen, onClose }: Props = $props();
+  const { indexer, providerName, recent, onOpen, onClose }: Props = $props();
 
   const PAUSED_REFRESH_MS = 15_000;
   const EMPTY_CONTENTS: MatchSection<ContentMatch> = { matches: [], more: false };
@@ -141,7 +141,7 @@
     return () => clearInterval(interval);
   });
 
-  const statusText = $derived(describeSearchStatus(indexerState, forgeName, now));
+  const statusText = $derived(describeSearchStatus(indexerState, providerName, now));
   const progress = $derived(searchProgress(indexerState));
   const partial = $derived(isPartial(indexerState));
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { http } from "msw";
 import { MAIN_BRANCH } from "../../format/v1";
 import { commitOnBranch } from "../fake/in-memory-git-repo";
-import type { CommitRequest, ContentCreatingRequest } from "../forge-adapter";
+import type { CommitRequest, ContentCreatingRequest } from "../storage-adapter";
 import {
   ABANDONED_AFTER_MS,
   ATOMIC_BRANCH_PREFIX,

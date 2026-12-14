@@ -7,7 +7,7 @@ import {
 import type { Keyring } from "../crypto/keyring";
 import { decryptNote, encryptNote } from "../crypto/note-cipher";
 import type { RandomSource } from "../crypto/random";
-import type { TreeEntry } from "../forge/forge-adapter";
+import type { TreeEntry } from "../forge/storage-adapter";
 import { IMAGE_INDEX_PATH, TRASH_RETENTION_MS } from "../format/v1";
 import { type ImageId, imageIdOfPath, isImageId } from "./image-id";
 

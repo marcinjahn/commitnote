@@ -1,9 +1,9 @@
 import type { Argon2idFunction } from "../../crypto/argon2";
 import { deriveKeyring, verifyKeyCheck } from "../../crypto/keyring";
 import { parseRepoConfig } from "../../crypto/repo-config";
-import type { RepositorySummary } from "../../forge/forge-provider";
-import type { ForgeRegistry } from "../../forge/registry";
-import { adapterFactoryFor, forgeProviders } from "../../forge/registry";
+import type { RepositorySummary } from "../../forge/storage-provider";
+import type { StorageProviderRegistry } from "../../forge/registry";
+import { adapterFactoryFor, storageProviders } from "../../forge/registry";
 import type { SessionStore } from "../../session/session-store";
 import { createSessionStore } from "../../session/session-store";
 import { SAMPLE_NOTES_REPO_PASSPHRASE } from "../sample-notes-repo/sample-source";
@@ -12,10 +12,10 @@ export const FAKE_FORGE_SESSION_PARAM = "fake-forge-session";
 export const FAKE_FORGE_SESSION_ACCESS_TOKEN = "test-token";
 
 async function findRepository(
-  registry: ForgeRegistry,
+  registry: StorageProviderRegistry,
   repoUrl: string,
 ): Promise<RepositorySummary> {
-  for (const provider of forgeProviders(registry)) {
+  for (const provider of storageProviders(registry)) {
     const repositories = await provider.listRepositories(
       FAKE_FORGE_SESSION_ACCESS_TOKEN,
     );
@@ -30,7 +30,7 @@ async function findRepository(
  * sample passphrase, as logging in with Remember me would.
  */
 export async function rememberFixtureSession(options: {
-  readonly registry: ForgeRegistry;
+  readonly registry: StorageProviderRegistry;
   readonly repoUrl: string;
   readonly argon2id?: Argon2idFunction;
   readonly store?: SessionStore;

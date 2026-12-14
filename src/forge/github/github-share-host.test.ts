@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ContentCreatingRequest } from "../forge-adapter";
+import type { ContentCreatingRequest } from "../storage-adapter";
 import { SHARE_FILE, shareImageFileName } from "../share-files";
 import { createGitHubAdapter } from "./github-adapter";
 

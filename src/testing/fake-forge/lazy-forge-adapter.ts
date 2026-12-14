@@ -1,14 +1,14 @@
-import type { ForgeAdapter } from "../../forge/forge-adapter";
+import type { StorageAdapter } from "../../forge/storage-adapter";
 import {
   GITHUB_WRITE_LIMITS,
   gitHubCommitCost,
 } from "../../forge/github/github-adapter";
 
 export function createLazyForgeAdapter(
-  create: () => Promise<ForgeAdapter>,
-): ForgeAdapter {
-  let adapter: Promise<ForgeAdapter> | undefined;
-  const resolved = (): Promise<ForgeAdapter> => (adapter ??= create());
+  create: () => Promise<StorageAdapter>,
+): StorageAdapter {
+  let adapter: Promise<StorageAdapter> | undefined;
+  const resolved = (): Promise<StorageAdapter> => (adapter ??= create());
 
   return {
     limits: GITHUB_WRITE_LIMITS,

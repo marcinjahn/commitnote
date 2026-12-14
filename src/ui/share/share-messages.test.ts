@@ -67,7 +67,7 @@ const SIMPLE: readonly [ShareError["kind"], string, string][] = [
 ];
 
 describe("describeShareError", () => {
-  it.each(SIMPLE)("describes %s for both forges", (kind, github, gitlab) => {
+  it.each(SIMPLE)("describes %s for both providers", (kind, github, gitlab) => {
     const error = { kind } as ShareError;
     expect(describeShareError(error, "github")).toEqual([
       { kind: "text", text: github },
@@ -206,7 +206,7 @@ describe("describeShareUpdate", () => {
     });
   });
 
-  it("reports a failure as an error with the forge-specific text", () => {
+  it("reports a failure as an error with the provider-specific text", () => {
     const result: UpdateShareResult = { ok: false, error: { kind: "server" } };
     expect(describeShareUpdate(result, "gitlab")).toEqual({
       tone: "error",
@@ -220,7 +220,7 @@ describe("share dialog copy", () => {
     expect(shareDialogTitle("Ideas")).toBe("Share “Ideas”");
   });
 
-  it("explains sharing per forge", () => {
+  it("explains sharing per provider", () => {
     expect(shareExplanation("github")).toContain("secret gist on your GitHub account");
     expect(shareExplanation("gitlab")).toContain("public snippet on your GitLab account");
   });

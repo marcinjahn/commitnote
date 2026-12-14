@@ -42,7 +42,7 @@
 
   interface Props {
     engine: SyncEngine;
-    forgeName: string;
+    providerName: string;
     imageSource: ImageSource;
     imageInsertion: ImageInsertionConfig;
     openNote: OpenNoteState | null;
@@ -68,7 +68,7 @@
 
   const {
     engine,
-    forgeName,
+    providerName,
     imageSource,
     imageInsertion: imageInsertionConfig,
     openNote,
@@ -480,7 +480,7 @@
     </div>
   {:else if shown.openNote.kind === "failed"}
     <p role="alert" class="alert-error">
-      {describeSyncError(shown.openNote.error, forgeName)}
+      {describeSyncError(shown.openNote.error, providerName)}
     </p>
   {/if}
   {#if loadingRevealed}

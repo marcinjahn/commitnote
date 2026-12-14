@@ -3,7 +3,7 @@ import { encryptImage } from "../crypto/image-cipher";
 import type { Keyring } from "../crypto/keyring";
 import { encryptPath } from "../crypto/name-cipher";
 import { testKeyring as sharedTestKeyring } from "../crypto/testing/test-keyring";
-import type { CommitFileChange, TreeEntry } from "../forge/forge-adapter";
+import type { CommitFileChange, TreeEntry } from "../forge/storage-adapter";
 import { gitBlobShaOfBytes } from "../forge/git-blob-sha";
 import {
   FOLDER_MARKER,

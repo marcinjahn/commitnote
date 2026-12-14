@@ -8,7 +8,7 @@ import {
   seedCommits,
 } from "../../forge/fake/in-memory-git-repo";
 import { IMAGE_INDEX_PATH } from "../../format/v1";
-import type { ForgeAdapterOptions } from "../../forge/forge-adapter";
+import type { StorageAdapterOptions } from "../../forge/storage-adapter";
 import type { SampleNotesRepo } from "./generate-sample-notes-repo";
 import sampleNotesRepoJson from "./sample-notes-repo.json";
 import sampleSearchRepoJson from "./sample-search-repo.json";
@@ -50,7 +50,7 @@ export function createSampleShowcaseRepoAdapter(options?: SampleRepoAdapterOptio
 interface SampleRepoAdapterOptions {
   readonly canWrite?: boolean;
   readonly withoutImageFiles?: boolean;
-  readonly onContentCreatingRequest?: ForgeAdapterOptions["onContentCreatingRequest"];
+  readonly onContentCreatingRequest?: StorageAdapterOptions["onContentCreatingRequest"];
   readonly shares?: FakeForgeAdapterShares;
 }
 

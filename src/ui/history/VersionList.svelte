@@ -26,7 +26,7 @@
     end: HistoryEnd | null;
     loading: boolean;
     error: SyncError | null;
-    forgeName: string;
+    providerName: string;
     currentName: string;
     sharedShas: ReadonlySet<string>;
     selectedSha: string | null;
@@ -41,7 +41,7 @@
     end,
     loading,
     error,
-    forgeName,
+    providerName,
     currentName,
     sharedShas,
     selectedSha,
@@ -237,7 +237,7 @@
   <div class="list-end">
     {#if error !== null}
       <div class="list-error" role="alert">
-        <span>{describeSyncError(error, forgeName)}</span>
+        <span>{describeSyncError(error, providerName)}</span>
         <button type="button" class="button" onclick={onRetry}>Retry</button>
       </div>
     {:else if end !== null}

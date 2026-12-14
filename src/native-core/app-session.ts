@@ -9,13 +9,13 @@ import {
 } from "../app/start-app";
 import { createLastViewStore, type LastViewStore } from "../app/last-view";
 import { repoKeyOf } from "../blob-cache/blob-cache";
-import type { ForgeAdapter } from "../forge/forge-adapter";
+import type { StorageAdapter } from "../forge/storage-adapter";
 import {
   adapterFactoryFor,
-  type ForgeAdapterFactory,
-  type ForgeRegistry,
+  type StorageAdapterFactory,
+  type StorageProviderRegistry,
 } from "../forge/registry";
-import type { ForgeId } from "../forge/repo-coordinates";
+import type { ProviderId } from "../forge/repo-coordinates";
 import type { LoginDependencies } from "../login/login";
 import type { SessionStore } from "../session/session-store";
 import type { Session } from "../session/session";
@@ -62,15 +62,15 @@ export interface AppSession {
   readonly deviceModel: string;
   readonly platform: NativePlatform;
   deviceName(): string;
-  registry(): Promise<ForgeRegistry>;
-  forgeName(forge: ForgeId): Promise<string>;
-  activeForgeName(): string;
+  registry(): Promise<StorageProviderRegistry>;
+  providerName(provider: ProviderId): Promise<string>;
+  activeProviderName(): string;
   loginDeps(): Promise<LoginDependencies>;
   readonly clock: Clock;
-  rateBudgetFor(forge: ForgeId, adapter: ForgeAdapter): RateBudget;
+  rateBudgetFor(provider: ProviderId, adapter: StorageAdapter): RateBudget;
   start(input: {
     readonly session: Session;
-    readonly adapter: ForgeAdapter;
+    readonly adapter: StorageAdapter;
     readonly resumed: boolean;
     readonly knownHead?: string;
     readonly purgeBlobCache?: boolean;
@@ -78,7 +78,7 @@ export interface AppSession {
   /** Resolves false, starting nothing, when no usable cached tree exists. */
   startFromCache(input: {
     readonly session: Session;
-    readonly adapter: ForgeAdapter;
+    readonly adapter: StorageAdapter;
   }): Promise<boolean>;
   stop(options: { readonly clearBlobCache: boolean }): Promise<void>;
   current(): NativeRunningApp | null;
@@ -120,7 +120,7 @@ export function createAppSession(options: {
   readonly host: HostServices;
   readonly deviceModel: string;
   readonly platform: NativePlatform;
-  readonly registry: () => Promise<ForgeRegistry>;
+  readonly registry: () => Promise<StorageProviderRegistry>;
   readonly emit: EmitCoreEvent;
 }): AppSession {
   const { host, emit } = options;
@@ -140,12 +140,12 @@ export function createAppSession(options: {
     },
   };
 
-  const rateBudgets = new Map<ForgeId, RateBudget>();
-  function rateBudgetFor(forge: ForgeId, adapter: ForgeAdapter): RateBudget {
-    let budget = rateBudgets.get(forge);
+  const rateBudgets = new Map<ProviderId, RateBudget>();
+  function rateBudgetFor(provider: ProviderId, adapter: StorageAdapter): RateBudget {
+    let budget = rateBudgets.get(provider);
     if (budget === undefined) {
       budget = createRateBudget(clock, adapter.limits);
-      rateBudgets.set(forge, budget);
+      rateBudgets.set(provider, budget);
     }
     return budget;
   }
@@ -153,9 +153,9 @@ export function createAppSession(options: {
   const deviceName = () =>
     nativeDeviceName(deviceSettings, options.deviceModel);
 
-  let registryLoading: Promise<ForgeRegistry> | null = null;
-  let loadedRegistry: ForgeRegistry | null = null;
-  function registry(): Promise<ForgeRegistry> {
+  let registryLoading: Promise<StorageProviderRegistry> | null = null;
+  let loadedRegistry: StorageProviderRegistry | null = null;
+  function registry(): Promise<StorageProviderRegistry> {
     registryLoading ??= options
       .registry()
       .then((resolved) => {
@@ -171,7 +171,7 @@ export function createAppSession(options: {
 
   async function loginDeps(): Promise<LoginDependencies> {
     const resolved = await registry();
-    const createAdapter: ForgeAdapterFactory = (
+    const createAdapter: StorageAdapterFactory = (
       coordinates,
       adapterOptions,
     ) => {
@@ -196,7 +196,7 @@ export function createAppSession(options: {
     readonly owner: NativeRunningApp;
     readonly store: LastViewStore;
   } | null = null;
-  let activeForge: ForgeId | null = null;
+  let activeProviderId: ProviderId | null = null;
   let disposed = false;
   let keyChanged: number | null = null;
   const engineListeners = new Set<(engine: SyncEngine | null) => void>();
@@ -265,18 +265,18 @@ export function createAppSession(options: {
     platform: options.platform,
     deviceName,
     registry,
-    async forgeName(forge) {
-      return (await registry())[forge].name;
+    async providerName(provider) {
+      return (await registry())[provider].name;
     },
-    activeForgeName: () =>
-      activeForge === null ? "" : (loadedRegistry?.[activeForge].name ?? ""),
+    activeProviderName: () =>
+      activeProviderId === null ? "" : (loadedRegistry?.[activeProviderId].name ?? ""),
     loginDeps,
     clock,
     rateBudgetFor,
     async start(input) {
       if (disposed) return;
       await stop({ clearBlobCache: false });
-      activeForge = input.session.coordinates.forge;
+      activeProviderId = input.session.coordinates.forge;
       const app = await startApp(deps, {
         session: input.session,
         adapter: input.adapter,
@@ -296,7 +296,7 @@ export function createAppSession(options: {
     async startFromCache(input) {
       if (disposed) return false;
       await stop({ clearBlobCache: false });
-      activeForge = input.session.coordinates.forge;
+      activeProviderId = input.session.coordinates.forge;
       const app = await startAppFromCache(deps, {
         session: input.session,
         adapter: input.adapter,

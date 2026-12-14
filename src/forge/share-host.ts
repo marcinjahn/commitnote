@@ -1,3 +1,5 @@
+import type { ProviderId } from "./repo-coordinates";
+
 export type ShareLocator =
   | { readonly provider: "github"; readonly gistId: string }
   | { readonly provider: "gitlab"; readonly snippetId: string };
@@ -37,4 +39,4 @@ export interface ShareReader {
   read(locator: ShareLocator): Promise<HostedShare>;
 }
 
-export type ShareReaders = Readonly<Record<ShareLocator["provider"], ShareReader>>;
+export type ShareReaders = Readonly<Record<ProviderId, ShareReader>>;

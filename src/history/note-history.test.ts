@@ -8,10 +8,10 @@ import {
 } from "../changes/encode-change-set";
 import type { Keyring } from "../crypto/keyring";
 import { encryptPath } from "../crypto/name-cipher";
-import { ForgeError } from "../forge/errors";
+import { StorageError } from "../forge/errors";
 import { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
 import { commitFiles, InMemoryGitRepo } from "../forge/fake/in-memory-git-repo";
-import type { ForgeAdapter } from "../forge/forge-adapter";
+import type { StorageAdapter } from "../forge/storage-adapter";
 import { MAIN_BRANCH, REPO_CONFIG_PATH } from "../format/v1";
 import { EMPTY_ORDER, type OrderIndex } from "../order/order-index";
 import {
@@ -85,7 +85,7 @@ async function createRepo(): Promise<Repo> {
 
 function counting(adapter: FakeForgeAdapter) {
   const calls = { listCommits: 0, readFileAt: 0, listTree: 0 };
-  const counted: Pick<ForgeAdapter, "listCommits" | "readFileAt" | "listTree"> =
+  const counted: Pick<StorageAdapter, "listCommits" | "readFileAt" | "listTree"> =
     {
       listCommits: (request) => {
         calls.listCommits++;
@@ -568,7 +568,7 @@ describe("note history", () => {
     it("reports a failed adapter call", async () => {
       const repo = await createRepo();
       await repo.save(create(["Note"], "v1"));
-      repo.adapter.failNext("listCommits", new ForgeError("Network"));
+      repo.adapter.failNext("listCommits", new StorageError("Network"));
       const history = createNoteHistory(repo);
 
       expect(
@@ -642,7 +642,7 @@ describe("note history", () => {
     it("reports a failed load and loads again on retry", async () => {
       const repo = await createRepo();
       await repo.save(create(["N"], "a"));
-      repo.adapter.failNext("listCommits", new ForgeError("Network"));
+      repo.adapter.failNext("listCommits", new StorageError("Network"));
       const history = createNoteHistory(repo);
       const cursor = history.open(["N"], await repo.adapter.getHead());
 
@@ -675,7 +675,7 @@ describe("note history", () => {
         to: ["N"],
       });
       await repo.save(update(["N"], "b"));
-      repo.adapter.failNext("listTree", new ForgeError("Server"));
+      repo.adapter.failNext("listTree", new StorageError("Server"));
       const history = createNoteHistory(repo);
       const cursor = history.open(["N"], await repo.adapter.getHead());
 
@@ -750,7 +750,7 @@ describe("note history", () => {
       const history = createNoteHistory(repo);
       const { versions } = (await openFully(history, repo, ["N"])).getState();
       await history.readVersion(versions[0]);
-      repo.adapter.failNext("readFileAt", new ForgeError("Network"));
+      repo.adapter.failNext("readFileAt", new StorageError("Network"));
 
       expect(await history.readVersion(versions[0])).toEqual({
         kind: "readable",
@@ -764,7 +764,7 @@ describe("note history", () => {
       await repo.save(create(["N"], "a"));
       const history = createNoteHistory(repo);
       const { versions } = (await openFully(history, repo, ["N"])).getState();
-      repo.adapter.failNext("readFileAt", new ForgeError("RateLimited"));
+      repo.adapter.failNext("readFileAt", new StorageError("RateLimited"));
 
       expect(await history.readVersion(versions[0])).toMatchObject({
         kind: "failed",

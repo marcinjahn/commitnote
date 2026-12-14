@@ -1,4 +1,4 @@
-import type { ForgeId } from "../../forge/repo-coordinates";
+import type { ProviderId } from "../../forge/repo-coordinates";
 import { MAX_SHARE_LABEL_LENGTH } from "../../share/share-label";
 import type { ShareError, UpdateShareResult } from "../../share/share-service";
 
@@ -8,7 +8,7 @@ export type MessagePart =
 
 const MINUTE_MS = 60_000;
 
-const FORGE_NAMES: Readonly<Record<ForgeId, string>> = {
+const PROVIDER_NAMES: Readonly<Record<ProviderId, string>> = {
   github: "GitHub",
   gitlab: "GitLab",
 };
@@ -62,8 +62,8 @@ export function shareDialogTitle(noteName: string): string {
   return `Share “${noteName}”`;
 }
 
-export function shareExplanation(forgeId: ForgeId): string {
-  return forgeId === "github"
+export function shareExplanation(providerId: ProviderId): string {
+  return providerId === "github"
     ? "Creates an encrypted copy of the saved version of this note as a secret gist on your GitHub account. Anyone with the link can read it. Later edits are included only while the link is kept up to date. Your username is visible on the gist."
     : "Creates an encrypted copy of the saved version of this note as a public snippet on your GitLab account. Anyone with the link can read it. Later edits are included only while the link is kept up to date. Your username is visible on the snippet.";
 }
@@ -79,7 +79,7 @@ const link = (label: string, href: string): MessagePart => ({
   href,
 });
 
-function permissionMissing(providerId: ForgeId): readonly MessagePart[] {
+function permissionMissing(providerId: ProviderId): readonly MessagePart[] {
   if (providerId === "github") {
     return [
       text(
@@ -110,9 +110,9 @@ function permissionMissing(providerId: ForgeId): readonly MessagePart[] {
 
 export function describeShareError(
   error: ShareError,
-  providerId: ForgeId,
+  providerId: ProviderId,
 ): readonly MessagePart[] {
-  const forge = FORGE_NAMES[providerId];
+  const providerName = PROVIDER_NAMES[providerId];
   switch (error.kind) {
     case "permissionMissing":
       return permissionMissing(providerId);
@@ -121,19 +121,19 @@ export function describeShareError(
       const unit = minutes === 1 ? "minute" : "minutes";
       return [
         text(
-          `Too many requests to ${forge} right now. Try again in ${minutes} ${unit}.`,
+          `Too many requests to ${providerName} right now. Try again in ${minutes} ${unit}.`,
         ),
       ];
     }
     case "network":
       return [
-        text(`Couldn't reach ${forge}. Check your connection and try again.`),
+        text(`Couldn't reach ${providerName}. Check your connection and try again.`),
       ];
     case "server":
-      return [text(`${forge} had a problem. Try again later.`)];
+      return [text(`${providerName} had a problem. Try again later.`)];
     case "unauthorized":
       return [
-        text(`${forge} no longer accepts your access token. Log out and log in again.`),
+        text(`${providerName} no longer accepts your access token. Log out and log in again.`),
       ];
     case "notSaved":
       return [
@@ -148,7 +148,7 @@ export function describeShareError(
     case "shareMissing":
       return [
         text(
-          `This link no longer exists on ${forge}. Revoke it to remove it from the list.`,
+          `This link no longer exists on ${providerName}. Revoke it to remove it from the list.`,
         ),
       ];
     case "labelTooLong":
@@ -166,12 +166,12 @@ export function describeShareError(
 
 export function describeShareUpdate(
   result: UpdateShareResult,
-  forgeId: ForgeId,
+  providerId: ProviderId,
 ): { readonly tone: "success" | "info" | "error"; readonly text: string } {
   if (!result.ok) {
     return {
       tone: "error",
-      text: messageText(describeShareError(result.error, forgeId)),
+      text: messageText(describeShareError(result.error, providerId)),
     };
   }
   return result.unchanged
@@ -182,9 +182,9 @@ export function describeShareUpdate(
 export function describeAutoUpdateFailure(
   title: string,
   error: ShareError,
-  forgeId: ForgeId,
+  providerId: ProviderId,
 ): string {
-  return `Couldn't update the link “${title}”. ${messageText(describeShareError(error, forgeId))}`;
+  return `Couldn't update the link “${title}”. ${messageText(describeShareError(error, providerId))}`;
 }
 
 export function messageText(parts: readonly MessagePart[]): string {

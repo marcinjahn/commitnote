@@ -6,14 +6,14 @@ import {
   createRepoConfig,
   type Keyring,
 } from "../crypto/keyring";
-import { ForgeError } from "../forge/errors";
+import { StorageError } from "../forge/errors";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
 import type { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
 import type {
   AtomicCommitSupport,
   CommitRequest,
-  ForgeAdapter,
-} from "../forge/forge-adapter";
+  StorageAdapter,
+} from "../forge/storage-adapter";
 import { REPO_CONFIG_PATH } from "../format/v1";
 import { planImport } from "../import/plan-import";
 import type { ArchiveImportEntry } from "../import/read-notes-archive";
@@ -72,7 +72,7 @@ async function setup(options?: {
   const commits: CommitRequest[] = [];
   const costs: { atomic: boolean }[] = [];
   const atomic = options?.atomic;
-  const atomicMethods: Partial<ForgeAdapter> =
+  const atomicMethods: Partial<StorageAdapter> =
     atomic === undefined
       ? {}
       : {
@@ -91,7 +91,7 @@ async function setup(options?: {
     commit: async (request) => {
       commits.push(request);
       if (request.atomic === true && atomic?.support.kind === "needsSetup") {
-        throw new ForgeError("Forbidden");
+        throw new StorageError("Forbidden");
       }
       return fake.commit(request);
     },
@@ -179,7 +179,7 @@ describe("sync engine import", () => {
 
   it("refuses to import while earlier edits can't be saved", async () => {
     const h = await setup();
-    h.fake.failNext("commit", new ForgeError("Network"));
+    h.fake.failNext("commit", new StorageError("Network"));
     h.engine.editNote(WELCOME, "unsaved edit");
 
     expect(await h.engine.importChanges(rootImport(h.engine))).toEqual({
@@ -241,7 +241,7 @@ describe("sync engine import", () => {
     const h = await setup();
     h.fake.failNext(
       "commit",
-      new ForgeError("RateLimited", { retryAfterMs: 0 }),
+      new StorageError("RateLimited", { retryAfterMs: 0 }),
     );
 
     expect(await h.engine.importChanges(rootImport(h.engine))).toEqual({
@@ -395,7 +395,7 @@ describe("sync engine import when atomic commits need setup", () => {
 
   it("treats a Forbidden import commit as an ordinary failure when atomic commits are available", async () => {
     const h = await setup();
-    h.fake.failNext("commit", new ForgeError("Forbidden"));
+    h.fake.failNext("commit", new StorageError("Forbidden"));
     await h.engine.importChanges(rootImport(h.engine));
     await settle(h.engine);
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { encryptPath } from "../crypto/name-cipher";
-import type { CommitRequest } from "../forge/forge-adapter";
+import type { CommitRequest } from "../forge/storage-adapter";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
 import { FOLDER_MARKER } from "../format/v1";
 import { createRekeyFixture } from "../rekey/testing/rekey-fixture";

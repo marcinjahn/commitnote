@@ -12,7 +12,7 @@ import {
 } from "../crypto/repo-config";
 import type { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
-import type { CommitRequest } from "../forge/forge-adapter";
+import type { CommitRequest } from "../forge/storage-adapter";
 import { REPO_CONFIG_PATH, TRAILER } from "../format/v1";
 import { createSampleNotesRepoAdapter } from "../testing/sample-notes-repo/seed-sample-notes-repo";
 import { createSyncEngine, type SyncEngine } from "./sync-engine";

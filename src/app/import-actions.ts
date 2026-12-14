@@ -90,7 +90,7 @@ export interface CommitImportDeps {
     SyncEngine,
     "atomicCommitSupport" | "getState" | "addPendingImage" | "importChanges"
   >;
-  readonly forgeName: string;
+  readonly providerName: string;
 }
 
 export interface CommitImportRequest {
@@ -127,7 +127,7 @@ export async function commitImport(
   } catch {
     return notQueued({
       kind: "error",
-      message: describeImportUnreachable(deps.forgeName),
+      message: describeImportUnreachable(deps.providerName),
     });
   }
   // A save before the import can change the tree, so the plan is redone once
@@ -207,7 +207,7 @@ export function createArchiveImagePreparer(
 
 export interface EnableAtomicCommitsDeps {
   readonly engine: Pick<SyncEngine, "enableAtomicCommits">;
-  readonly forgeName: string;
+  readonly providerName: string;
 }
 
 /** Resolves to an error message, or `null` once atomic commits are available. */
@@ -218,9 +218,9 @@ export async function enableAtomicCommits(
     const support = await deps.engine.enableAtomicCommits();
     return support.kind === "available"
       ? null
-      : describeEnableAtomicFailure(deps.forgeName);
+      : describeEnableAtomicFailure(deps.providerName);
   } catch {
-    return describeEnableAtomicFailure(deps.forgeName);
+    return describeEnableAtomicFailure(deps.providerName);
   }
 }
 

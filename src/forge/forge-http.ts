@@ -1,6 +1,6 @@
 import { fromBase64 } from "../crypto/base64";
-import { ForgeError } from "./errors";
-import type { ObservedRateLimit } from "./forge-adapter";
+import { StorageError } from "./errors";
+import type { ObservedRateLimit } from "./storage-adapter";
 
 export async function sendForgeRequest(
   fetchImpl: typeof fetch,
@@ -26,7 +26,7 @@ export async function sendForgeRequest(
   try {
     return await fetchImpl(url, requestInit);
   } catch (cause) {
-    throw new ForgeError("Network", { cause });
+    throw new StorageError("Network", { cause });
   }
 }
 

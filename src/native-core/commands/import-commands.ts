@@ -163,8 +163,8 @@ export function createImportCommands(context: {
     return current;
   }
 
-  function forgeName(): string {
-    return app.activeForgeName();
+  function providerName(): string {
+    return app.activeProviderName();
   }
 
   function emitStatus(): void {
@@ -176,7 +176,7 @@ export function createImportCommands(context: {
       atomicBlocked:
         engineState === null
           ? null
-          : toAtomicBlockedView(engineState.atomicBlocked, forgeName()),
+          : toAtomicBlockedView(engineState.atomicBlocked, providerName()),
     };
     const key = JSON.stringify(payload);
     if (key === statusKey) return;
@@ -257,7 +257,7 @@ export function createImportCommands(context: {
     drop: HeldDrop,
   ): Promise<ImportOutcomeView> {
     const { outcome, plan } = await commitImport(
-      { engine: owner.engine, forgeName: forgeName() },
+      { engine: owner.engine, providerName: providerName() },
       {
         destination: drop.destination,
         entries: drop.entries,
@@ -265,7 +265,7 @@ export function createImportCommands(context: {
       },
     );
     state.dropped = outcome.kind === "needsSetup" ? drop : null;
-    if (plan === null) return toImportOutcomeView(outcome, forgeName(), null);
+    if (plan === null) return toImportOutcomeView(outcome, providerName(), null);
     events.clearTagFilter();
     state.started = {
       summary: plan.summary,
@@ -275,7 +275,7 @@ export function createImportCommands(context: {
     checkCompletion();
     return toImportOutcomeView(
       outcome,
-      forgeName(),
+      providerName(),
       importExpandPath(drop.destination, plan),
     );
   }
@@ -335,7 +335,7 @@ export function createImportCommands(context: {
         if (!images.ok) return { outcome: errorOutcome(images.message) };
         const { prepared } = images;
         const { outcome, plan } = await commitImport(
-          { engine: owner.engine, forgeName: forgeName() },
+          { engine: owner.engine, providerName: providerName() },
           {
             destination,
             entries: prepared.entries,
@@ -344,7 +344,7 @@ export function createImportCommands(context: {
           },
         );
         if (plan === null) {
-          return { outcome: toImportOutcomeView(outcome, forgeName(), null) };
+          return { outcome: toImportOutcomeView(outcome, providerName(), null) };
         }
         events.clearTagFilter();
         state.archive = null;
@@ -360,7 +360,7 @@ export function createImportCommands(context: {
         return {
           outcome: toImportOutcomeView(
             outcome,
-            forgeName(),
+            providerName(),
             importExpandPath(destination, plan),
           ),
         };
@@ -425,7 +425,7 @@ export function createImportCommands(context: {
       return starting(state, async () => {
         const error = await enableAtomicCommits({
           engine: owner.engine,
-          forgeName: forgeName(),
+          providerName: providerName(),
         });
         if (error !== null) return { error, outcome: null };
         const drop = state.dropped;

@@ -53,7 +53,7 @@
   const standalone = getStandalone();
 
   interface Props {
-    forgeName: string;
+    providerName: string;
     repositoryLabel: string;
     change: PassphraseChange;
     onChanged: (
@@ -66,7 +66,7 @@
   }
 
   const {
-    forgeName,
+    providerName,
     repositoryLabel,
     change,
     onChanged,
@@ -176,7 +176,7 @@
       return;
     }
     stage = { kind: "form" };
-    error = describeChangeFailure(failure, forgeName, Date.now());
+    error = describeChangeFailure(failure, providerName, Date.now());
     if (failure.kind === "wrongPassphrase") {
       currentPassphrase = "";
       queueMicrotask(() => currentInput?.focus());
@@ -221,7 +221,7 @@
       onChanged(result.keyring, result.check, result.history);
     } else if (result.unsettled === true) {
       stage = { kind: "unsettled", prepared, checking: false };
-      error = describeChangeFailure(result.failure, forgeName, Date.now());
+      error = describeChangeFailure(result.failure, providerName, Date.now());
     } else {
       showFailure(result.failure);
     }
@@ -252,7 +252,7 @@
     }
     if (!enabled) {
       stage = { kind: "form" };
-      error = describeEnableAtomicChangeFailure(forgeName);
+      error = describeEnableAtomicChangeFailure(providerName);
       return;
     }
     await prepare();
@@ -294,7 +294,7 @@
         <p class="field-hint">{otherDevicesWarning(standalone)}</p>
       </div>
     {:else if stage.kind === "setup"}
-      <p>{describeChangeAtomicSetup(forgeName, stage.canConfigure)}</p>
+      <p>{describeChangeAtomicSetup(providerName, stage.canConfigure)}</p>
     {:else if stage.kind === "unsettled"}
       <p class="field-hint">{otherDevicesWarning(standalone)}</p>
     {:else}
@@ -314,7 +314,7 @@
               </label>
               <div>
                 <p id={removeHistoryHintId} class="field-hint">
-                  {describeRemoveHistory(forgeName)}
+                  {describeRemoveHistory(providerName)}
                 </p>
                 {#if !removeHistory}
                   <p

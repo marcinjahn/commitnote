@@ -27,13 +27,13 @@
   interface Props {
     entry: ShareEntry;
     noteHistory: NoteHistory;
-    forgeName: string;
+    providerName: string;
     noteFont: NoteFont;
     imageSource: ImageSource;
     onClose: () => void;
   }
 
-  const { entry, noteHistory, forgeName, noteFont, imageSource, onClose }: Props = $props();
+  const { entry, noteHistory, providerName, noteFont, imageSource, onClose }: Props = $props();
 
   const editorExtensions = [
     livePreview(),
@@ -78,7 +78,7 @@
     if (entry.source === null) return;
     outcome = null;
     let current = true;
-    void readSharedVersion({ noteHistory, forgeName }, entry).then((result) => {
+    void readSharedVersion({ noteHistory, providerName }, entry).then((result) => {
       if (current) outcome = result;
     });
     return () => {

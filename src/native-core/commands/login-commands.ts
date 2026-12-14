@@ -1,6 +1,6 @@
-import type { RepositorySummary } from "../../forge/forge-provider";
-import { forgeProviders } from "../../forge/registry";
-import { isForgeId, type ForgeId } from "../../forge/repo-coordinates";
+import type { RepositorySummary } from "../../forge/storage-provider";
+import { storageProviders } from "../../forge/registry";
+import { isProviderId, type ProviderId } from "../../forge/repo-coordinates";
 import {
   initializeNotesRepo,
   inspectRepository,
@@ -13,7 +13,7 @@ import {
   type PendingInitialization,
 } from "../../login/login";
 import type { Session } from "../../session/session";
-import type { ForgeAdapter } from "../../forge/forge-adapter";
+import type { StorageAdapter } from "../../forge/storage-adapter";
 import {
   DEFAULT_ACCESS_TOKEN_HINT,
   describeLoginStep,
@@ -28,11 +28,11 @@ import {
 } from "../../ui/passphrase/passphrase-strength";
 import type { CoreCommands, RepositoryView } from "../api";
 import type { AppSession } from "../app-session";
-import { toCoreError, toCoreErrorFromForge } from "../core-errors";
+import { toCoreError, toCoreErrorFromStorage } from "../core-errors";
 import type { HostServices } from "../host-services";
 import {
   CoreCommandError,
-  forgeParam,
+  providerParam,
   notReady,
   stringParam,
   type CommandHandler,
@@ -42,7 +42,7 @@ import {
 type Result<Name extends keyof CoreCommands> = CoreCommands[Name]["result"];
 
 interface Listing {
-  readonly forge: ForgeId;
+  readonly providerId: ProviderId;
   readonly accessToken: string;
   readonly repositories: readonly RepositorySummary[];
 }
@@ -76,19 +76,19 @@ export function createLoginCommands(context: {
 
   async function loginFailure(
     error: LoginError,
-    forge: ForgeId,
+    providerId: ProviderId,
   ): Promise<CoreCommandError> {
     return new CoreCommandError(
       toCoreError(error, {
         source: "login",
-        forgeName: await app.forgeName(forge),
+        providerName: await app.providerName(providerId),
       }),
     );
   }
 
   async function logIn(result: {
     readonly session: Session;
-    readonly adapter: ForgeAdapter;
+    readonly adapter: StorageAdapter;
   }): Promise<Result<"login.unlock">> {
     inspectionRun++;
     listing = null;
@@ -105,7 +105,7 @@ export function createLoginCommands(context: {
     async "forges.list"(): Promise<Result<"forges.list">> {
       const now = new Date(host.clock.now());
       return {
-        forges: forgeProviders(await app.registry()).map((provider) => ({
+        forges: storageProviders(await app.registry()).map((provider) => ({
           id: provider.id,
           name: provider.name,
           accessTokenHint:
@@ -117,10 +117,10 @@ export function createLoginCommands(context: {
     },
 
     async "login.lastRepository"(): Promise<Result<"login.lastRepository">> {
-      const forge = app.store.lastForgeId();
+      const lastProviderId = app.store.lastForgeId();
       return {
         repoUrl: app.store.lastRepoUrl(),
-        forge: isForgeId(forge) ? forge : null,
+        forge: isProviderId(lastProviderId) ? lastProviderId : null,
       };
     },
 
@@ -128,15 +128,15 @@ export function createLoginCommands(context: {
       params,
     ): Promise<Result<"login.listRepositories">> {
       inspectionRun++;
-      const forge = forgeParam(params, "forge");
+      const providerId = providerParam(params, "forge");
       const accessToken = stringParam(params, "accessToken");
-      const provider = (await app.registry())[forge];
+      const provider = (await app.registry())[providerId];
       onStep("listingRepositories");
       const result = await listRepositories(provider, accessToken);
       if (result.kind === "failed") {
-        throw new CoreCommandError(toCoreErrorFromForge(result, provider.name));
+        throw new CoreCommandError(toCoreErrorFromStorage(result, provider.name));
       }
-      listing = { forge, accessToken, repositories: result.repositories };
+      listing = { providerId, accessToken, repositories: result.repositories };
       return {
         repositories: result.repositories.map((summary) => ({
           url: summary.url,
@@ -150,12 +150,12 @@ export function createLoginCommands(context: {
       params,
     ): Promise<Result<"login.inspectRepository">> {
       const run = ++inspectionRun;
-      const forge = forgeParam(params, "forge");
+      const providerId = providerParam(params, "forge");
       const accessToken = stringParam(params, "accessToken");
       const repositoryUrl = stringParam(params, "repositoryUrl");
       const summary =
         listing !== null &&
-        listing.forge === forge &&
+        listing.providerId === providerId &&
         listing.accessToken === accessToken
           ? listing.repositories.find(
               (candidate) => candidate.url === repositoryUrl,
@@ -191,7 +191,7 @@ export function createLoginCommands(context: {
             repository,
             error: toCoreError(state.error, {
               source: "login",
-              forgeName: await app.forgeName(forge),
+              providerName: await app.providerName(providerId),
             }),
             canCheckAgain: state.error.kind !== "unauthorized",
             foreignHint:

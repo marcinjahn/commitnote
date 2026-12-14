@@ -2,7 +2,7 @@ import { notePathEquals, type NotePath } from "../changes/change";
 import type { Argon2idFunction } from "../crypto/argon2";
 import { secureRandom, type RandomSource } from "../crypto/random";
 import type { ImagePayload } from "../crypto/image-cipher";
-import { isForgeError } from "../forge/errors";
+import { isStorageError } from "../forge/errors";
 import type { ShareHost } from "../forge/share-host";
 import type { ImageId } from "../images/image-id";
 import { parseImageReferences } from "../images/image-reference";
@@ -124,7 +124,7 @@ export function shareErrorOf(
   error: unknown,
   operation: "create" | "update" | "delete",
 ): ShareError {
-  if (!isForgeError(error)) {
+  if (!isStorageError(error)) {
     console.error(
       "Share failed",
       error instanceof Error ? error.name : typeof error,

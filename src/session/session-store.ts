@@ -1,6 +1,6 @@
 import type { Keyring } from "../crypto/keyring";
 import type { RepoCoordinates } from "../forge/repo-coordinates";
-import { isForgeId } from "../forge/repo-coordinates";
+import { isProviderId } from "../forge/repo-coordinates";
 import type { Session } from "./session";
 
 const DB_NAME = "commitnote";
@@ -78,7 +78,7 @@ function isWellFormedRecord(value: unknown): value is StoredRecord {
   if (
     typeof coordinates !== "object" ||
     coordinates === null ||
-    !isForgeId(coordinates.forge) ||
+    !isProviderId(coordinates.forge) ||
     typeof coordinates.owner !== "string" ||
     typeof coordinates.repo !== "string"
   ) {

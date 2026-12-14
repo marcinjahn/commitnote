@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Keyring } from "../crypto/keyring";
 import { encryptName } from "../crypto/name-cipher";
 import { testKeyring } from "../crypto/testing/test-keyring";
-import type { TreeEntry } from "../forge/forge-adapter";
+import type { TreeEntry } from "../forge/storage-adapter";
 import { FOLDER_MARKER, REPO_CONFIG_PATH, TRASH_DIR } from "../format/v1";
 import { buildNoteTree, findNode, listNotes } from "./note-tree";
 

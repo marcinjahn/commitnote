@@ -17,7 +17,7 @@ import {
   projectApiPath,
   sendGitLabRequest,
 } from "./gitlab-api";
-import { ForgeError, isForgeError, withMainUnchanged } from "../errors";
+import { StorageError, isStorageError, withMainUnchanged } from "../errors";
 import type {
   AtomicCommitSupport,
   CommitFileChange,
@@ -26,25 +26,25 @@ import type {
   CommitSummary,
   ContentCreatingOperation,
   FileAtCommit,
-  ForgeAdapter,
-  ForgeAdapterOptions,
-  ForgeWriteLimits,
+  StorageAdapter,
+  StorageAdapterOptions,
+  StorageWriteLimits,
   FindOldestCommitRequest,
   ListCommitsRequest,
   RepoInspection,
   RootEntry,
   TreeEntry,
   ObservedRateLimit,
-} from "../forge-adapter";
+} from "../storage-adapter";
 import {
   isShareImageFileName,
   SHARE_FILE,
   shareContentFiles,
 } from "../share-files";
 import type { ShareContent, ShareHost, ShareLocator } from "../share-host";
-import { ROOT_LISTING_LIMIT, blobShasByPath } from "../forge-adapter";
+import { ROOT_LISTING_LIMIT, blobShasByPath } from "../storage-adapter";
 
-export interface GitLabAdapterOptions extends ForgeAdapterOptions {
+export interface GitLabAdapterOptions extends StorageAdapterOptions {
   readonly fetch?: typeof fetch;
   readonly now?: () => number;
   readonly sleep?: (ms: number) => Promise<void>;
@@ -54,13 +54,13 @@ export interface GitLabAdapterOptions extends ForgeAdapterOptions {
 export function createGitLabAdapter(
   coordinates: Pick<RepoCoordinates, "owner" | "repo">,
   options: GitLabAdapterOptions,
-): ForgeAdapter {
+): StorageAdapter {
   return new GitLabAdapter(coordinates, options);
 }
 
 // Below GitLab.com's announced Free-tier limits for authenticated API
 // requests (100 per minute, 5000 per hour).
-const GITLAB_WRITE_LIMITS: ForgeWriteLimits = {
+const GITLAB_WRITE_LIMITS: StorageWriteLimits = {
   perMinute: 80,
   perHour: 4_000,
 };
@@ -210,7 +210,7 @@ function isRejectedCommit(status: number): boolean {
   return status === 400 || status === 409;
 }
 
-class GitLabAdapter implements ForgeAdapter {
+class GitLabAdapter implements StorageAdapter {
   readonly limits = GITLAB_WRITE_LIMITS;
   readonly shareHost: ShareHost = {
     maxImages: 9,
@@ -279,7 +279,7 @@ class GitLabAdapter implements ForgeAdapter {
     return this.rateLimit.current();
   }
 
-  private errorFor(response: Response): ForgeError {
+  private errorFor(response: Response): StorageError {
     return gitLabErrorFor(response, this.now);
   }
 
@@ -297,15 +297,15 @@ class GitLabAdapter implements ForgeAdapter {
     });
     if (!response.ok) {
       const error = this.errorFor(response);
-      throw isForgeError(error, "NotFound")
-        ? new ForgeError("Forbidden", { status: error.status })
+      throw isStorageError(error, "NotFound")
+        ? new StorageError("Forbidden", { status: error.status })
         : error;
     }
     const body = (await response.json().catch(() => null)) as {
       id?: unknown;
     } | null;
     if (typeof body?.id !== "number" || !Number.isSafeInteger(body.id)) {
-      throw new ForgeError("Server", { status: response.status });
+      throw new StorageError("Server", { status: response.status });
     }
     return { provider: "gitlab", snippetId: String(body.id) };
   }
@@ -315,7 +315,7 @@ class GitLabAdapter implements ForgeAdapter {
     content: ShareContent,
   ): Promise<void> {
     if (locator.provider !== "gitlab") {
-      throw new ForgeError("Server");
+      throw new StorageError("Server");
     }
     this.report("updateShare");
     const snippetUrl = `${GITLAB_API_BASE}/snippets/${encodeURIComponent(locator.snippetId)}`;
@@ -325,7 +325,7 @@ class GitLabAdapter implements ForgeAdapter {
       files?: unknown;
     } | null;
     if (!Array.isArray(metadata?.files)) {
-      throw new ForgeError("Server", { status: current.status });
+      throw new StorageError("Server", { status: current.status });
     }
     const existing = new Set<string>(
       metadata.files.flatMap((file: { path?: unknown }) =>
@@ -361,7 +361,7 @@ class GitLabAdapter implements ForgeAdapter {
 
   private async deleteShare(locator: ShareLocator): Promise<void> {
     if (locator.provider !== "gitlab") {
-      throw new ForgeError("Server");
+      throw new StorageError("Server");
     }
     this.report("deleteShare");
     const response = await this.send(
@@ -499,7 +499,7 @@ class GitLabAdapter implements ForgeAdapter {
   async getHead(): Promise<string> {
     const branch = await this.getMainBranch();
     if (branch === null) {
-      throw new ForgeError("NotFound", { status: 404 });
+      throw new StorageError("NotFound", { status: 404 });
     }
     return branch.commit.id;
   }
@@ -515,7 +515,7 @@ class GitLabAdapter implements ForgeAdapter {
       `/repository/tree?ref=${encodeURIComponent(commitSha)}&recursive=true&per_page=100&pagination=keyset`;
     for (let page = 0; url !== null; page++) {
       if (page === MAX_TREE_PAGES) {
-        throw new ForgeError("TreeTruncated");
+        throw new StorageError("TreeTruncated");
       }
       const response = await this.send(url, { method: "GET" });
       if (!response.ok) {
@@ -741,7 +741,7 @@ class GitLabAdapter implements ForgeAdapter {
         await this.undoCommit(actualParent, guarded);
         return { kind: "stale" };
       }
-      throw new ForgeError("Server", {
+      throw new StorageError("Server", {
         status: response.status,
         message: "Commit was applied on top of a newer main head",
       });
@@ -862,7 +862,7 @@ class GitLabAdapter implements ForgeAdapter {
       },
     });
     if (!response.ok) {
-      throw new ForgeError("Server", {
+      throw new StorageError("Server", {
         status: response.status,
         message: "A commit that landed on a re-keyed main could not be undone",
       });
@@ -905,7 +905,7 @@ class GitLabAdapter implements ForgeAdapter {
     request: CommitRequest,
   ): Promise<CommitResult> {
     if ((await this.atomicCommitSupport()).kind !== "available") {
-      throw new ForgeError("Forbidden", {
+      throw new StorageError("Forbidden", {
         message: "Atomic commits need a GitLab project setting change",
       });
     }
@@ -925,7 +925,7 @@ class GitLabAdapter implements ForgeAdapter {
       // Nothing merges the merge request but this adapter, so main stays as
       // it was even if removing the branch fails.
       await this.discardTransaction(branch, null);
-      throw error instanceof ForgeError ? withMainUnchanged(error) : error;
+      throw error instanceof StorageError ? withMainUnchanged(error) : error;
     }
     return this.mergeTransaction(branch, iid, commitSha);
   }
@@ -948,7 +948,7 @@ class GitLabAdapter implements ForgeAdapter {
         },
       });
     } catch (error) {
-      if (isForgeError(error, "Network")) {
+      if (isStorageError(error, "Network")) {
         const recovered = await this.findTransactionCommit(
           branch,
           request.parent,
@@ -963,7 +963,7 @@ class GitLabAdapter implements ForgeAdapter {
     const body = (await response.json()) as CommitBody;
     if (!hasOnlyParent(body.parent_ids, request.parent)) {
       await this.discardTransaction(branch, null);
-      throw new ForgeError("Server", {
+      throw new StorageError("Server", {
         status: response.status,
         message: "Atomic commit was created on an unexpected parent",
       });
@@ -1008,7 +1008,7 @@ class GitLabAdapter implements ForgeAdapter {
         },
       });
     } catch (error) {
-      if (isForgeError(error, "Network")) {
+      if (isStorageError(error, "Network")) {
         const existing = await this.findOpenMergeRequest(branch);
         if (existing !== null) return existing;
       }
@@ -1049,7 +1049,7 @@ class GitLabAdapter implements ForgeAdapter {
       try {
         outcome = await this.tryMerge(iid, commitSha);
       } catch (error) {
-        if (isForgeError(error, "Forbidden")) {
+        if (isStorageError(error, "Forbidden")) {
           await this.discardTransaction(branch, iid);
           throw withMainUnchanged(error);
         }
@@ -1095,14 +1095,14 @@ class GitLabAdapter implements ForgeAdapter {
         // Some project rule beyond the checked settings blocks the merge.
         this.atomicSupport = undefined;
         await this.discardTransaction(branch, iid);
-        throw new ForgeError("Server", {
+        throw new StorageError("Server", {
           message: `GitLab refused the merge (${status})`,
           mainUnchanged: true,
         });
       }
       if (attempt >= MAX_MERGE_ATTEMPTS) {
         if (merging) {
-          throw new ForgeError("Network", {
+          throw new StorageError("Network", {
             message: "GitLab was still merging the atomic commit",
           });
         }
@@ -1128,12 +1128,12 @@ class GitLabAdapter implements ForgeAdapter {
       if (await this.isOnMain(commitSha))
         return { kind: "ok", head: commitSha };
     } catch (error) {
-      throw new ForgeError("Network", {
+      throw new StorageError("Network", {
         message: "Could not determine whether the atomic commit landed",
         cause: error,
       });
     }
-    throw new ForgeError("Server", {
+    throw new StorageError("Server", {
       message: "GitLab merge did not complete",
       mainUnchanged: true,
     });
@@ -1148,7 +1148,7 @@ class GitLabAdapter implements ForgeAdapter {
         body: { sha, squash: false, should_remove_source_branch: true },
       });
     } catch (error) {
-      if (isForgeError(error, "Network")) return "unknown";
+      if (isStorageError(error, "Network")) return "unknown";
       throw error;
     }
     if (response.ok) {
@@ -1161,7 +1161,7 @@ class GitLabAdapter implements ForgeAdapter {
     if ([405, 406, 422].includes(response.status)) return "refused";
     // GitLab answers 401 when the user may not merge into main.
     if (response.status === 401) {
-      throw new ForgeError("Forbidden", { status: response.status });
+      throw new StorageError("Forbidden", { status: response.status });
     }
     throw this.errorFor(response);
   }
@@ -1172,7 +1172,7 @@ class GitLabAdapter implements ForgeAdapter {
     );
     if (created.length > 0) {
       this.atomicSupport = undefined;
-      throw new ForgeError("Server", {
+      throw new StorageError("Server", {
         message:
           "GitLab merged with an extra commit instead of fast-forwarding",
       });

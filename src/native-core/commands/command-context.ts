@@ -1,4 +1,4 @@
-import { isForgeId, type ForgeId } from "../../forge/repo-coordinates";
+import { isProviderId, type ProviderId } from "../../forge/repo-coordinates";
 import type { CoreError, CoreEvents } from "../api";
 import { coreLevelError } from "../core-errors";
 
@@ -68,8 +68,8 @@ export function nullablePositiveIntegerParam(
   return value;
 }
 
-export function forgeParam(params: CommandParams, name: string): ForgeId {
+export function providerParam(params: CommandParams, name: string): ProviderId {
   const value = params[name];
-  if (!isForgeId(value)) throw invalidParams();
+  if (!isProviderId(value)) throw invalidParams();
   return value;
 }

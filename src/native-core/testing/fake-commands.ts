@@ -18,7 +18,7 @@ import {
 } from "../../testing/sample-notes-repo/seed-sample-notes-repo";
 import type { FakeForgeControls } from "../../testing/fake-forge/fake-forge-factory";
 import type { HoldableOperation } from "../../testing/fake-forge/forge-hold";
-import type { ForgeErrorKind } from "../../forge/errors";
+import type { StorageErrorKind } from "../../forge/errors";
 import {
   NOTE_IMAGE_PROFILE,
   SHARE_IMAGE_PROFILE,
@@ -176,7 +176,7 @@ function failableOperation(params: Params): HoldableOperation {
   return operation;
 }
 
-const FORGE_ERROR_KINDS: readonly ForgeErrorKind[] = [
+const STORAGE_ERROR_KINDS: readonly StorageErrorKind[] = [
   "Unauthorized",
   "Forbidden",
   "NotFound",
@@ -186,8 +186,8 @@ const FORGE_ERROR_KINDS: readonly ForgeErrorKind[] = [
   "TreeTruncated",
 ];
 
-function isForgeErrorKind(kind: string): kind is ForgeErrorKind {
-  return FORGE_ERROR_KINDS.some((candidate) => candidate === kind);
+function isStorageErrorKind(kind: string): kind is StorageErrorKind {
+  return STORAGE_ERROR_KINDS.some((candidate) => candidate === kind);
 }
 
 async function fixtureCall(call: () => Promise<void>): Promise<void> {
@@ -342,7 +342,7 @@ export function createFakeCommands(options: {
       const operation = failableOperation(params);
       const kind = stringParam(params, "kind");
       const count = params.count;
-      if (!isForgeErrorKind(kind)) throw invalidParams();
+      if (!isStorageErrorKind(kind)) throw invalidParams();
       if (typeof count !== "number" || !Number.isInteger(count) || count < 0) {
         throw invalidParams();
       }

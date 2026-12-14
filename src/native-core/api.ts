@@ -17,7 +17,7 @@ export const NATIVE_PLATFORMS = [
   "android",
 ] as const satisfies readonly NativePlatform[];
 
-type ForgeKind = "github" | "gitlab";
+type ProviderId = "github" | "gitlab";
 
 export type CoreErrorKind =
   | "unauthorized"
@@ -439,7 +439,7 @@ export interface RepositoryView {
 }
 
 export interface ForgeView {
-  id: ForgeKind;
+  id: ProviderId;
   name: string;
   accessTokenHint: string;
   accessTokenCreationUrl: string;
@@ -608,16 +608,16 @@ export type CoreCommands = {
   "forges.list": { params: {}; result: { forges: ForgeView[] } };
   "login.lastRepository": {
     params: {};
-    result: { repoUrl: string | null; forge: ForgeKind | null };
+    result: { repoUrl: string | null; forge: ProviderId | null };
   };
   "login.listRepositories": {
-    params: { forge: ForgeKind; accessToken: string };
+    params: { forge: ProviderId; accessToken: string };
     result: {
       repositories: { url: string; label: string; private: boolean }[];
     };
   };
   "login.inspectRepository": {
-    params: { forge: ForgeKind; accessToken: string; repositoryUrl: string };
+    params: { forge: ProviderId; accessToken: string; repositoryUrl: string };
     result:
       | { kind: "notesRepo"; repository: RepositoryView }
       | {

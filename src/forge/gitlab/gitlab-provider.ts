@@ -1,5 +1,5 @@
 import { defaultFetch, localDateStamp } from "../forge-http";
-import type { ForgeProvider, RepositorySummary } from "../forge-provider";
+import type { StorageProvider, RepositorySummary } from "../storage-provider";
 import { createGitLabAdapter } from "./gitlab-adapter";
 import { gitLabErrorFor, nextPageUrl, sendGitLabRequest } from "./gitlab-api";
 
@@ -46,7 +46,7 @@ function splitProjectPath(pathWithNamespace: string): {
 
 export function createGitLabProvider(
   options: GitLabProviderOptions = {},
-): ForgeProvider {
+): StorageProvider {
   const fetchImpl = options.fetch ?? defaultFetch;
   const now = options.now ?? Date.now;
 

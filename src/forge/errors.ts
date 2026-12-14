@@ -1,4 +1,4 @@
-export type ForgeErrorKind =
+export type StorageErrorKind =
   | "Unauthorized"
   | "Forbidden"
   | "NotFound"
@@ -7,8 +7,8 @@ export type ForgeErrorKind =
   | "Server"
   | "TreeTruncated";
 
-export class ForgeError extends Error {
-  readonly kind: ForgeErrorKind;
+export class StorageError extends Error {
+  readonly kind: StorageErrorKind;
   readonly retryAfterMs: number | undefined;
   readonly status: number | undefined;
   /**
@@ -19,7 +19,7 @@ export class ForgeError extends Error {
   readonly mainUnchanged: boolean;
 
   constructor(
-    kind: ForgeErrorKind,
+    kind: StorageErrorKind,
     options?: {
       message?: string;
       retryAfterMs?: number;
@@ -29,7 +29,7 @@ export class ForgeError extends Error {
     },
   ) {
     super(options?.message ?? kind, { cause: options?.cause });
-    this.name = "ForgeError";
+    this.name = "StorageError";
     this.kind = kind;
     this.retryAfterMs =
       kind === "RateLimited"
@@ -37,23 +37,23 @@ export class ForgeError extends Error {
         : options?.retryAfterMs;
     this.status = options?.status;
     this.mainUnchanged = options?.mainUnchanged ?? false;
-    Object.setPrototypeOf(this, ForgeError.prototype);
+    Object.setPrototypeOf(this, StorageError.prototype);
   }
 }
 
-export function isForgeError(
+export function isStorageError(
   value: unknown,
-  kind?: ForgeErrorKind,
-): value is ForgeError {
+  kind?: StorageErrorKind,
+): value is StorageError {
   return (
-    value instanceof ForgeError && (kind === undefined || value.kind === kind)
+    value instanceof StorageError && (kind === undefined || value.kind === kind)
   );
 }
 
 /** The same error, marked as having left main untouched. */
-export function withMainUnchanged(error: ForgeError): ForgeError {
+export function withMainUnchanged(error: StorageError): StorageError {
   if (error.mainUnchanged) return error;
-  return new ForgeError(error.kind, {
+  return new StorageError(error.kind, {
     message: error.message,
     retryAfterMs: error.retryAfterMs,
     status: error.status,

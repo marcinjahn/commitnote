@@ -48,7 +48,7 @@
     current: string | null;
     currentName: string;
     sharedShas: ReadonlySet<string>;
-    forgeName: string;
+    providerName: string;
     conflicted: boolean;
     /** False when syncing stopped or is suspended. */
     canSave: boolean;
@@ -67,7 +67,7 @@
     current,
     currentName,
     sharedShas,
-    forgeName,
+    providerName,
     conflicted,
     canSave,
     onRestore,
@@ -309,7 +309,7 @@
             end={history.end}
             loading={history.loading}
             error={history.error}
-            {forgeName}
+            {providerName}
             {currentName}
             {sharedShas}
             {selectedSha}
@@ -343,7 +343,7 @@
                   content={selectedContent}
                   {current}
                   {currentName}
-                  {forgeName}
+                  {providerName}
                   onRetry={retryContent}
                 />
               </div>

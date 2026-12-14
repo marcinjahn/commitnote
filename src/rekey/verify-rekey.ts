@@ -7,7 +7,7 @@ import {
   blobShasByPath,
   type CommitFileChange,
   type TreeEntry,
-} from "../forge/forge-adapter";
+} from "../forge/storage-adapter";
 import { gitBlobShaOfBytes } from "../forge/git-blob-sha";
 import {
   IMAGE_INDEX_PATH,

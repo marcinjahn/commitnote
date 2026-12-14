@@ -15,12 +15,12 @@
     repositoryLabel,
   } from "../../login/login";
   import type { Session } from "../../session/session";
-  import type { ForgeAdapter } from "../../forge/forge-adapter";
-  import type { ForgeId } from "../../forge/repo-coordinates";
+  import type { StorageAdapter } from "../../forge/storage-adapter";
+  import type { ProviderId } from "../../forge/repo-coordinates";
   import type {
-    ForgeProvider,
+    StorageProvider,
     RepositorySummary,
-  } from "../../forge/forge-provider";
+  } from "../../forge/storage-provider";
   import { inputKindAttributes } from "../../input-kind/input-kind";
   import { tick, untrack } from "svelte";
   import {
@@ -45,9 +45,9 @@
   import { LOGIN_TAB_TITLE, tabTitle } from "../../app/tab-title";
 
   interface Props {
-    providers: readonly ForgeProvider[];
+    providers: readonly StorageProvider[];
     initialRepoUrl: string;
-    initialForgeId?: string | null;
+    initialProviderId?: string | null;
     initialError?: LoginError | null;
     inspect: (
       repository: RepositorySummary,
@@ -65,7 +65,7 @@
     ) => Promise<LoginResult>;
     onLoggedIn: (result: {
       session: Session;
-      adapter: ForgeAdapter;
+      adapter: StorageAdapter;
       rememberMe: boolean;
     }) => void;
     onAccentColor: (id: AccentColorId) => void;
@@ -78,7 +78,7 @@
   const {
     providers,
     initialRepoUrl,
-    initialForgeId = null,
+    initialProviderId = null,
     initialError = null,
     inspect,
     unlock,
@@ -103,7 +103,7 @@
 
   let providerId = $state(
     untrack(
-      () => (providers.find((p) => p.id === initialForgeId) ?? providers[0]).id,
+      () => (providers.find((p) => p.id === initialProviderId) ?? providers[0]).id,
     ),
   );
   let accessToken = $state("");
@@ -117,7 +117,7 @@
             kind: "message",
             text: describeLoginError(
               initialError,
-              (providers.find((p) => p.id === initialForgeId) ?? providers[0])
+              (providers.find((p) => p.id === initialProviderId) ?? providers[0])
                 .name,
             ),
           }
@@ -193,7 +193,7 @@
     resetInspection();
   }
 
-  function selectProvider(id: ForgeId): void {
+  function selectProvider(id: ProviderId): void {
     if (id === providerId) return;
     providerId = id;
     accessToken = "";
@@ -426,7 +426,7 @@
               <label class="provider-option">
                 <input
                   type="radio"
-                  name="login-forge"
+                  name="login-provider"
                   value={option.id}
                   checked={option.id === providerId}
                   onchange={() => selectProvider(option.id)}

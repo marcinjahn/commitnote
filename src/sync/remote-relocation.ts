@@ -1,7 +1,7 @@
 import type { NotePath } from "../changes/change";
 import { parseCommitMessage } from "../changes/commit-message";
 import { TRAILER } from "../format/v1";
-import type { CommitSummary, ListCommitsRequest } from "../forge/forge-adapter";
+import type { CommitSummary, ListCommitsRequest } from "../forge/storage-adapter";
 import { findRemoteRename, findTrashedLocation } from "../merge/remote-rename";
 import type { TrashEntry } from "../trash/trash-index";
 import type { NoteTree } from "../tree/note-tree";

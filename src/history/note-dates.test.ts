@@ -9,11 +9,11 @@ import {
 import type { Keyring } from "../crypto/keyring";
 import { encryptPath } from "../crypto/name-cipher";
 import { encryptNote } from "../crypto/note-cipher";
-import { ForgeError } from "../forge/errors";
+import { StorageError } from "../forge/errors";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
 import { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
 import { commitFiles, InMemoryGitRepo } from "../forge/fake/in-memory-git-repo";
-import type { ListCommitsRequest } from "../forge/forge-adapter";
+import type { ListCommitsRequest } from "../forge/storage-adapter";
 import { MAIN_BRANCH, REPO_CONFIG_PATH } from "../format/v1";
 import type { OrderIndex } from "../order/order-index";
 import {
@@ -596,7 +596,7 @@ describe("note dates", () => {
       const { dates, clock, requests } = setup(repo);
       repo.adapter.failNext(
         "listCommits",
-        new ForgeError("RateLimited", { retryAfterMs: 30_000 }),
+        new StorageError("RateLimited", { retryAfterMs: 30_000 }),
       );
 
       await expect(resolve(dates, repo, ["N"])).rejects.toMatchObject({

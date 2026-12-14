@@ -8,12 +8,12 @@ import {
 import type {
   CommitFileChange,
   ContentCreatingRequest,
-  ForgeAdapter,
-} from "../forge-adapter";
+  StorageAdapter,
+} from "../storage-adapter";
 import { commitOnBranch } from "../fake/in-memory-git-repo";
 import type { InMemoryGitRepo } from "../fake/in-memory-git-repo";
 import type { MockFailure } from "../fake/mock-faults";
-import { ROOT_LISTING_LIMIT } from "../forge-adapter";
+import { ROOT_LISTING_LIMIT } from "../storage-adapter";
 import { SHARE_FILE, shareImageFileName } from "../share-files";
 import type { ShareContent, ShareHost, ShareLocator } from "../share-host";
 
@@ -50,7 +50,7 @@ export type ContractOperation =
 export type ContractShareOperation = "createShare" | "updateShare" | "deleteShare";
 
 export interface ContractSubject {
-  readonly adapter: ForgeAdapter;
+  readonly adapter: StorageAdapter;
   readonly contentCreatingRequests: readonly ContentCreatingRequest[]; // live list captured from onContentCreatingRequest
   pushFromAnotherDevice(changes: readonly CommitFileChange[]): Promise<string>;
   failNext(operation: ContractOperation, failure: InjectedFailure): void;
@@ -64,7 +64,7 @@ export interface ContractSubject {
   commitParent(sha: string): Promise<string | null | undefined>;
 }
 
-export interface ForgeContractHarness {
+export interface StorageAdapterContractHarness {
   /** Reads the hosted files (name to content) back through the test backend; the shareHost block is skipped when absent. */
   readShare?(
     subject: ContractSubject,
@@ -200,9 +200,9 @@ async function seededShas(subject: ContractSubject): Promise<string[]> {
   return shas;
 }
 
-export function describeForgeAdapterContract(
+export function describeStorageAdapterContract(
   name: string,
-  harness: ForgeContractHarness,
+  harness: StorageAdapterContractHarness,
 ): void {
   describe(name, () => {
     describe("inspect", () => {

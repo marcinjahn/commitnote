@@ -2,8 +2,8 @@ import { strToU8, zipSync } from "fflate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NotePath } from "../changes/change";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
-import type { AtomicCommitSupport } from "../forge/forge-adapter";
-import type { ForgeRegistry } from "../forge/registry";
+import type { AtomicCommitSupport } from "../forge/storage-adapter";
+import type { StorageProviderRegistry } from "../forge/registry";
 import { parseImageReferences } from "../images/image-reference";
 import { findWorkingNode } from "../sync/working-tree";
 import {
@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 async function started(
-  registry?: (base: ForgeRegistry) => ForgeRegistry,
+  registry?: (base: StorageProviderRegistry) => StorageProviderRegistry,
 ): Promise<NativeCoreHandle> {
   ctx = await createCoreTestContext();
   const core = ctx.startCore(registry?.(ctx.registry), (session) => {
@@ -270,7 +270,7 @@ describe("archive import", () => {
 });
 
 describe("atomic commit setup", () => {
-  function needingSetup(base: ForgeRegistry): ForgeRegistry {
+  function needingSetup(base: StorageProviderRegistry): StorageProviderRegistry {
     let support: AtomicCommitSupport = {
       kind: "needsSetup",
       canConfigure: true,

@@ -1,4 +1,4 @@
-import type { ForgeAdapter } from "../forge/forge-adapter";
+import type { StorageAdapter } from "../forge/storage-adapter";
 import {
   isTransient,
   resumeSession,
@@ -19,7 +19,7 @@ export interface ResumeRememberedDeps {
    * checks to the background refresh. Resolves false when nothing usable is
    * cached, and the session is then checked with the forge first.
    */
-  startFromCache?(session: Session, adapter: ForgeAdapter): Promise<boolean>;
+  startFromCache?(session: Session, adapter: StorageAdapter): Promise<boolean>;
   clearAfterFailure(session: Session | null): Promise<void>;
 }
 
@@ -29,7 +29,7 @@ export type ResumeRememberedResult =
   | {
       readonly kind: "loggedIn";
       readonly session: Session;
-      readonly adapter: ForgeAdapter;
+      readonly adapter: StorageAdapter;
       readonly head?: string;
     }
   | {

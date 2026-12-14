@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
-import { adapterFactoryFor, forgeRegistry } from "../registry";
+import { adapterFactoryFor, storageProviderRegistry } from "../registry";
 import { createGitLabProvider } from "./gitlab-provider";
 import { MockGitLabRepo } from "./testing/mock-gitlab-server";
 import { useMswServer } from "../fake/msw-test-server";
@@ -95,7 +95,7 @@ describe("GitLab provider", () => {
     ]);
   });
 
-  it("throws an Unauthorized ForgeError for a rejected token", async () => {
+  it("throws an Unauthorized StorageError for a rejected token", async () => {
     getServer().use(
       http.get("https://gitlab.com/api/v4/projects", () =>
         HttpResponse.json({ message: "401 Unauthorized" }, { status: 401 }),
@@ -114,7 +114,7 @@ describe("GitLab provider", () => {
     });
     getServer().use(...mock.handlers());
 
-    const adapter = adapterFactoryFor(forgeRegistry)(
+    const adapter = adapterFactoryFor(storageProviderRegistry)(
       { forge: "gitlab", owner: "acme/team", repo: "notes" },
       { accessToken: TOKEN },
     );

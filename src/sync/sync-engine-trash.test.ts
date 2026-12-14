@@ -4,8 +4,8 @@ import { sampleNotesRepoKeyring } from "../testing/sample-notes-repo/sample-note
 import { type Keyring } from "../crypto/keyring";
 import { decryptNote } from "../crypto/note-cipher";
 import type { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
-import { ForgeError } from "../forge/errors";
-import type { CommitRequest } from "../forge/forge-adapter";
+import { StorageError } from "../forge/errors";
+import type { CommitRequest } from "../forge/storage-adapter";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
 import { createSampleNotesRepoAdapter } from "../testing/sample-notes-repo/seed-sample-notes-repo";
 import type { PurgeCaps } from "../trash/expiry";
@@ -694,7 +694,7 @@ describe("sync engine startup trash purge", () => {
 
   it("skips the purge when the last refresh failed", async () => {
     const h = await setup({ seed: TRASHED });
-    h.fake.failNext("getHead", new ForgeError("Network"));
+    h.fake.failNext("getHead", new StorageError("Network"));
     await h.engine.refresh();
     expect(h.engine.getState().refresh.lastError).toEqual({ kind: "network" });
 
@@ -722,7 +722,7 @@ describe("sync engine startup trash purge", () => {
 
   it("drops a failed purge without a failed status or retries", async () => {
     const h = await setup({ seed: TRASHED });
-    h.fake.failNext("commit", new ForgeError("Network"));
+    h.fake.failNext("commit", new StorageError("Network"));
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
     h.engine.purgeExpiredTrash();
@@ -770,7 +770,7 @@ describe("sync engine startup trash purge", () => {
 
   it("retries a failed purge mixed with an edit like any other save", async () => {
     const h = await setup({ seed: TRASHED });
-    h.fake.failNext("commit", new ForgeError("Network"));
+    h.fake.failNext("commit", new StorageError("Network"));
     h.engine.editNote(JANUARY, "local edit");
 
     h.engine.purgeExpiredTrash();

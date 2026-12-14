@@ -1,7 +1,7 @@
 import type { NotePath } from "../changes/change";
 import type { Keyring } from "../crypto/keyring";
 import { decryptName } from "../crypto/name-cipher";
-import type { TreeEntry } from "../forge/forge-adapter";
+import type { TreeEntry } from "../forge/storage-adapter";
 import { FOLDER_MARKER, REPO_CONFIG_DIR } from "../format/v1";
 import { compareNames } from "./note-names";
 

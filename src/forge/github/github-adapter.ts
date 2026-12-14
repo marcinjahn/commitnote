@@ -15,7 +15,7 @@ import {
   parseCommittedAt,
 } from "../forge-http";
 import { API_BASE, gitHubErrorFor, sendGitHubRequest } from "./github-api";
-import { ForgeError, isForgeError, withMainUnchanged } from "../errors";
+import { StorageError, isStorageError, withMainUnchanged } from "../errors";
 import type {
   CommitFileChange,
   CommitRequest,
@@ -24,20 +24,20 @@ import type {
   ContentCreatingOperation,
   FileAtCommit,
   FindOldestCommitRequest,
-  ForgeAdapter,
-  ForgeAdapterOptions,
-  ForgeWriteLimits,
+  StorageAdapter,
+  StorageAdapterOptions,
+  StorageWriteLimits,
   ListCommitsRequest,
   ReplaceHistoryRequest,
   RepoInspection,
   RootEntry,
   TreeEntry,
   ObservedRateLimit,
-} from "../forge-adapter";
+} from "../storage-adapter";
 import { isShareImageFileName, shareContentFiles } from "../share-files";
 import type { ShareContent, ShareHost, ShareLocator } from "../share-host";
 
-export interface GitHubAdapterOptions extends ForgeAdapterOptions {
+export interface GitHubAdapterOptions extends StorageAdapterOptions {
   readonly fetch?: typeof fetch;
   readonly now?: () => number;
 }
@@ -45,13 +45,13 @@ export interface GitHubAdapterOptions extends ForgeAdapterOptions {
 export function createGitHubAdapter(
   coordinates: Pick<RepoCoordinates, "owner" | "repo">,
   options: GitHubAdapterOptions,
-): ForgeAdapter {
+): StorageAdapter {
   return new GitHubAdapter(coordinates, options);
 }
 
 // Within GitHub's secondary limits for content-creating requests (80 per
 // minute, 500 per hour).
-export const GITHUB_WRITE_LIMITS: ForgeWriteLimits = {
+export const GITHUB_WRITE_LIMITS: StorageWriteLimits = {
   perMinute: 60,
   perHour: 400,
 };
@@ -165,7 +165,7 @@ function gistFiles(
   );
 }
 
-class GitHubAdapter implements ForgeAdapter {
+class GitHubAdapter implements StorageAdapter {
   readonly limits = GITHUB_WRITE_LIMITS;
   readonly shareHost: ShareHost = {
     maxImages: 20,
@@ -230,7 +230,7 @@ class GitHubAdapter implements ForgeAdapter {
     return this.rateLimit.current();
   }
 
-  private errorFor(response: Response): Promise<ForgeError> {
+  private errorFor(response: Response): Promise<StorageError> {
     return gitHubErrorFor(response, this.now);
   }
 
@@ -247,8 +247,8 @@ class GitHubAdapter implements ForgeAdapter {
     if (!response.ok) {
       const error = await this.errorFor(response);
       // Without the gist permission GitHub answers 403 or 404.
-      throw isForgeError(error, "NotFound")
-        ? new ForgeError("Forbidden", { status: error.status })
+      throw isStorageError(error, "NotFound")
+        ? new StorageError("Forbidden", { status: error.status })
         : error;
     }
     const body = (await response.json().catch(() => null)) as {
@@ -256,7 +256,7 @@ class GitHubAdapter implements ForgeAdapter {
     } | null;
     const gistId = body?.id;
     if (typeof gistId !== "string" || gistId === "") {
-      throw new ForgeError("Server", { status: response.status });
+      throw new StorageError("Server", { status: response.status });
     }
     return { provider: "github", gistId };
   }
@@ -266,7 +266,7 @@ class GitHubAdapter implements ForgeAdapter {
     content: ShareContent,
   ): Promise<void> {
     if (locator.provider !== "github") {
-      throw new ForgeError("Server");
+      throw new StorageError("Server");
     }
     this.report("updateShare");
     const url = `${API_BASE}/gists/${encodeURIComponent(locator.gistId)}`;
@@ -291,7 +291,7 @@ class GitHubAdapter implements ForgeAdapter {
 
   private async deleteShare(locator: ShareLocator): Promise<void> {
     if (locator.provider !== "github") {
-      throw new ForgeError("Server");
+      throw new StorageError("Server");
     }
     this.report("deleteShare");
     const response = await this.send(
@@ -426,7 +426,7 @@ class GitHubAdapter implements ForgeAdapter {
       return memo.head;
     }
     if (response.status === 404 || response.status === 409) {
-      throw new ForgeError("NotFound", { status: response.status });
+      throw new StorageError("NotFound", { status: response.status });
     }
     if (!response.ok) {
       throw await this.errorFor(response);
@@ -452,7 +452,7 @@ class GitHubAdapter implements ForgeAdapter {
       tree: readonly { path: string; type: string; sha: string }[];
     };
     if (treeBody.truncated) {
-      throw new ForgeError("TreeTruncated", { status: treeResponse.status });
+      throw new StorageError("TreeTruncated", { status: treeResponse.status });
     }
 
     const entries: TreeEntry[] = treeBody.tree
@@ -475,7 +475,7 @@ class GitHubAdapter implements ForgeAdapter {
 
     const response = await this.send(`/git/blobs/${sha}`, { method: "GET" });
     if (response.status === 404 || response.status === 409) {
-      throw new ForgeError("NotFound", { status: response.status });
+      throw new StorageError("NotFound", { status: response.status });
     }
     if (!response.ok) {
       throw await this.errorFor(response);
@@ -487,7 +487,7 @@ class GitHubAdapter implements ForgeAdapter {
   async readBlobBytes(sha: string): Promise<Uint8Array> {
     const response = await this.send(`/git/blobs/${sha}`, { method: "GET" });
     if (response.status === 404 || response.status === 409) {
-      throw new ForgeError("NotFound", { status: response.status });
+      throw new StorageError("NotFound", { status: response.status });
     }
     if (!response.ok) {
       throw await this.errorFor(response);
@@ -519,7 +519,7 @@ class GitHubAdapter implements ForgeAdapter {
   ): Promise<{ items: CommitSummary[]; links: Map<string, string> }> {
     const response = await this.send(pathOrUrl, { method: "GET" });
     if ([404, 409, 422].includes(response.status)) {
-      throw new ForgeError("NotFound", { status: response.status });
+      throw new StorageError("NotFound", { status: response.status });
     }
     if (!response.ok) {
       throw await this.errorFor(response);
@@ -619,7 +619,7 @@ class GitHubAdapter implements ForgeAdapter {
       commitSha = await this.createCommitObject(request);
     } catch (error) {
       // Only the ref update below touches main.
-      throw isForgeError(error) ? withMainUnchanged(error) : error;
+      throw isStorageError(error) ? withMainUnchanged(error) : error;
     }
 
     return this.updateMain(commitSha, {
@@ -638,7 +638,7 @@ class GitHubAdapter implements ForgeAdapter {
       commitSha = await this.createRootCommit(request);
       if ((await this.getHead()) !== request.head) return { kind: "stale" };
     } catch (error) {
-      throw isForgeError(error) ? withMainUnchanged(error) : error;
+      throw isStorageError(error) ? withMainUnchanged(error) : error;
     }
 
     return this.updateMain(commitSha, {
@@ -660,7 +660,7 @@ class GitHubAdapter implements ForgeAdapter {
         body: { sha, force: options.force },
       });
     } catch (error) {
-      if (!isForgeError(error, "Network")) throw error;
+      if (!isStorageError(error, "Network")) throw error;
       return this.settleRefUpdate(options.expected, sha, error);
     }
     if (options.staleOn422 && response.status === 422) {
@@ -681,7 +681,7 @@ class GitHubAdapter implements ForgeAdapter {
       method: "GET",
     });
     if (response.status === 404 || response.status === 409) {
-      throw new ForgeError("NotFound", { status: response.status });
+      throw new StorageError("NotFound", { status: response.status });
     }
     if (!response.ok) {
       throw await this.errorFor(response);
@@ -747,7 +747,7 @@ class GitHubAdapter implements ForgeAdapter {
   private async settleRefUpdate(
     parent: string,
     commitSha: string,
-    error: ForgeError,
+    error: StorageError,
   ): Promise<CommitResult> {
     let head: string;
     try {

@@ -238,7 +238,7 @@
   } from "../../share/share-index";
   import { sharedVersionShas } from "../../history/shared-versions";
   import { formatShareLink, shareLinkBase } from "../../share/share-link";
-  import type { ForgeId } from "../../forge/repo-coordinates";
+  import type { ProviderId } from "../../forge/repo-coordinates";
   import TrashDialog from "../trash/TrashDialog.svelte";
   import {
     DELETE_PERMANENTLY_MESSAGE,
@@ -281,14 +281,14 @@
     contentIndexer: ContentIndexer;
     repoLabel: string;
     repoUrl: string;
-    forgeName: string;
+    providerName: string;
     passphraseChange: PassphraseChange;
     noteHistory: NoteHistory;
     imageSource: ImageSource;
     readImage: ReadImagePayload;
     shareService: ShareService;
     shareAutoUpdater: ShareAutoUpdater;
-    forgeId: ForgeId;
+    providerId: ProviderId;
     noteDatesResolver: NoteDatesResolver;
     keyring: Keyring;
     repoKey: string;
@@ -321,14 +321,14 @@
     contentIndexer,
     repoLabel,
     repoUrl,
-    forgeName,
+    providerName,
     passphraseChange,
     noteHistory,
     imageSource,
     readImage,
     shareService,
     shareAutoUpdater,
-    forgeId,
+    providerId,
     noteDatesResolver,
     keyring,
     repoKey,
@@ -1737,7 +1737,7 @@
       });
       failureReport = state;
       if (action.kind === "show") {
-        showRefreshError(describeSyncError(action.error, forgeName));
+        showRefreshError(describeSyncError(action.error, providerName));
       } else if (action.kind === "clear") {
         clearToast("refresh");
       }
@@ -1752,7 +1752,7 @@
       const { state, action } = startupRefreshFailureReport(engine.getState());
       failureReport = state;
       if (action.kind === "show") {
-        showRefreshError(describeSyncError(action.error, forgeName));
+        showRefreshError(describeSyncError(action.error, providerName));
       }
     });
     return () => {
@@ -1788,7 +1788,7 @@
       return true;
     }
     failureReport = manualRefreshFailureState(error);
-    showRefreshError(describeSyncError(error, forgeName));
+    showRefreshError(describeSyncError(error, providerName));
     return false;
   }
 
@@ -1840,7 +1840,7 @@
   });
 
   function handleEnableAtomic(): Promise<string | null> {
-    return enableAtomicCommits({ engine, forgeName });
+    return enableAtomicCommits({ engine, providerName });
   }
 
   async function handleImportFiles(files: readonly File[]): Promise<void> {
@@ -1911,7 +1911,7 @@
     if (!images.ok) return { kind: "error", message: images.message };
     const { prepared } = images;
     const { outcome, plan } = await commitImport(
-      { engine, forgeName },
+      { engine, providerName },
       { destination, entries: prepared.entries, policy, images: prepared.images },
     );
     if (plan !== null) {
@@ -1958,7 +1958,7 @@
     destination: ImportDestination,
   ): Promise<void> {
     const { outcome, plan } = await commitImport(
-      { engine, forgeName },
+      { engine, providerName },
       { destination, entries, policy: "rename" },
     );
     if (plan !== null) {
@@ -1975,7 +1975,7 @@
       showToast(
         "import",
         "error",
-        describeAtomicSetup(forgeName, outcome.canConfigure),
+        describeAtomicSetup(providerName, outcome.canConfigure),
         outcome.canConfigure
           ? {
               action: {
@@ -2233,7 +2233,7 @@
     updatingShareId = entry.id;
     try {
       const result = await shareService.updateShare(entry.id);
-      const { tone, text } = describeShareUpdate(result, forgeId);
+      const { tone, text } = describeShareUpdate(result, providerId);
       showToast("share", tone, text);
     } finally {
       updatingShareId = null;
@@ -2253,7 +2253,7 @@
         showToast(
           "share",
           "error",
-          describeAutoUpdateFailure(shareRowTitle(entry).title, failure.error, forgeId),
+          describeAutoUpdateFailure(shareRowTitle(entry).title, failure.error, providerId),
         );
       }
     });
@@ -2264,7 +2264,7 @@
     new Map(
       [...autoUpdaterState.failures].map(([id, { error }]) => [
         id,
-        messageText(describeShareError(error, forgeId)),
+        messageText(describeShareError(error, providerId)),
       ]),
     ),
   );
@@ -2274,14 +2274,14 @@
     if (result.ok) {
       showToast("share", "success", autoUpdate ? AUTO_UPDATE_ON_TEXT : AUTO_UPDATE_OFF_TEXT);
     } else {
-      showToast("share", "error", messageText(describeShareError(result.error, forgeId)));
+      showToast("share", "error", messageText(describeShareError(result.error, providerId)));
     }
   }
 
   function validateShareLabel(input: string): string | null {
     return normalizeShareLabel(input).ok
       ? null
-      : messageText(describeShareError({ kind: "labelTooLong" }, forgeId));
+      : messageText(describeShareError({ kind: "labelTooLong" }, providerId));
   }
 
   function handleRenameShareSubmit(raw: string): void {
@@ -2289,7 +2289,7 @@
     const { entry } = renameShare;
     const result = shareService.setShareLabel(entry.id, raw);
     if (result.ok) renameShare = null;
-    else renameShare = { entry, error: messageText(describeShareError(result.error, forgeId)) };
+    else renameShare = { entry, error: messageText(describeShareError(result.error, providerId)) };
   }
 
   async function handleRevokeConfirm(): Promise<void> {
@@ -2298,7 +2298,7 @@
     revokeEntry = null;
     const result = await shareService.revokeShare(id);
     if (result.ok) showToast("share", "success", LINK_REVOKED_TEXT);
-    else showToast("share", "error", messageText(describeShareError(result.error, forgeId)));
+    else showToast("share", "error", messageText(describeShareError(result.error, providerId)));
   }
 
   function openTrash(): void {
@@ -2372,7 +2372,7 @@
       {
         engine,
         revokeShares: (target) => shareService.revokeShares(target),
-        forgeId,
+        providerId,
         onRevoking: (shareCount) => {
           dialog = { ...current, shareCount, revoking: true, error: null };
         },
@@ -2525,7 +2525,7 @@
     {/if}
     {#if tree === null && engineState.refresh.lastError !== null}
       <p role="alert" class="alert-error">
-        {describeSyncError(engineState.refresh.lastError, forgeName)}
+        {describeSyncError(engineState.refresh.lastError, providerName)}
       </p>
     {/if}
     <NoteTree
@@ -2717,7 +2717,7 @@
     <NotePane
       bind:this={notePane}
       {engine}
-      {forgeName}
+      {providerName}
       {imageSource}
       imageInsertion={imageInsertionConfig}
       openNote={engineState.openNote}
@@ -2822,7 +2822,7 @@
     fileName={importDialog.fileName}
     contents={importDialog.contents}
     {tree}
-    {forgeName}
+    {providerName}
     onEnableAtomic={handleEnableAtomic}
     onImport={handleImport}
     returnFocusTo={importDialog.opener}
@@ -2834,7 +2834,7 @@
 
 {#if atomicBlockedOpen && engineState.atomicBlocked !== null}
   <AtomicBlockedDialog
-    {forgeName}
+    {providerName}
     canConfigure={engineState.atomicBlocked.canConfigure}
     onEnable={handleEnableAtomic}
     onSaveWithoutAtomic={() => engine.saveImportWithoutAtomic()}
@@ -2845,7 +2845,7 @@
 {#if searchOpen}
   <SearchPalette
     indexer={contentIndexer}
-    {forgeName}
+    {providerName}
     recent={recentPaths}
     onOpen={openSearchResult}
     onClose={closeSearch}
@@ -2895,7 +2895,7 @@
 
 {#if changePassphraseOpen}
   <ChangePassphraseDialog
-    {forgeName}
+    {providerName}
     repositoryLabel={repoLabel}
     change={passphraseChange}
     onChanged={onPassphraseChanged}
@@ -2913,7 +2913,7 @@
     current={historyCurrent}
     currentName={noteName(historyDialog.path)}
     sharedShas={historySharedShas}
-    {forgeName}
+    {providerName}
     conflicted={openConflicted}
     canSave={engineState.stopped === null && !engineState.suspended}
     onRestore={handleHistoryRestore}
@@ -2930,7 +2930,7 @@
     shares={engineState.shares}
     {tree}
     {linkBase}
-    {forgeId}
+    {providerId}
     {shareService}
     onCopyLink={(entry) =>
       void copyShareText(
@@ -2978,7 +2978,7 @@
   <SharedVersionDialog
     entry={sharedVersionEntry}
     {noteHistory}
-    {forgeName}
+    {providerName}
     noteFont={settings.noteFont}
     {imageSource}
     onClose={() => (sharedVersionEntry = null)}

@@ -1,8 +1,8 @@
 import type {
-  ForgeAdapter,
-  ForgeAdapterOptions,
-} from "./forge-adapter";
-import type { ForgeId, RepoCoordinates } from "./repo-coordinates";
+  StorageAdapter,
+  StorageAdapterOptions,
+} from "./storage-adapter";
+import type { ProviderId, RepoCoordinates } from "./repo-coordinates";
 
 export interface RepositorySummary {
   readonly coordinates: RepoCoordinates;
@@ -10,17 +10,17 @@ export interface RepositorySummary {
   readonly private: boolean;
 }
 
-export interface ForgeProvider {
-  readonly id: ForgeId;
+export interface StorageProvider {
+  readonly id: ProviderId;
   readonly name: string;
   /** Short sentence telling the user which token to create. */
   readonly accessTokenHint?: string;
   accessTokenCreationUrl(now: Date): string;
   repositoryCreationUrl(): string;
-  /** Throws ForgeError. */
+  /** Throws StorageError. */
   listRepositories(accessToken: string): Promise<RepositorySummary[]>;
   createAdapter(
     coordinates: RepoCoordinates,
-    options: ForgeAdapterOptions,
-  ): ForgeAdapter;
+    options: StorageAdapterOptions,
+  ): StorageAdapter;
 }

@@ -4,16 +4,16 @@ import type {
   ContractSeed,
   ContractShareOperation,
   ContractSubject,
-  ForgeContractHarness,
+  StorageAdapterContractHarness,
   InjectedFailure,
-} from "../contract/forge-adapter-contract";
+} from "../contract/storage-adapter-contract";
 import {
-  describeForgeAdapterContract,
+  describeStorageAdapterContract,
   inMemorySubjectHooks,
   toMockFailure,
-} from "../contract/forge-adapter-contract";
+} from "../contract/storage-adapter-contract";
 import { seedCommits } from "../fake/in-memory-git-repo";
-import type { ContentCreatingRequest } from "../forge-adapter";
+import type { ContentCreatingRequest } from "../storage-adapter";
 import { createGitHubAdapter } from "./github-adapter";
 import { MockGitHubRepo } from "./testing/mock-github-server";
 import { useMswServer } from "../fake/msw-test-server";
@@ -130,7 +130,7 @@ function buildSubject(mock: MockGitHubRepo): ContractSubject {
   return subject;
 }
 
-const harness: ForgeContractHarness = {
+const harness: StorageAdapterContractHarness = {
   async readShare(subject, locator) {
     if (locator.provider !== "github") throw new Error("unexpected provider");
     return mocks.get(subject)?.gistFiles(locator.gistId) ?? null;
@@ -159,4 +159,4 @@ const harness: ForgeContractHarness = {
   },
 };
 
-describeForgeAdapterContract("GitHubAdapter", harness);
+describeStorageAdapterContract("GitHubAdapter", harness);

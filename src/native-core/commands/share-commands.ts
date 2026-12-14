@@ -38,7 +38,7 @@ export function createShareCommands(context: {
     return current;
   }
 
-  const forgeOf = (owner: NativeRunningApp) => owner.session.coordinates.forge;
+  const providerOf = (owner: NativeRunningApp) => owner.session.coordinates.forge;
 
   return {
     async "share.form"(params): Promise<Result<"share.form">> {
@@ -78,7 +78,7 @@ export function createShareCommands(context: {
       return {
         outcome: {
           kind: "error",
-          parts: [...describeShareError(result.error, forgeOf(owner))],
+          parts: [...describeShareError(result.error, providerOf(owner))],
         },
       };
     },
@@ -91,7 +91,7 @@ export function createShareCommands(context: {
       try {
         const result = await owner.services.shareService.updateShare(id);
         if (app.current() === owner) {
-          const { tone, text } = describeShareUpdate(result, forgeOf(owner));
+          const { tone, text } = describeShareUpdate(result, providerOf(owner));
           notices.show(owner, "share", tone, text);
         }
       } finally {
@@ -122,7 +122,7 @@ export function createShareCommands(context: {
           owner,
           "share",
           "error",
-          messageText(describeShareError(result.error, forgeOf(owner))),
+          messageText(describeShareError(result.error, providerOf(owner))),
         );
       }
       return {};
@@ -139,7 +139,7 @@ export function createShareCommands(context: {
           : {
               kind: "error",
               message: messageText(
-                describeShareError(result.error, forgeOf(owner)),
+                describeShareError(result.error, providerOf(owner)),
               ),
             },
       };
@@ -157,7 +157,7 @@ export function createShareCommands(context: {
           owner,
           "share",
           "error",
-          messageText(describeShareError(result.error, forgeOf(owner))),
+          messageText(describeShareError(result.error, providerOf(owner))),
         );
       }
       return {};
@@ -174,7 +174,7 @@ export function createShareCommands(context: {
           outcome: {
             kind: "message",
             message: messageText(
-              describeShareError({ kind: "shareGone" }, forgeOf(owner)),
+              describeShareError({ kind: "shareGone" }, providerOf(owner)),
             ),
           },
         };
@@ -183,7 +183,7 @@ export function createShareCommands(context: {
         outcome: await readSharedVersion(
           {
             noteHistory: owner.services.noteHistory,
-            forgeName: app.activeForgeName(),
+            providerName: app.activeProviderName(),
           },
           entry,
         ),

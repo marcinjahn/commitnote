@@ -2,13 +2,13 @@ import type { NotePath } from "../changes/change";
 import type { Keyring } from "../crypto/keyring";
 import { decryptName, encryptPath } from "../crypto/name-cipher";
 import { decryptNote, NoteDecryptionError } from "../crypto/note-cipher";
-import { isForgeError } from "../forge/errors";
+import { isStorageError } from "../forge/errors";
 import type {
   CommitSummary,
-  ForgeAdapter,
+  StorageAdapter,
   TreeEntry,
-} from "../forge/forge-adapter";
-import { mapForgeError, type SyncError } from "../sync/sync-engine";
+} from "../forge/storage-adapter";
+import { mapStorageError, type SyncError } from "../sync/sync-engine";
 import { createChainStep, lastSegment, type VersionEvent } from "./chain-step";
 import { Lru } from "./lru";
 
@@ -86,14 +86,14 @@ export interface NoteHistory {
 
 export interface NoteHistoryDeps {
   readonly adapter: Pick<
-    ForgeAdapter,
+    StorageAdapter,
     "listCommits" | "readFileAt" | "listTree"
   >;
   readonly keyring: Keyring;
 }
 
 function toSyncError(error: unknown): SyncError {
-  if (isForgeError(error)) return mapForgeError(error);
+  if (isStorageError(error)) return mapStorageError(error);
   console.error(
     "Reading note history failed",
     error instanceof Error ? error.name : typeof error,
