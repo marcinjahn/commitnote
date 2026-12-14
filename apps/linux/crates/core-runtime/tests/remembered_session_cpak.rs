@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use commitnote_core_api::Secret;
-use commitnote_core_api::shapes::ForgeKind;
+use commitnote_core_api::shapes::ProviderId;
 use commitnote_core_runtime::services::remembered_session::open_remembered_session_store_with;
 use commitnote_core_runtime::services::{
     RememberedSessionRecord, RememberedSessionStore, RepoCoordinates,
@@ -93,7 +93,7 @@ fn record(token: &str) -> RememberedSessionRecord {
     RememberedSessionRecord {
         repo_url: "https://github.com/test/notes".to_owned(),
         coordinates: RepoCoordinates {
-            forge: ForgeKind::Github,
+            provider: ProviderId::Github,
             owner: "test".to_owned(),
             repo: "notes".to_owned(),
         },
@@ -166,7 +166,7 @@ fn requests_carry_the_item_attributes_and_the_record() {
         value,
         json!({
             "repoUrl": "https://github.com/test/notes",
-            "coordinates": {"forge": "github", "owner": "test", "repo": "notes"},
+            "coordinates": {"provider": "github", "owner": "test", "repo": "notes"},
             "accessToken": "token",
             "keys": {
                 "contentKey": key(1),

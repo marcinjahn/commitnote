@@ -9,7 +9,7 @@ use std::time::Duration;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use commitnote_core_api::Secret;
-use commitnote_core_api::shapes::ForgeKind;
+use commitnote_core_api::shapes::ProviderId;
 use futures_util::FutureExt;
 use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
@@ -61,7 +61,7 @@ struct SessionOut<'a> {
 
 #[derive(Serialize)]
 struct CoordinatesOut<'a> {
-    forge: ForgeKind,
+    provider: ProviderId,
     owner: &'a str,
     repo: &'a str,
 }
@@ -87,7 +87,8 @@ struct SessionIn {
 #[derive(Deserialize, Zeroize, ZeroizeOnDrop)]
 struct CoordinatesIn {
     #[zeroize(skip)]
-    forge: ForgeKind,
+    #[serde(alias = "forge")]
+    provider: ProviderId,
     owner: String,
     repo: String,
 }
@@ -110,7 +111,7 @@ fn encode_record(record: &RememberedSessionRecord) -> Option<Zeroizing<Vec<u8>>>
     let out = SessionOut {
         repo_url: &record.repo_url,
         coordinates: CoordinatesOut {
-            forge: record.coordinates.forge,
+            provider: record.coordinates.provider,
             owner: &record.coordinates.owner,
             repo: &record.coordinates.repo,
         },
@@ -142,7 +143,7 @@ fn decode_record(bytes: &[u8]) -> Option<RememberedSessionRecord> {
     Some(RememberedSessionRecord {
         repo_url: std::mem::take(&mut stored.repo_url),
         coordinates: RepoCoordinates {
-            forge: stored.coordinates.forge,
+            provider: stored.coordinates.provider,
             owner: std::mem::take(&mut stored.coordinates.owner),
             repo: std::mem::take(&mut stored.coordinates.repo),
         },

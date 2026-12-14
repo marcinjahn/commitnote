@@ -122,7 +122,7 @@ fn core_round_trip(h: &Harness) -> Result<(), String> {
     h.run(
         "the core to answer",
         h.model()?
-            .testing_send("forges.list", serde_json::json!({})),
+            .testing_send("providers.list", serde_json::json!({})),
     )?
     .map(|_| ())
     .map_err(|error| error.message)

@@ -7,8 +7,8 @@ use libadwaita as adw;
 
 use super::open_uri;
 use super::text::{
-    CHECKING_MESSAGE, FOREIGN_HINT_PHRASE, forge_id, linked_markup, preferred_forge_index,
-    progress_message,
+    CHECKING_MESSAGE, FOREIGN_HINT_PHRASE, linked_markup, preferred_provider_index,
+    progress_message, provider_id,
 };
 use crate::model::{AppModel, UnusableOutcome};
 
@@ -112,12 +112,15 @@ impl UnusableRepositoryPage {
     }
 
     fn creation_url(&self, model: &AppModel) -> String {
-        let forges = model.forges();
-        let ids: Vec<&str> = forges.iter().map(|forge| forge_id(forge.id)).collect();
+        let providers = model.providers();
+        let ids: Vec<&str> = providers
+            .iter()
+            .map(|provider| provider_id(provider.id))
+            .collect();
         let draft = model.login_draft();
-        let last_forge = model.last_repository().map(|(_, forge)| forge);
-        preferred_forge_index(&ids, [draft.forge.as_deref(), last_forge.as_deref()])
-            .map(|index| forges[index].repository_creation_url.clone())
+        let last_provider = model.last_repository().map(|(_, provider)| provider);
+        preferred_provider_index(&ids, [draft.provider.as_deref(), last_provider.as_deref()])
+            .map(|index| providers[index].repository_creation_url.clone())
             .unwrap_or_default()
     }
 

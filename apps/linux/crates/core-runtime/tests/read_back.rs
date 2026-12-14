@@ -22,7 +22,7 @@ use commitnote_core_api::fake::{
     FakeExpectedSampleNotesParams, FakeExportRepo, FakeExportRepoParams, FakeRemoteEdit,
     FakeRemoteEditParams, FakeSaveNote, FakeSaveNoteParams,
 };
-use commitnote_core_api::shapes::{ForgeKind, OpenNote, TreeNode};
+use commitnote_core_api::shapes::{OpenNote, ProviderId, TreeNode};
 use commitnote_core_api::{CoreEvent, Secret};
 use commitnote_core_runtime::services::StagedInputs;
 use commitnote_core_runtime::{CoreRuntime, HostImageCodec, HostServices, SharedStagedInputs};
@@ -91,7 +91,7 @@ fn paths(parts: &[&str]) -> Vec<String> {
 async fn inspect(runtime: &CoreRuntime, repo: &str) -> LoginInspectRepositoryResult {
     let listing = runtime
         .request::<LoginListRepositories>(LoginListRepositoriesParams {
-            forge: ForgeKind::Github,
+            provider: ProviderId::Github,
             access_token: access_token(),
         })
         .await
@@ -104,7 +104,7 @@ async fn inspect(runtime: &CoreRuntime, repo: &str) -> LoginInspectRepositoryRes
         .expect("the repository is listed");
     runtime
         .request::<LoginInspectRepository>(LoginInspectRepositoryParams {
-            forge: ForgeKind::Github,
+            provider: ProviderId::Github,
             access_token: access_token(),
             repository_url: repository.url.clone(),
         })

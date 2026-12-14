@@ -1,4 +1,4 @@
-use commitnote_core_api::shapes::ForgeKind;
+use commitnote_core_api::shapes::ProviderId;
 
 use crate::model::TokenError;
 
@@ -9,23 +9,23 @@ pub const NEW_REPOSITORY_NOTE: &str = "No notes repo yet? Create an empty privat
 pub const NEW_REPOSITORY_PHRASE: &str = "Create an empty private repository";
 pub const FOREIGN_HINT_PHRASE: &str = "create an empty private repository";
 
-pub fn forge_id(forge: ForgeKind) -> &'static str {
-    match forge {
-        ForgeKind::Github => "github",
-        ForgeKind::Gitlab => "gitlab",
+pub fn provider_id(provider: ProviderId) -> &'static str {
+    match provider {
+        ProviderId::Github => "github",
+        ProviderId::Gitlab => "gitlab",
     }
 }
 
-pub fn token_link_text(forge_name: &str) -> String {
+pub fn token_link_text(provider_name: &str) -> String {
     format!(
-        "Create a token on {forge_name} with these settings filled in, then choose the repository there."
+        "Create a token on {provider_name} with these settings filled in, then choose the repository there."
     )
 }
 
-pub fn token_error_text(error: &TokenError, forge_name: &str) -> String {
+pub fn token_error_text(error: &TokenError, provider_name: &str) -> String {
     match error {
         TokenError::NoRepositories => format!(
-            "This access token has no access to any repository. Edit it on {forge_name} and add your notes repository."
+            "This access token has no access to any repository. Edit it on {provider_name} and add your notes repository."
         ),
         TokenError::Message(message) => message.clone(),
     }
@@ -45,7 +45,7 @@ pub fn progress_message(message: Option<String>, fallback: &str) -> String {
         .unwrap_or_else(|| fallback.to_owned())
 }
 
-pub fn preferred_forge_index(ids: &[&str], candidates: [Option<&str>; 2]) -> Option<usize> {
+pub fn preferred_provider_index(ids: &[&str], candidates: [Option<&str>; 2]) -> Option<usize> {
     candidates
         .into_iter()
         .flatten()
@@ -53,12 +53,12 @@ pub fn preferred_forge_index(ids: &[&str], candidates: [Option<&str>; 2]) -> Opt
 }
 
 pub fn draft_token<'a>(
-    draft_forge: Option<&str>,
+    draft_provider: Option<&str>,
     draft_token: Option<&'a str>,
-    forge: &str,
+    provider: &str,
 ) -> &'a str {
-    match (draft_forge, draft_token) {
-        (Some(draft_forge), Some(token)) if draft_forge == forge => token,
+    match (draft_provider, draft_token) {
+        (Some(draft_provider), Some(token)) if draft_provider == provider => token,
         _ => "",
     }
 }
@@ -170,7 +170,7 @@ mod tests {
     }
 
     #[test]
-    fn no_repositories_names_the_forge() {
+    fn no_repositories_names_the_provider() {
         assert_eq!(
             token_error_text(&TokenError::NoRepositories, "GitLab"),
             "This access token has no access to any repository. Edit it on GitLab and add your notes repository."
@@ -207,23 +207,26 @@ mod tests {
     }
 
     #[test]
-    fn forge_preference_follows_the_candidate_order() {
+    fn provider_preference_follows_the_candidate_order() {
         let ids = ["github", "gitlab"];
         assert_eq!(
-            preferred_forge_index(&ids, [Some("gitlab"), Some("github")]),
+            preferred_provider_index(&ids, [Some("gitlab"), Some("github")]),
             Some(1)
         );
-        assert_eq!(preferred_forge_index(&ids, [None, Some("gitlab")]), Some(1));
         assert_eq!(
-            preferred_forge_index(&ids, [Some("bitbucket"), Some("gitlab")]),
+            preferred_provider_index(&ids, [None, Some("gitlab")]),
             Some(1)
         );
-        assert_eq!(preferred_forge_index(&ids, [None, None]), None);
-        assert_eq!(preferred_forge_index(&[], [Some("github"), None]), None);
+        assert_eq!(
+            preferred_provider_index(&ids, [Some("bitbucket"), Some("gitlab")]),
+            Some(1)
+        );
+        assert_eq!(preferred_provider_index(&ids, [None, None]), None);
+        assert_eq!(preferred_provider_index(&[], [Some("github"), None]), None);
     }
 
     #[test]
-    fn the_draft_token_applies_only_to_its_own_forge() {
+    fn the_draft_token_applies_only_to_its_own_provider() {
         assert_eq!(draft_token(Some("github"), Some("t"), "github"), "t");
         assert_eq!(draft_token(Some("github"), Some("t"), "gitlab"), "");
         assert_eq!(draft_token(Some("github"), None, "github"), "");
@@ -231,9 +234,9 @@ mod tests {
     }
 
     #[test]
-    fn forge_ids_match_the_model() {
-        assert_eq!(forge_id(ForgeKind::Github), "github");
-        assert_eq!(forge_id(ForgeKind::Gitlab), "gitlab");
+    fn provider_ids_match_the_model() {
+        assert_eq!(provider_id(ProviderId::Github), "github");
+        assert_eq!(provider_id(ProviderId::Gitlab), "gitlab");
     }
 
     #[test]

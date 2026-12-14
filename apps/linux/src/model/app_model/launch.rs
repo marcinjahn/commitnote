@@ -170,7 +170,7 @@ mod tests {
     use std::rc::Rc;
 
     use commitnote_core_api::Secret;
-    use commitnote_core_api::commands::{ForgesList, ForgesListParams};
+    use commitnote_core_api::commands::{ProvidersList, ProvidersListParams};
 
     use super::super::LogOutResult;
     use super::super::tests::{NOTES_URL, PASSPHRASE, Session, fake_bundle, run};
@@ -222,7 +222,7 @@ mod tests {
     async fn core_round_trip(session: &Session) {
         session
             .model
-            .request::<ForgesList>(ForgesListParams {})
+            .request::<ProvidersList>(ProvidersListParams {})
             .await
             .expect("the core answers");
     }

@@ -10,23 +10,22 @@ use commitnote_core_api::commands::{
     ConflictResolution, ConflictResolve, ConflictResolveParams, DeviceName, DeviceNameParams,
     DraftCommitName, DraftCommitNameParams, DraftContent, DraftContentParams, DraftLeave,
     DraftLeaveParams, DraftStart, DraftStartParams, EarlyDraftHandOff, EarlyDraftHandOffParams,
-    EarlyDraftOutcome, FlushOutcome, ForgesList, ForgesListParams, HistoryView, LifecycleSetOnline,
-    LifecycleSetOnlineParams, LifecycleSetVisible, LifecycleSetVisibleParams, LoginInitialize,
-    LoginInspectRepository, LoginInspectRepositoryParams, LoginInspectRepositoryResult,
-    LoginLastRepository, LoginLastRepositoryParams, LoginListRepositories,
-    LoginListRepositoriesParams, LoginUnlock, NameCommitOutcome, NoteDraft, NoteDraftOutcome,
-    NoteEdit, NoteEditParams, NoteOpen, NoteOpenParams, NoteRename, NoteRenameParams,
-    NoticeIdParams, NoticesDismiss, NoticesPerform, PassphraseParams, PassphraseStrengthCheck,
-    PassphraseStrengthParams, SessionLogout, SessionLogoutParams, SessionLogoutResult,
-    SessionResume, SessionResumeParams, SessionResumeResult, SyncFlush, SyncFlushParams,
-    SyncRefresh, SyncRefreshParams, SyncRetry, SyncRetryParams, TreeGet, TreeGetParams,
-    TreeGetResult,
+    EarlyDraftOutcome, FlushOutcome, HistoryView, LifecycleSetOnline, LifecycleSetOnlineParams,
+    LifecycleSetVisible, LifecycleSetVisibleParams, LoginInitialize, LoginInspectRepository,
+    LoginInspectRepositoryParams, LoginInspectRepositoryResult, LoginLastRepository,
+    LoginLastRepositoryParams, LoginListRepositories, LoginListRepositoriesParams, LoginUnlock,
+    NameCommitOutcome, NoteDraft, NoteDraftOutcome, NoteEdit, NoteEditParams, NoteOpen,
+    NoteOpenParams, NoteRename, NoteRenameParams, NoticeIdParams, NoticesDismiss, NoticesPerform,
+    PassphraseParams, PassphraseStrengthCheck, PassphraseStrengthParams, ProvidersList,
+    ProvidersListParams, SessionLogout, SessionLogoutParams, SessionLogoutResult, SessionResume,
+    SessionResumeParams, SessionResumeResult, SyncFlush, SyncFlushParams, SyncRefresh,
+    SyncRefreshParams, SyncRetry, SyncRetryParams, TreeGet, TreeGetParams, TreeGetResult,
 };
 use commitnote_core_api::events::{
     NoteChanged, Notice, SharesChanged, SyncStateChanged, TreeChanged,
 };
 use commitnote_core_api::shapes::{
-    ColorTag, ForgeKind, ForgeView, LogoutOutcome, NoticeAction, OpenNote, PassphraseStrength,
+    ColorTag, LogoutOutcome, NoticeAction, OpenNote, PassphraseStrength, ProviderId, ProviderView,
     RemoteTextEdit, RepositoryView, TagOptionView, TreeNode,
 };
 use commitnote_core_api::{Command, CoreError, CoreErrorKind, CoreEvent, Secret};
@@ -255,7 +254,7 @@ pub enum UnlockError {
 
 #[derive(Debug, Clone, Default)]
 pub struct LoginDraft {
-    pub forge: Option<String>,
+    pub provider: Option<String>,
     pub token: Option<Secret>,
 }
 
@@ -270,7 +269,7 @@ pub struct NoticeView {
 #[derive(Default)]
 struct State {
     route: Route,
-    forges: Vec<ForgeView>,
+    providers: Vec<ProviderView>,
     last_repository: Option<(String, String)>,
     device_name: Option<String>,
     draft: LoginDraft,
@@ -447,8 +446,8 @@ impl AppModel {
         self.state().route.clone()
     }
 
-    pub fn forges(&self) -> Vec<ForgeView> {
-        self.state().forges.clone()
+    pub fn providers(&self) -> Vec<ProviderView> {
+        self.state().providers.clone()
     }
 
     pub fn last_repository(&self) -> Option<(String, String)> {
@@ -463,9 +462,9 @@ impl AppModel {
         self.state().draft.clone()
     }
 
-    pub fn set_login_draft(&self, forge: &str, token: Secret) {
+    pub fn set_login_draft(&self, provider: &str, token: Secret) {
         self.state_mut().draft = LoginDraft {
-            forge: Some(forge.to_owned()),
+            provider: Some(provider.to_owned()),
             token: Some(token),
         };
     }
@@ -716,14 +715,14 @@ impl AppModel {
         self.connect_string_signal("toast", f)
     }
 
-    pub async fn submit_token(&self, forge: &str, token: Secret) -> Result<(), TokenError> {
-        self.set_login_draft(forge, token.clone());
-        let Some(forge) = parse_forge(forge) else {
+    pub async fn submit_token(&self, provider: &str, token: Secret) -> Result<(), TokenError> {
+        self.set_login_draft(provider, token.clone());
+        let Some(provider) = parse_provider(provider) else {
             return Err(TokenError::Message(GENERIC_ERROR_MESSAGE.to_owned()));
         };
         let result = self
             .request::<LoginListRepositories>(LoginListRepositoriesParams {
-                forge,
+                provider,
                 access_token: token,
             })
             .await;
@@ -1585,21 +1584,23 @@ impl AppModel {
     }
 
     async fn load_login_context(&self) {
-        let (forges, last_repository, device_name) = futures_util::join!(
-            self.request::<ForgesList>(ForgesListParams {}),
+        let (providers, last_repository, device_name) = futures_util::join!(
+            self.request::<ProvidersList>(ProvidersListParams {}),
             self.request::<LoginLastRepository>(LoginLastRepositoryParams {}),
             self.request::<DeviceName>(DeviceNameParams {}),
         );
         let mut state = self.state_mut();
-        match forges {
-            Ok(result) => state.forges = result.forges,
-            Err(error) => warn("could not list forges", &error),
+        match providers {
+            Ok(result) => state.providers = result.providers,
+            Err(error) => warn("could not list providers", &error),
         }
         match last_repository {
             Ok(result) => {
-                state.last_repository = result
-                    .repo_url
-                    .zip(result.forge.map(|forge| forge_id(forge).to_owned()));
+                state.last_repository = result.repo_url.zip(
+                    result
+                        .provider
+                        .map(|provider| provider_id(provider).to_owned()),
+                );
             }
             Err(error) => warn("could not read the last repository", &error),
         }
@@ -1607,32 +1608,32 @@ impl AppModel {
             Ok(result) => state.device_name = Some(result.name),
             Err(error) => warn("could not read the device name", &error),
         }
-        if state.draft.forge.is_none() {
-            state.draft.forge = state
+        if state.draft.provider.is_none() {
+            state.draft.provider = state
                 .last_repository
                 .as_ref()
-                .map(|(_, forge)| forge.clone());
+                .map(|(_, provider)| provider.clone());
         }
     }
 
     async fn inspect(&self) {
-        let (forge, access_token, repository_url) = {
+        let (provider, access_token, repository_url) = {
             let state = self.state();
             (
-                state.draft.forge.as_deref().and_then(parse_forge),
+                state.draft.provider.as_deref().and_then(parse_provider),
                 state.draft.token.clone(),
                 state.repository_url.clone(),
             )
         };
-        let (Some(forge), Some(access_token), Some(repository_url)) =
-            (forge, access_token, repository_url)
+        let (Some(provider), Some(access_token), Some(repository_url)) =
+            (provider, access_token, repository_url)
         else {
             self.set_route(Route::Token);
             return;
         };
         let result = self
             .request::<LoginInspectRepository>(LoginInspectRepositoryParams {
-                forge,
+                provider,
                 access_token,
                 repository_url: repository_url.clone(),
             })
@@ -2001,11 +2002,11 @@ impl AppModel {
             let previous = std::mem::take(&mut *state);
             *state = State {
                 route: previous.route,
-                forges: previous.forges,
+                providers: previous.providers,
                 last_repository: previous.last_repository,
                 device_name: previous.device_name,
                 draft: LoginDraft {
-                    forge: previous.draft.forge,
+                    provider: previous.draft.provider,
                     token: None,
                 },
                 note_switch: previous.note_switch + 1,
@@ -2429,18 +2430,18 @@ fn logout_result(result: Result<SessionLogoutResult, RequestError>) -> Result<()
     }
 }
 
-fn parse_forge(forge: &str) -> Option<ForgeKind> {
-    match forge {
-        "github" => Some(ForgeKind::Github),
-        "gitlab" => Some(ForgeKind::Gitlab),
+fn parse_provider(provider: &str) -> Option<ProviderId> {
+    match provider {
+        "github" => Some(ProviderId::Github),
+        "gitlab" => Some(ProviderId::Gitlab),
         _ => None,
     }
 }
 
-fn forge_id(forge: ForgeKind) -> &'static str {
-    match forge {
-        ForgeKind::Github => "github",
-        ForgeKind::Gitlab => "gitlab",
+fn provider_id(provider: ProviderId) -> &'static str {
+    match provider {
+        ProviderId::Github => "github",
+        ProviderId::Gitlab => "gitlab",
     }
 }
 
@@ -2711,7 +2712,10 @@ mod tests {
                 })
                 .await;
             assert!(session.model.tree().is_none());
-            assert_eq!(session.model.login_draft().forge.as_deref(), Some("github"));
+            assert_eq!(
+                session.model.login_draft().provider.as_deref(),
+                Some("github")
+            );
         });
     }
 

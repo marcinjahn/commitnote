@@ -197,7 +197,7 @@ mod tests {
     };
     use crate::error::CoreErrorKind;
     use crate::secret::Secret;
-    use crate::shapes::ForgeKind;
+    use crate::shapes::ProviderId;
 
     #[test]
     fn request_encodes_with_object_params() {
@@ -236,7 +236,7 @@ mod tests {
     #[test]
     fn command_json_has_the_same_content_whatever_the_field_order() {
         let params = LoginListRepositoriesParams {
-            forge: ForgeKind::Github,
+            provider: ProviderId::Github,
             access_token: Secret::new("token"),
         };
         let typed = Request::command_json::<LoginListRepositories>(9, &params).unwrap();

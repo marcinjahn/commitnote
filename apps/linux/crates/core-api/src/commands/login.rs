@@ -3,28 +3,28 @@ use serde::{Deserialize, Serialize};
 use crate::error::CoreError;
 use crate::secret::Secret;
 use crate::shapes::{
-    ForgeKind, ForgeView, LoggedIn, PassphraseStrength, RepositoryListing, RepositoryView,
+    LoggedIn, PassphraseStrength, ProviderId, ProviderView, RepositoryListing, RepositoryView,
 };
 
-empty_shape!(ForgesListParams, LoginLastRepositoryParams);
+empty_shape!(ProvidersListParams, LoginLastRepositoryParams);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ForgesListResult {
-    pub forges: Vec<ForgeView>,
+pub struct ProvidersListResult {
+    pub providers: Vec<ProviderView>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LoginLastRepositoryResult {
     pub repo_url: Option<String>,
-    pub forge: Option<ForgeKind>,
+    pub provider: Option<ProviderId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LoginListRepositoriesParams {
-    pub forge: ForgeKind,
+    pub provider: ProviderId,
     pub access_token: Secret,
 }
 
@@ -37,7 +37,7 @@ pub struct LoginListRepositoriesResult {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LoginInspectRepositoryParams {
-    pub forge: ForgeKind,
+    pub provider: ProviderId,
     pub access_token: Secret,
     pub repository_url: String,
 }
@@ -85,10 +85,10 @@ pub struct PassphraseStrengthParams {
 pub type PassphraseStrengthResult = PassphraseStrength;
 
 command!(
-    ForgesList,
-    "forges.list",
-    ForgesListParams,
-    ForgesListResult
+    ProvidersList,
+    "providers.list",
+    ProvidersListParams,
+    ProvidersListResult
 );
 command!(
     LoginLastRepository,

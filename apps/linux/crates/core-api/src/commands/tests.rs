@@ -48,7 +48,7 @@ const REPOSITORY_JSON: &str = r#"{"label":"sample/notes","url":"https://example.
 #[test]
 fn empty_params_encode_as_empty_objects() {
     let empty = json!({});
-    assert_eq!(params_json::<ForgesList>(&ForgesListParams {}), empty);
+    assert_eq!(params_json::<ProvidersList>(&ProvidersListParams {}), empty);
     assert_eq!(
         params_json::<LoginLastRepository>(&LoginLastRepositoryParams {}),
         empty
@@ -71,7 +71,7 @@ fn empty_params_encode_as_empty_objects() {
 #[test]
 fn every_command_has_a_distinct_name() {
     let names = [
-        ForgesList::NAME,
+        ProvidersList::NAME,
         LoginLastRepository::NAME,
         LoginListRepositories::NAME,
         LoginInspectRepository::NAME,
@@ -164,18 +164,18 @@ fn params_use_camel_case_wire_names() {
     );
     assert_eq!(
         round_trip(&LoginListRepositoriesParams {
-            forge: ForgeKind::Github,
+            provider: ProviderId::Github,
             access_token: "tok".into(),
         }),
-        json!({"forge":"github","accessToken":"tok"})
+        json!({"provider":"github","accessToken":"tok"})
     );
     assert_eq!(
         round_trip(&LoginInspectRepositoryParams {
-            forge: ForgeKind::Gitlab,
+            provider: ProviderId::Gitlab,
             access_token: "tok".into(),
             repository_url: "https://example.test/a/b".into(),
         }),
-        json!({"forge":"gitlab","accessToken":"tok","repositoryUrl":"https://example.test/a/b"})
+        json!({"provider":"gitlab","accessToken":"tok","repositoryUrl":"https://example.test/a/b"})
     );
     assert_eq!(
         round_trip(&LoginUnlockParams {
@@ -249,7 +249,7 @@ fn setting_keys_use_their_wire_names() {
 #[test]
 fn secrets_stay_out_of_debug_output() {
     let params = LoginInspectRepositoryParams {
-        forge: ForgeKind::Github,
+        provider: ProviderId::Github,
         access_token: "ghp_secret".into(),
         repository_url: "https://example.test/a/b".into(),
     };
@@ -261,29 +261,29 @@ fn secrets_stay_out_of_debug_output() {
 }
 
 #[test]
-fn forges_and_repository_results() {
-    let forges = decode::<ForgesList>(
-        r#"{"forges":[{"id":"github","name":"GitHub","accessTokenHint":"hint",
+fn providers_and_repository_results() {
+    let providers = decode::<ProvidersList>(
+        r#"{"providers":[{"id":"github","name":"GitHub","accessTokenHint":"hint",
         "accessTokenCreationUrl":"https://a.test/token","repositoryCreationUrl":"https://a.test/new"}]}"#,
     );
-    assert_eq!(forges.forges.len(), 1);
-    assert_eq!(forges.forges[0].id, ForgeKind::Github);
+    assert_eq!(providers.providers.len(), 1);
+    assert_eq!(providers.providers[0].id, ProviderId::Github);
     assert_eq!(
-        forges.forges[0].access_token_creation_url,
+        providers.providers[0].access_token_creation_url,
         "https://a.test/token"
     );
     assert_eq!(
-        forges.forges[0].repository_creation_url,
+        providers.providers[0].repository_creation_url,
         "https://a.test/new"
     );
 
     let last =
-        decode::<LoginLastRepository>(r#"{"repoUrl":"https://a.test/x/y","forge":"gitlab"}"#);
+        decode::<LoginLastRepository>(r#"{"repoUrl":"https://a.test/x/y","provider":"gitlab"}"#);
     assert_eq!(last.repo_url.as_deref(), Some("https://a.test/x/y"));
-    assert_eq!(last.forge, Some(ForgeKind::Gitlab));
-    let none = decode::<LoginLastRepository>(r#"{"repoUrl":null,"forge":null}"#);
+    assert_eq!(last.provider, Some(ProviderId::Gitlab));
+    let none = decode::<LoginLastRepository>(r#"{"repoUrl":null,"provider":null}"#);
     assert_eq!(none.repo_url, None);
-    assert_eq!(none.forge, None);
+    assert_eq!(none.provider, None);
 
     let listed = decode::<LoginListRepositories>(
         r#"{"repositories":[{"url":"u","label":"a/b","private":false}]}"#,

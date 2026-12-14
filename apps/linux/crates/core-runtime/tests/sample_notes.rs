@@ -10,7 +10,7 @@ use commitnote_core_api::commands::{
     NoteOpenParams, SessionLogout, SessionLogoutParams, TreeGet, TreeGetParams,
 };
 use commitnote_core_api::fake::{FakeExpectedSampleNotes, FakeExpectedSampleNotesParams};
-use commitnote_core_api::shapes::{ForgeKind, OpenNote, TreeNode};
+use commitnote_core_api::shapes::{OpenNote, ProviderId, TreeNode};
 use commitnote_core_runtime::{CoreRuntime, HostServices, RuntimeConfig};
 use serde_json::json;
 
@@ -43,7 +43,7 @@ fn log_in(runtime: &CoreRuntime, repo: &str, passphrase: &str) -> Vec<TreeNode> 
     block_on(async {
         let listing = runtime
             .request::<LoginListRepositories>(LoginListRepositoriesParams {
-                forge: ForgeKind::Github,
+                provider: ProviderId::Github,
                 access_token: access_token(),
             })
             .await
@@ -56,7 +56,7 @@ fn log_in(runtime: &CoreRuntime, repo: &str, passphrase: &str) -> Vec<TreeNode> 
             .expect("the repository is listed");
         let inspection = runtime
             .request::<LoginInspectRepository>(LoginInspectRepositoryParams {
-                forge: ForgeKind::Github,
+                provider: ProviderId::Github,
                 access_token: access_token(),
                 repository_url: repository.url.clone(),
             })

@@ -15,7 +15,7 @@ pub enum ColorTag {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum ForgeKind {
+pub enum ProviderId {
     Github,
     Gitlab,
 }
@@ -106,8 +106,8 @@ pub struct RepositoryListing {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ForgeView {
-    pub id: ForgeKind,
+pub struct ProviderView {
+    pub id: ProviderId,
     pub name: String,
     pub access_token_hint: String,
     pub access_token_creation_url: String,

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use commitnote_core_api::Secret;
-use commitnote_core_api::shapes::ForgeKind;
+use commitnote_core_api::shapes::ProviderId;
 use commitnote_crypto::{KeyAlgorithm, KeyStore};
 use futures_channel::oneshot;
 use javascriptcore6 as jsc;
@@ -443,18 +443,18 @@ fn clear_timeout(host: &Rc<Host>, arguments: &[jsc::Value]) -> HostResult {
     Ok(host.undefined())
 }
 
-fn forge_kind(name: &str) -> Result<ForgeKind, HostError> {
+fn provider_id(name: &str) -> Result<ProviderId, HostError> {
     match name {
-        "github" => Ok(ForgeKind::Github),
-        "gitlab" => Ok(ForgeKind::Gitlab),
-        _ => Err(HostError::new("Unknown forge")),
+        "github" => Ok(ProviderId::Github),
+        "gitlab" => Ok(ProviderId::Gitlab),
+        _ => Err(HostError::new("Unknown provider")),
     }
 }
 
-fn forge_name(forge: ForgeKind) -> &'static str {
-    match forge {
-        ForgeKind::Github => "github",
-        ForgeKind::Gitlab => "gitlab",
+fn provider_name(provider: ProviderId) -> &'static str {
+    match provider {
+        ProviderId::Github => "github",
+        ProviderId::Gitlab => "gitlab",
     }
 }
 
@@ -465,7 +465,7 @@ fn save_remembered_session(host: &Rc<Host>, arguments: &[jsc::Value]) -> HostRes
     let coordinates = js::object_arg(js::property(&record, "coordinates").as_ref())?;
     let keys = js::object_arg(js::property(&record, "keys").as_ref())?;
     let repo_url = text(&record, "repoUrl")?;
-    let forge = forge_kind(&text(&coordinates, "forge")?)?;
+    let provider = provider_id(&text(&coordinates, "provider")?)?;
     let owner = text(&coordinates, "owner")?;
     let repo = text(&coordinates, "repo")?;
     let access_token = Secret::new(text(&record, "accessToken")?);
@@ -487,7 +487,11 @@ fn save_remembered_session(host: &Rc<Host>, arguments: &[jsc::Value]) -> HostRes
     };
     let record = RememberedSessionRecord {
         repo_url,
-        coordinates: RepoCoordinates { forge, owner, repo },
+        coordinates: RepoCoordinates {
+            provider,
+            owner,
+            repo,
+        },
         access_token,
         content_key,
         name_key,
@@ -530,7 +534,10 @@ fn load_remembered_session(host: &Rc<Host>, _arguments: &[jsc::Value]) -> HostRe
                         js::object(
                             &host.context,
                             &[
-                                ("forge", host.string(forge_name(record.coordinates.forge))),
+                                (
+                                    "provider",
+                                    host.string(provider_name(record.coordinates.provider)),
+                                ),
                                 ("owner", host.string(&record.coordinates.owner)),
                                 ("repo", host.string(&record.coordinates.repo)),
                             ],

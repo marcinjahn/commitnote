@@ -11,7 +11,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use commitnote_core_api::Secret;
-use commitnote_core_api::shapes::ForgeKind;
+use commitnote_core_api::shapes::ProviderId;
 use futures_util::future::{BoxFuture, LocalBoxFuture};
 use zeroize::Zeroizing;
 
@@ -82,7 +82,7 @@ pub type HttpFactory = Box<dyn FnOnce() -> Rc<dyn Http> + Send>;
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct RepoCoordinates {
-    pub forge: ForgeKind,
+    pub provider: ProviderId,
     pub owner: String,
     pub repo: String,
 }

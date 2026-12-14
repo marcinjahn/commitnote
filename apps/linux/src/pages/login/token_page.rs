@@ -3,15 +3,15 @@ use std::cell::{Cell, OnceCell, RefCell};
 use adw::prelude::*;
 use adw::subclass::prelude::*;
 use commitnote_core_api::Secret;
-use commitnote_core_api::shapes::ForgeView;
+use commitnote_core_api::shapes::ProviderView;
 use gtk4::{self as gtk, glib};
 use libadwaita as adw;
 
 use super::open_uri;
 use super::text::{
     BLANK_TOKEN_MESSAGE, LISTING_MESSAGE, NEW_REPOSITORY_NOTE, NEW_REPOSITORY_PHRASE, draft_token,
-    forge_id, is_blank, linked_markup, preferred_forge_index, progress_message, token_error_text,
-    token_link_text,
+    is_blank, linked_markup, preferred_provider_index, progress_message, provider_id,
+    token_error_text, token_link_text,
 };
 use crate::a11y;
 use crate::config;
@@ -25,15 +25,15 @@ mod imp {
     #[template(resource = "/io/github/marcinjahn/commitnote/ui/token-page.ui")]
     pub struct TokenPage {
         pub(super) model: OnceCell<AppModel>,
-        pub(super) forges: RefCell<Vec<ForgeView>>,
+        pub(super) providers: RefCell<Vec<ProviderView>>,
         pub(super) busy: Cell<bool>,
         pub(super) loading_handler: RefCell<Option<glib::SignalHandlerId>>,
         #[template_child]
         pub(super) app_icon: TemplateChild<gtk::Image>,
         #[template_child]
-        pub(super) forge_group: TemplateChild<adw::PreferencesGroup>,
+        pub(super) provider_group: TemplateChild<adw::PreferencesGroup>,
         #[template_child]
-        pub(super) forge_toggle: TemplateChild<adw::ToggleGroup>,
+        pub(super) provider_toggle: TemplateChild<adw::ToggleGroup>,
         #[template_child]
         pub(super) token_group: TemplateChild<adw::PreferencesGroup>,
         #[template_child]
@@ -110,42 +110,46 @@ impl TokenPage {
         imp.app_icon
             .set_icon_name(Some(&format!("{}-symbolic", config::APP_ID)));
 
-        let forges = model.forges();
-        for forge in &forges {
+        let providers = model.providers();
+        for provider in &providers {
             let toggle = adw::Toggle::builder()
-                .name(forge_id(forge.id))
-                .label(forge.name.as_str())
+                .name(provider_id(provider.id))
+                .label(provider.name.as_str())
                 .build();
-            imp.forge_toggle.add(toggle);
+            imp.provider_toggle.add(toggle);
         }
-        imp.forge_group.set_visible(forges.len() > 1);
+        imp.provider_group.set_visible(providers.len() > 1);
 
-        let ids: Vec<&str> = forges.iter().map(|forge| forge_id(forge.id)).collect();
+        let ids: Vec<&str> = providers
+            .iter()
+            .map(|provider| provider_id(provider.id))
+            .collect();
         let draft = model.login_draft();
-        let last_forge = model.last_repository().map(|(_, forge)| forge);
-        let index = preferred_forge_index(&ids, [last_forge.as_deref(), draft.forge.as_deref()])
-            .unwrap_or(0);
+        let last_provider = model.last_repository().map(|(_, provider)| provider);
+        let index =
+            preferred_provider_index(&ids, [last_provider.as_deref(), draft.provider.as_deref()])
+                .unwrap_or(0);
         if let Some(&id) = ids.get(index) {
-            imp.forge_toggle.set_active_name(Some(id));
+            imp.provider_toggle.set_active_name(Some(id));
             let token = draft_token(
-                draft.forge.as_deref(),
+                draft.provider.as_deref(),
                 draft.token.as_ref().map(Secret::expose),
                 id,
             );
             set_secret_text(&*imp.token_row, token);
         }
-        imp.forges.replace(forges);
-        self.show_forge_details();
+        imp.providers.replace(providers);
+        self.show_provider_details();
     }
 
     fn connect_signals(&self) {
         let imp = self.imp();
 
-        imp.forge_toggle.connect_active_name_notify({
+        imp.provider_toggle.connect_active_name_notify({
             let page = self.downgrade();
             move |_| {
                 if let Some(page) = page.upgrade() {
-                    page.forge_changed();
+                    page.provider_changed();
                 }
             }
         });
@@ -203,56 +207,58 @@ impl TokenPage {
         });
     }
 
-    fn selected_forge(&self) -> Option<ForgeView> {
+    fn selected_provider(&self) -> Option<ProviderView> {
         let imp = self.imp();
-        let active = imp.forge_toggle.active_name()?;
-        imp.forges
+        let active = imp.provider_toggle.active_name()?;
+        imp.providers
             .borrow()
             .iter()
-            .find(|forge| forge_id(forge.id) == active)
+            .find(|provider| provider_id(provider.id) == active)
             .cloned()
     }
 
-    fn show_forge_details(&self) {
+    fn show_provider_details(&self) {
         let imp = self.imp();
-        let forge = self.selected_forge();
-        imp.token_link.set_visible(forge.is_some());
-        imp.repository_note.set_visible(forge.is_some());
-        let Some(forge) = forge else {
+        let provider = self.selected_provider();
+        imp.token_link.set_visible(provider.is_some());
+        imp.repository_note.set_visible(provider.is_some());
+        let Some(provider) = provider else {
             imp.token_group.set_description(None);
             return;
         };
         imp.token_group
-            .set_description(Some(&glib::markup_escape_text(&forge.access_token_hint)));
-        let link_text = token_link_text(&forge.name);
+            .set_description(Some(&glib::markup_escape_text(&provider.access_token_hint)));
+        let link_text = token_link_text(&provider.name);
         imp.token_link.set_markup(&linked_markup(
             &link_text,
             &link_text,
-            &forge.access_token_creation_url,
+            &provider.access_token_creation_url,
         ));
         imp.repository_note.set_markup(&linked_markup(
             NEW_REPOSITORY_NOTE,
             NEW_REPOSITORY_PHRASE,
-            &forge.repository_creation_url,
+            &provider.repository_creation_url,
         ));
     }
 
-    fn forge_changed(&self) {
+    fn provider_changed(&self) {
         let imp = self.imp();
         self.clear_error();
-        self.show_forge_details();
+        self.show_provider_details();
         imp.token_row.set_text("");
-        if let Some(forge) = self.selected_forge() {
+        if let Some(provider) = self.selected_provider() {
             self.model()
-                .set_login_draft(forge_id(forge.id), Secret::new(""));
+                .set_login_draft(provider_id(provider.id), Secret::new(""));
         }
     }
 
     fn token_edited(&self) {
         self.clear_error();
-        if let Some(forge) = self.selected_forge() {
-            self.model()
-                .set_login_draft(forge_id(forge.id), secret_text(&*self.imp().token_row));
+        if let Some(provider) = self.selected_provider() {
+            self.model().set_login_draft(
+                provider_id(provider.id),
+                secret_text(&*self.imp().token_row),
+            );
         }
     }
 
@@ -283,7 +289,7 @@ impl TokenPage {
         imp.busy.set(busy);
         imp.token_row.set_sensitive(!busy);
         imp.continue_button.set_sensitive(!busy);
-        imp.forge_toggle.set_sensitive(!busy);
+        imp.provider_toggle.set_sensitive(!busy);
         imp.progress_box.set_visible(busy);
         if busy {
             self.refresh_progress();
@@ -301,7 +307,7 @@ impl TokenPage {
             imp.token_row.grab_focus();
             return;
         }
-        let Some(forge) = self.selected_forge() else {
+        let Some(provider) = self.selected_provider() else {
             self.show_error(GENERIC_ERROR_MESSAGE);
             return;
         };
@@ -310,13 +316,13 @@ impl TokenPage {
         let model = self.model();
         let page = self.downgrade();
         glib::spawn_future_local(async move {
-            let result = model.submit_token(forge_id(forge.id), token).await;
+            let result = model.submit_token(provider_id(provider.id), token).await;
             let Some(page) = page.upgrade() else {
                 return;
             };
             page.set_busy(false);
             if let Err(error) = result {
-                page.show_error(&token_error_text(&error, &forge.name));
+                page.show_error(&token_error_text(&error, &provider.name));
                 page.imp().token_row.grab_focus();
             }
         });

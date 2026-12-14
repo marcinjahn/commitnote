@@ -7,7 +7,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use commitnote_core_api::Secret;
-use commitnote_core_api::shapes::ForgeKind;
+use commitnote_core_api::shapes::ProviderId;
 use commitnote_core_runtime::services::remembered_session::open_remembered_session_store;
 use commitnote_core_runtime::services::{
     RememberedSessionRecord, RememberedSessionStore, RepoCoordinates,
@@ -101,7 +101,7 @@ fn remembered_session_unresponsive_service() {
     block_on(store.save(RememberedSessionRecord {
         repo_url: "https://github.com/test/notes".to_owned(),
         coordinates: RepoCoordinates {
-            forge: ForgeKind::Github,
+            provider: ProviderId::Github,
             owner: "test".to_owned(),
             repo: "notes".to_owned(),
         },

@@ -43,7 +43,7 @@ fn typed_commands_are_declared_in_typescript() {
     let source = ts_names::api_source();
     let declared = ts_names::names_in(&source, "CORE_COMMAND_NAMES");
     let typed = [
-        ForgesList::NAME,
+        ProvidersList::NAME,
         LoginLastRepository::NAME,
         LoginListRepositories::NAME,
         LoginInspectRepository::NAME,

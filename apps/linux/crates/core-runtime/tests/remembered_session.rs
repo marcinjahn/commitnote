@@ -11,7 +11,7 @@ use commitnote_core_api::commands::{
     SessionLogoutParams, SessionResume, SessionResumeParams, SessionResumeResult, TreeGet,
     TreeGetParams,
 };
-use commitnote_core_api::shapes::{ForgeKind, LogoutOutcome, TreeNode};
+use commitnote_core_api::shapes::{LogoutOutcome, ProviderId, TreeNode};
 use commitnote_core_api::{CoreEvent, Secret};
 use commitnote_core_runtime::services::remembered_session::{
     HostRememberedSession, open_remembered_session_store,
@@ -35,7 +35,7 @@ fn record(token: &str) -> RememberedSessionRecord {
     RememberedSessionRecord {
         repo_url: "https://github.com/test/notes".to_owned(),
         coordinates: RepoCoordinates {
-            forge: ForgeKind::Github,
+            provider: ProviderId::Github,
             owner: "test".to_owned(),
             repo: "notes".to_owned(),
         },
@@ -122,7 +122,7 @@ fn item_holds_the_documented_secret_and_attributes() {
         json,
         json!({
             "repoUrl": "https://github.com/test/notes",
-            "coordinates": {"forge": "github", "owner": "test", "repo": "notes"},
+            "coordinates": {"provider": "github", "owner": "test", "repo": "notes"},
             "accessToken": "token",
             "keys": {
                 "contentKey": key(1),
@@ -132,6 +132,40 @@ fn item_holds_the_documented_secret_and_attributes() {
             },
         })
     );
+
+    block_on(store.clear()).unwrap();
+}
+
+#[test]
+fn secret_stored_under_the_old_forge_field_still_resumes() {
+    let id = app_id("legacy-shape");
+    let key = |byte: u8| STANDARD.encode([byte; 32]);
+    let legacy = json!({
+        "repoUrl": "https://github.com/test/notes",
+        "coordinates": {"forge": "github", "owner": "test", "repo": "notes"},
+        "accessToken": "token",
+        "keys": {
+            "contentKey": key(1),
+            "nameKey": key(2),
+            "nameIvKey": key(3),
+            "keyCheckKey": key(4),
+        },
+    });
+    block_on(async {
+        let keyring = oo7::Keyring::new().await.expect("keyring");
+        keyring
+            .create_item(
+                ITEM_LABEL,
+                &[("application", id.as_str()), ("kind", "remembered-session")],
+                oo7::Secret::text(legacy.to_string()),
+                true,
+            )
+            .await
+            .expect("store the legacy secret");
+    });
+
+    let store = open_keyring_store(&id);
+    assert_same(&block_on(store.load()).unwrap().unwrap(), &record("token"));
 
     block_on(store.clear()).unwrap();
 }
@@ -196,7 +230,7 @@ fn log_in(runtime: &CoreRuntime) {
     let token = Secret::new("any-token");
     let listing = block_on(
         runtime.request::<LoginListRepositories>(LoginListRepositoriesParams {
-            forge: ForgeKind::Github,
+            provider: ProviderId::Github,
             access_token: token.clone(),
         }),
     )
@@ -208,7 +242,7 @@ fn log_in(runtime: &CoreRuntime) {
         .expect("the sample repository is listed");
     block_on(
         runtime.request::<LoginInspectRepository>(LoginInspectRepositoryParams {
-            forge: ForgeKind::Github,
+            provider: ProviderId::Github,
             access_token: token,
             repository_url: repository.url.clone(),
         }),

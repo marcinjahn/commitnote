@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use commitnote_core_api::commands::{
-    ForgesList, ForgesListParams, SessionLogout, SessionLogoutParams,
+    ProvidersList, ProvidersListParams, SessionLogout, SessionLogoutParams,
 };
 use commitnote_core_api::fake::{FakeTimerProbe, FakeTimerProbeParams};
 use commitnote_core_api::shapes::SessionEndReason;
@@ -71,12 +71,13 @@ const PROBE_START: &str = r#"
 "#;
 
 #[test]
-fn production_bundle_answers_forges_list() {
+fn production_bundle_answers_providers_list() {
     let runtime = start_bundle(core_bundle()).expect("the core starts");
 
-    let result = block_on(runtime.request::<ForgesList>(ForgesListParams {})).expect("forges.list");
+    let result =
+        block_on(runtime.request::<ProvidersList>(ProvidersListParams {})).expect("providers.list");
 
-    assert!(!result.forges.is_empty());
+    assert!(!result.providers.is_empty());
 }
 
 #[test]
@@ -184,7 +185,7 @@ fn stop_fails_pending_requests_and_is_idempotent() {
 
     assert_eq!(block_on(pending).err(), Some(RequestError::Stopped));
     assert_eq!(
-        block_on(runtime.send("forges.list", json!({}))).err(),
+        block_on(runtime.send("providers.list", json!({}))).err(),
         Some(RequestError::Stopped)
     );
 }
