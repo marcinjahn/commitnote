@@ -14,13 +14,14 @@ use storage_core::quota::{
 };
 use worker::{Date, Response, SqlStorageValue};
 
-use super::rows::CountingSql;
-use super::{Failure, FileRow, RequestContext, commit_result, no_content};
+use super::{FileRow, RequestContext, commit_result};
+use crate::http::{Failure, checked_body, json_body, no_content};
 use crate::runtime_interop::transaction_sync;
+use crate::sql::CountingSql;
 
 /// Decodes and validates a creation request, before anything is stored for it.
 pub fn parse_create(ctx: &RequestContext<'_>) -> Result<CreateNotesRepoRequest, ErrorKind> {
-    let request: CreateNotesRepoRequest = ctx.json_body()?;
+    let request: CreateNotesRepoRequest = json_body(&ctx.body, ctx.config)?;
     validate_create(&request)?;
     Ok(request)
 }
@@ -68,7 +69,7 @@ pub fn create(
 pub fn put_blob(ctx: &RequestContext<'_>, blob_sha: &str) -> Result<Response, Failure> {
     let meta = ctx.authorized_meta()?;
     validate_blob_sha(blob_sha)?;
-    let data = ctx.checked_body()?;
+    let data = checked_body(&ctx.body, ctx.config)?;
     transaction_sync(ctx.state, || -> Result<(), Failure> {
         if blob_exists(ctx.sql, blob_sha)? {
             return Ok(());
@@ -90,7 +91,7 @@ pub fn put_blob(ctx: &RequestContext<'_>, blob_sha: &str) -> Result<Response, Fa
 
 pub fn commit(ctx: &RequestContext<'_>) -> Result<Response, Failure> {
     let meta = ctx.authorized_meta()?;
-    let request: CommitRequest = ctx.json_body()?;
+    let request: CommitRequest = json_body(&ctx.body, ctx.config)?;
     validate_commit(&request)?;
     let result = transaction_sync(ctx.state, || -> Result<CommitResult, Failure> {
         if request.parent != meta.head {
@@ -150,7 +151,7 @@ pub fn commit(ctx: &RequestContext<'_>) -> Result<Response, Failure> {
 /// recomputes `bytes_used` from every table, which also drops any drift.
 pub fn replace_history(ctx: &RequestContext<'_>) -> Result<Response, Failure> {
     let meta = ctx.authorized_meta()?;
-    let request: ReplaceHistoryRequest = ctx.json_body()?;
+    let request: ReplaceHistoryRequest = json_body(&ctx.body, ctx.config)?;
     validate_replace_history(&request)?;
     let result = transaction_sync(ctx.state, || -> Result<CommitResult, Failure> {
         if request.head != meta.head {

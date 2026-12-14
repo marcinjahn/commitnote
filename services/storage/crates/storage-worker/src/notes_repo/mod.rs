@@ -1,33 +1,24 @@
 mod reads;
-mod rows;
 mod schema;
 mod writes;
 
-use std::cell::Cell;
-
-use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
-use storage_core::api::{CommitResult, decode_json};
+use serde::Deserialize;
+use storage_core::api::CommitResult;
 use storage_core::auth::{parse_bearer, token_matches};
 use storage_core::config::Config;
-use storage_core::error::{ErrorKind, STALE_STATUS, retry_after_seconds};
-use storage_core::quota::check_body_length;
-use storage_core::runtime_error::classify;
-use worker::{Date, DurableObject, Env, Method, Request, Response, State, durable_object};
+use storage_core::error::{ErrorKind, STALE_STATUS};
+use worker::{DurableObject, Env, Method, Request, Response, State, durable_object};
 
+use crate::http::{AUTHORIZATION_HEADER, Failure, config, error_response, json, no_content};
+use crate::object_tables::ObjectTables;
 use crate::router::NotesRepoPath;
-use rows::CountingSql;
-
-const AUTHORIZATION_HEADER: &str = "Authorization";
-const CONTENT_TYPE_HEADER: &str = "Content-Type";
-const JSON_CONTENT_TYPE: &str = "application/json";
-const RETRY_AFTER_HEADER: &str = "Retry-After";
+use crate::sql::{self, CountingSql};
 
 #[durable_object]
 pub struct NotesRepo {
     state: State,
     env: Env,
-    tables_exist: Cell<bool>,
+    tables: ObjectTables,
 }
 
 impl DurableObject for NotesRepo {
@@ -35,13 +26,12 @@ impl DurableObject for NotesRepo {
         Self {
             state,
             env,
-            tables_exist: Cell::new(false),
+            tables: ObjectTables::new(schema::MARKER_TABLE, &schema::STATEMENTS),
         }
     }
 
     async fn fetch(&self, mut req: Request) -> worker::Result<Response> {
-        let Ok(config) = Config::from_lookup(|name| self.env.var(name).ok().map(|v| v.to_string()))
-        else {
+        let Ok(config) = config(&self.env) else {
             return error_response(ErrorKind::ServerError);
         };
         let sql = CountingSql::new(self.state.storage().sql());
@@ -49,7 +39,7 @@ impl DurableObject for NotesRepo {
             Ok(response) => response,
             Err(failure) => error_response(failure.kind())?,
         };
-        rows::report(&mut response, &sql, config.report_rows_written)?;
+        sql::report(&mut response, &sql, config.report_rows_written)?;
         Ok(response)
     }
 }
@@ -80,7 +70,7 @@ impl NotesRepo {
             authorization: req.headers().get(AUTHORIZATION_HEADER)?,
             body,
         };
-        if !matches!(route, Route::Create) && !self.tables_exist(sql)? {
+        if !matches!(route, Route::Create) && !self.tables.exists(sql)? {
             return Err(ErrorKind::NotFound.into());
         }
         match route {
@@ -93,7 +83,7 @@ impl NotesRepo {
             Route::File => reads::file(&ctx, &query),
             Route::Create => {
                 let request = writes::parse_create(&ctx)?;
-                self.create_tables(sql)?;
+                self.tables.create(sql)?;
                 writes::create(&ctx, &request)
             }
             Route::PutBlob(blob_sha) => writes::put_blob(&ctx, blob_sha),
@@ -104,29 +94,6 @@ impl NotesRepo {
                 no_content()
             }
         }
-    }
-
-    /// Whether this object has ever been created. Answering needs no write, so requests to a
-    /// notes repo that does not exist store nothing.
-    fn tables_exist(&self, sql: &CountingSql) -> worker::Result<bool> {
-        if !self.tables_exist.get() {
-            let found: Option<serde_json::Value> = sql.first(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
-                vec![schema::MARKER_TABLE.into()],
-            )?;
-            self.tables_exist.set(found.is_some());
-        }
-        Ok(self.tables_exist.get())
-    }
-
-    fn create_tables(&self, sql: &CountingSql) -> worker::Result<()> {
-        if !self.tables_exist.get() {
-            for statement in schema::STATEMENTS {
-                sql.execute(statement, Vec::new())?;
-            }
-            self.tables_exist.set(true);
-        }
-        Ok(())
     }
 }
 
@@ -227,47 +194,6 @@ impl RequestContext<'_> {
             Err(ErrorKind::Unauthorized.into())
         }
     }
-
-    fn checked_body(&self) -> Result<&[u8], ErrorKind> {
-        let length = u64::try_from(self.body.len()).map_err(|_| ErrorKind::TooLarge)?;
-        check_body_length(length, self.config)?;
-        Ok(&self.body)
-    }
-
-    fn json_body<T: DeserializeOwned>(&self) -> Result<T, ErrorKind> {
-        decode_json(self.checked_body()?)
-    }
-}
-
-/// Why a request was not served: a rejection with a known kind, or an error raised by the runtime.
-enum Failure {
-    Rejected(ErrorKind),
-    Runtime(worker::Error),
-}
-
-impl Failure {
-    fn kind(&self) -> ErrorKind {
-        match self {
-            Self::Rejected(kind) => *kind,
-            Self::Runtime(error) => classify(&error.to_string()),
-        }
-    }
-}
-
-impl From<ErrorKind> for Failure {
-    fn from(kind: ErrorKind) -> Self {
-        Self::Rejected(kind)
-    }
-}
-
-impl From<worker::Error> for Failure {
-    fn from(error: worker::Error) -> Self {
-        Self::Runtime(error)
-    }
-}
-
-fn json<T: Serialize>(value: &T, status: u16) -> Result<Response, Failure> {
-    Ok(Response::from_json(value)?.with_status(status))
 }
 
 fn commit_result(result: &CommitResult, ok_status: u16) -> Result<Response, Failure> {
@@ -276,19 +202,4 @@ fn commit_result(result: &CommitResult, ok_status: u16) -> Result<Response, Fail
         CommitResult::Stale => STALE_STATUS,
     };
     json(result, status)
-}
-
-fn no_content() -> Result<Response, Failure> {
-    Ok(Response::empty()?.with_status(204))
-}
-
-fn error_response(kind: ErrorKind) -> worker::Result<Response> {
-    let mut response = Response::ok(kind.body())?.with_status(kind.status());
-    let headers = response.headers_mut();
-    headers.set(CONTENT_TYPE_HEADER, JSON_CONTENT_TYPE)?;
-    if kind == ErrorKind::ServiceLimitReached {
-        let retry_after = retry_after_seconds(Date::now().as_millis());
-        headers.set(RETRY_AFTER_HEADER, &retry_after.to_string())?;
-    }
-    Ok(response)
 }
