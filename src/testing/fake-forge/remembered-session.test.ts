@@ -34,11 +34,11 @@ describe("rememberFixtureSession", () => {
   it.each([
     {
       repoUrl: "https://github.com/sample/notes",
-      coordinates: { forge: "github", owner: "sample", repo: "notes" },
+      coordinates: { provider: "github", owner: "sample", repo: "notes" },
     },
     {
       repoUrl: "https://fakelab.test/team/notes",
-      coordinates: { forge: "gitlab", owner: "team", repo: "notes" },
+      coordinates: { provider: "gitlab", owner: "team", repo: "notes" },
     },
   ])(
     "remembers a session for $repoUrl that resumes",

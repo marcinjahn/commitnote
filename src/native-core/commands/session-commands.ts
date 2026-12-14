@@ -52,7 +52,7 @@ export function createSessionCommands(context: {
           emit("loadingProgress", { step, message: describeLoginStep(step) });
         },
         onSessionLoaded: async (session) => {
-          loaded.providerId = session.coordinates.forge;
+          loaded.providerId = session.coordinates.provider;
         },
         ...(fromCache
           ? {

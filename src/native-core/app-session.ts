@@ -178,7 +178,7 @@ export function createAppSession(options: {
       const adapter = adapterFactoryFor(resolved)(coordinates, {
         ...adapterOptions,
         onContentCreatingRequest: (request) => {
-          rateBudgetFor(coordinates.forge, adapter).record();
+          rateBudgetFor(coordinates.provider, adapter).record();
           adapterOptions.onContentCreatingRequest?.(request);
         },
       });
@@ -276,7 +276,7 @@ export function createAppSession(options: {
     async start(input) {
       if (disposed) return;
       await stop({ clearBlobCache: false });
-      activeProviderId = input.session.coordinates.forge;
+      activeProviderId = input.session.coordinates.provider;
       const app = await startApp(deps, {
         session: input.session,
         adapter: input.adapter,
@@ -296,7 +296,7 @@ export function createAppSession(options: {
     async startFromCache(input) {
       if (disposed) return false;
       await stop({ clearBlobCache: false });
-      activeProviderId = input.session.coordinates.forge;
+      activeProviderId = input.session.coordinates.provider;
       const app = await startAppFromCache(deps, {
         session: input.session,
         adapter: input.adapter,

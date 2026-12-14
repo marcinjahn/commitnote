@@ -78,7 +78,7 @@ describe("native core requests", () => {
   it("answers a request without params with invalidParams", async () => {
     const response = await sendRaw(
       startCore(),
-      JSON.stringify({ id: 900, command: "forges.list" }),
+      JSON.stringify({ id: 900, command: "providers.list" }),
       900,
     );
     expect(response).toMatchObject({
@@ -89,7 +89,7 @@ describe("native core requests", () => {
 
   it("answers wrongly typed params with invalidParams", async () => {
     const response = await send(startCore(), "login.listRepositories", {
-      forge: "bitbucket",
+      provider: "bitbucket",
       accessToken: TOKEN,
     });
     expect(response).toMatchObject({
@@ -119,7 +119,7 @@ describe("native core requests", () => {
 
   it("posts exactly one response per request", async () => {
     const core = startCore();
-    const response = await send(core, "forges.list");
+    const response = await send(core, "providers.list");
     await call(core, "login.lastRepository");
     expect(responsesTo(response.id)).toHaveLength(1);
   });
@@ -127,20 +127,20 @@ describe("native core requests", () => {
   it("ignores requests after stop", async () => {
     const core = startCore();
     core.stop();
-    core.send(JSON.stringify({ id: 901, command: "forges.list", params: {} }));
+    core.send(JSON.stringify({ id: 901, command: "providers.list", params: {} }));
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(host.posted).toEqual([]);
   });
 });
 
 describe("login commands", () => {
-  it("lists the forges with their token hints and creation URLs", async () => {
+  it("lists the providers with their token hints and creation URLs", async () => {
     const withoutHint: StorageProviderRegistry = {
       ...registry,
       gitlab: { ...registry.gitlab, accessTokenHint: undefined },
     };
-    const { forges } = await call(startCore(withoutHint), "forges.list");
-    expect(forges).toEqual([
+    const { providers } = await call(startCore(withoutHint), "providers.list");
+    expect(providers).toEqual([
       expect.objectContaining({
         id: "github",
         name: "GitHub",
@@ -154,12 +154,12 @@ describe("login commands", () => {
         repositoryCreationUrl: "https://fakelab.test/projects/new",
       },
     ]);
-    expect(forges[0].accessTokenCreationUrl).toContain("2026-10-01");
+    expect(providers[0].accessTokenCreationUrl).toContain("2026-10-01");
   });
 
   it("lists repositories and reports progress", async () => {
     const { repositories } = await call(startCore(), "login.listRepositories", {
-      forge: "github",
+      provider: "github",
       accessToken: TOKEN,
     });
     expect(repositories).toContainEqual({
@@ -179,7 +179,7 @@ describe("login commands", () => {
 
   it("answers an invalid token with an unauthorized error", async () => {
     const response = await send(startCore(), "login.listRepositories", {
-      forge: "github",
+      provider: "github",
       accessToken: FAKE_FORGE_INVALID_TOKEN,
     });
     expect(response).toMatchObject({
@@ -195,7 +195,7 @@ describe("login commands", () => {
   it("lists no repositories for a token without any", async () => {
     expect(
       await call(startCore(), "login.listRepositories", {
-        forge: "github",
+        provider: "github",
         accessToken: FAKE_FORGE_NO_REPOSITORIES_TOKEN,
       }),
     ).toEqual({ repositories: [] });
@@ -204,7 +204,7 @@ describe("login commands", () => {
   it("returns the last repository as unknown before any login", async () => {
     expect(await call(startCore(), "login.lastRepository")).toEqual({
       repoUrl: null,
-      forge: null,
+      provider: null,
     });
   });
 
@@ -266,11 +266,11 @@ describe("login commands", () => {
   it("refuses to inspect a repository outside the last listing", async () => {
     const core = startCore();
     await call(core, "login.listRepositories", {
-      forge: "github",
+      provider: "github",
       accessToken: TOKEN,
     });
     const response = await send(core, "login.inspectRepository", {
-      forge: "github",
+      provider: "github",
       accessToken: "other-token",
       repositoryUrl: SAMPLE_URL,
     });
@@ -306,7 +306,7 @@ describe("login commands", () => {
     await logIn(core);
     expect(await host.rememberedSession.load()).toMatchObject({
       repoUrl: SAMPLE_URL,
-      coordinates: { forge: "github", owner: "sample", repo: "notes" },
+      coordinates: { provider: "github", owner: "sample", repo: "notes" },
     });
     expect(events("loadingProgress")).toContainEqual({
       step: "derivingKeys",
@@ -314,7 +314,7 @@ describe("login commands", () => {
     });
     expect(await call(core, "login.lastRepository")).toEqual({
       repoUrl: SAMPLE_URL,
-      forge: "github",
+      provider: "github",
     });
   });
 
@@ -341,11 +341,11 @@ describe("login commands", () => {
     core: NativeCoreHandle,
   ): Promise<void> {
     await call(core, "login.listRepositories", {
-      forge: "github",
+      provider: "github",
       accessToken: TOKEN,
     });
     const inspectParams = (repo: string) => ({
-      forge: "github",
+      provider: "github",
       accessToken: TOKEN,
       repositoryUrl: `https://github.com/${repo}`,
     });

@@ -335,7 +335,7 @@ class BareHostCore {
     const { repositories } = await this.send<{
       repositories: { url: string }[];
     }>("login.listRepositories", {
-      forge: "github",
+      provider: "github",
       accessToken: ACCESS_TOKEN,
     });
     const repository = repositories.find((candidate) =>
@@ -347,7 +347,7 @@ class BareHostCore {
     const inspected = await this.send<{ kind: string }>(
       "login.inspectRepository",
       {
-        forge: "github",
+        provider: "github",
         accessToken: ACCESS_TOKEN,
         repositoryUrl: repository.url,
       },

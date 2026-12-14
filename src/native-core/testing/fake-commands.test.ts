@@ -109,11 +109,11 @@ async function setUp() {
   }
   async function openSampleSession() {
     await ok(
-      send("login.listRepositories", { forge: "github", accessToken: "t" }),
+      send("login.listRepositories", { provider: "github", accessToken: "t" }),
     );
     await ok(
       send("login.inspectRepository", {
-        forge: "github",
+        provider: "github",
         accessToken: "t",
         repositoryUrl: "https://github.com/sample/notes",
       }),
@@ -167,11 +167,11 @@ describe("fake core commands", () => {
     ).toMatchObject({ ok: false, error: { kind: "notReady" } });
 
     await ok(
-      send("login.listRepositories", { forge: "github", accessToken: "t" }),
+      send("login.listRepositories", { provider: "github", accessToken: "t" }),
     );
     await ok(
       send("login.inspectRepository", {
-        forge: "github",
+        provider: "github",
         accessToken: "t",
         repositoryUrl: "https://github.com/sample/notes",
       }),

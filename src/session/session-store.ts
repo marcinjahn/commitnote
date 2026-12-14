@@ -9,7 +9,8 @@ const STORE_NAME = "session";
 const RECORD_KEY = "current";
 const RECORD_VERSION = 1;
 export const REPO_URL_STORAGE_KEY = "commitnote.repoUrl";
-export const FORGE_ID_STORAGE_KEY = "commitnote.forge";
+export const PROVIDER_ID_STORAGE_KEY = "commitnote.provider";
+export const LEGACY_PROVIDER_ID_STORAGE_KEY = "commitnote.forge";
 
 export type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -29,7 +30,7 @@ export interface SessionStore {
   loadRememberedSession(): Promise<Session | null>;
   clear(): Promise<void>;
   lastRepoUrl(): string | null;
-  lastForgeId(): string | null;
+  lastProviderId(): string | null;
 }
 
 function wrapRequest<T>(request: IDBRequest<T>): Promise<T> {
@@ -67,33 +68,48 @@ function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
   });
 }
 
-function isWellFormedRecord(value: unknown): value is StoredRecord {
-  if (typeof value !== "object" || value === null) return false;
-  const record = value as Record<string, unknown>;
-  if (record.version !== RECORD_VERSION) return false;
-  if (typeof record.repoUrl !== "string") return false;
-  if (typeof record.accessToken !== "string") return false;
+function parseCoordinates(value: unknown): RepoCoordinates | null {
+  if (typeof value !== "object" || value === null) return null;
+  const coordinates = value as Record<string, unknown>;
+  if (typeof coordinates.owner !== "string") return null;
+  if (typeof coordinates.repo !== "string") return null;
+  // Records written before the provider rename carry the id under `forge`.
+  const provider = isProviderId(coordinates.provider)
+    ? coordinates.provider
+    : coordinates.forge;
+  if (!isProviderId(provider)) return null;
+  return { provider, owner: coordinates.owner, repo: coordinates.repo };
+}
 
-  const coordinates = record.coordinates as Record<string, unknown> | null;
-  if (
-    typeof coordinates !== "object" ||
-    coordinates === null ||
-    !isProviderId(coordinates.forge) ||
-    typeof coordinates.owner !== "string" ||
-    typeof coordinates.repo !== "string"
-  ) {
-    return false;
-  }
+function parseRecord(value: unknown): StoredRecord | null {
+  if (typeof value !== "object" || value === null) return null;
+  const record = value as Record<string, unknown>;
+  if (record.version !== RECORD_VERSION) return null;
+  if (typeof record.repoUrl !== "string") return null;
+  if (typeof record.accessToken !== "string") return null;
+
+  const coordinates = parseCoordinates(record.coordinates);
+  if (coordinates === null) return null;
 
   const keyring = record.keyring as Record<string, unknown> | null;
-  if (typeof keyring !== "object" || keyring === null) return false;
+  if (typeof keyring !== "object" || keyring === null) return null;
   const keyringFields = [
     "contentKey",
     "nameKey",
     "nameIvKey",
     "keyCheckKey",
   ] as const;
-  return keyringFields.every((field) => keyring[field] instanceof CryptoKey);
+  if (!keyringFields.every((field) => keyring[field] instanceof CryptoKey)) {
+    return null;
+  }
+
+  return {
+    version: record.version,
+    repoUrl: record.repoUrl,
+    coordinates,
+    accessToken: record.accessToken,
+    keyring: record.keyring as Keyring,
+  };
 }
 
 function defaultStorage(): StorageLike | null {
@@ -161,7 +177,7 @@ export function createSessionStore(options?: {
     if (!storage) return;
     try {
       storage.setItem(REPO_URL_STORAGE_KEY, session.repoUrl);
-      storage.setItem(FORGE_ID_STORAGE_KEY, session.coordinates.forge);
+      storage.setItem(PROVIDER_ID_STORAGE_KEY, session.coordinates.provider);
     } catch {
       // Treated as an unavailable store: the in-memory session still starts.
     }
@@ -225,9 +241,10 @@ export function createSessionStore(options?: {
     },
 
     async loadRememberedSession() {
-      const record = await readRecord();
-      if (record === undefined) return null;
-      if (!isWellFormedRecord(record)) {
+      const stored = await readRecord();
+      if (stored === undefined) return null;
+      const record = parseRecord(stored);
+      if (record === null) {
         await deleteRecord();
         return null;
       }
@@ -249,8 +266,11 @@ export function createSessionStore(options?: {
       return readItem(REPO_URL_STORAGE_KEY);
     },
 
-    lastForgeId() {
-      return readItem(FORGE_ID_STORAGE_KEY);
+    lastProviderId() {
+      return (
+        readItem(PROVIDER_ID_STORAGE_KEY) ??
+        readItem(LEGACY_PROVIDER_ID_STORAGE_KEY)
+      );
     },
   };
 }

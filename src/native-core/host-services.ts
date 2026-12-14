@@ -69,7 +69,7 @@ export interface HostClock {
 
 export interface RememberedSessionRecord {
   repoUrl: string;
-  coordinates: { forge: "github" | "gitlab"; owner: string; repo: string };
+  coordinates: { provider: "github" | "gitlab"; owner: string; repo: string };
   accessToken: string;
   keys: {
     contentKey: KeyHandle;

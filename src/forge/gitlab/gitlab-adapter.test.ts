@@ -305,7 +305,7 @@ describe("GitLabAdapter", () => {
     const adapter = makeAdapter();
     const deps = { createAdapter: () => adapter, argon2id: argon2idDirect };
     const repository = {
-      coordinates: { forge: "gitlab", owner: "acme/team", repo: "notes" },
+      coordinates: { provider: "gitlab", owner: "acme/team", repo: "notes" },
       url: "https://gitlab.com/acme/team/notes",
       private: true,
     } as const;

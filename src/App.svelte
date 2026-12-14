@@ -215,7 +215,7 @@ import { flushBeforeLogOut } from "./app/log-out";
     const adapter = adapterFactoryFor(registry)(coordinates, {
       ...options,
       onContentCreatingRequest: (request) => {
-        rateBudgetFor(coordinates.forge, adapter).record();
+        rateBudgetFor(coordinates.provider, adapter).record();
         options.onContentCreatingRequest?.(request);
       },
     });
@@ -332,7 +332,7 @@ import { flushBeforeLogOut } from "./app/log-out";
     phase = {
       kind: "login",
       initialRepoUrl: store.lastRepoUrl() ?? "",
-      initialProviderId: store.lastForgeId(),
+      initialProviderId: store.lastProviderId(),
       initialError,
     };
   }
@@ -480,7 +480,7 @@ import { flushBeforeLogOut } from "./app/log-out";
       initialMessage,
       repoLabel: repositoryLabel(session.coordinates),
       repoUrl: session.repoUrl,
-      providerName: registry[session.coordinates.forge].name,
+      providerName: registry[session.coordinates.provider].name,
     };
   }
 
@@ -541,7 +541,7 @@ import { flushBeforeLogOut } from "./app/log-out";
     }
     if (
       remembered === null ||
-      remembered.coordinates.forge !== session.coordinates.forge ||
+      remembered.coordinates.provider !== session.coordinates.provider ||
       remembered.coordinates.owner !== session.coordinates.owner ||
       remembered.coordinates.repo !== session.coordinates.repo
     ) {
@@ -946,7 +946,7 @@ import { flushBeforeLogOut } from "./app/log-out";
       earlyDraftOpen = true;
     }
     earlyDraftOffered = true;
-    resumeProviderName = registry[session.coordinates.forge].name;
+    resumeProviderName = registry[session.coordinates.provider].name;
   }
 
   async function clearRememberedData(session: Session | null): Promise<void> {
@@ -1140,7 +1140,7 @@ import { flushBeforeLogOut } from "./app/log-out";
       readImage={phase.imageResolver.readPayload}
       shareService={phase.shareService}
       shareAutoUpdater={phase.shareAutoUpdater}
-      providerId={phase.session.coordinates.forge}
+      providerId={phase.session.coordinates.provider}
       noteDatesResolver={phase.noteDatesResolver}
       keyring={phase.session.keyring}
       repoKey={repoKeyOf(phase.session.coordinates)}

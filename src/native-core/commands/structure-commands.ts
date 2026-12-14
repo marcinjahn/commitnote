@@ -216,7 +216,7 @@ export function createStructureCommands(context: {
           engine,
           revokeShares: (target) =>
             current.services.shareService.revokeShares(target),
-          providerId: current.session.coordinates.forge,
+          providerId: current.session.coordinates.provider,
           proceed: () => app.current() === current,
         },
         path,

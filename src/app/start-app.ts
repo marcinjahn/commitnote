@@ -162,7 +162,7 @@ async function launch<S>(
     blobCache === null ? adapter : withBlobCache(adapter, blobCache);
 
   const rateBudget = deps.rateBudgetFor(
-    session.coordinates.forge,
+    session.coordinates.provider,
     cachedAdapter,
   );
   const engine = createSyncEngine({

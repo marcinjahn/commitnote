@@ -278,7 +278,7 @@ export function createEngineEvents(options: {
       tree: state.workingTree,
       updatingId: updatingShareId ?? autoUpdates.updatingId,
       autoUpdateFailures: autoUpdates.failures,
-      providerId: running.session.coordinates.forge,
+      providerId: running.session.coordinates.provider,
       linkBase: app.ports.navigation.shareLinkBase(),
     });
     const key = JSON.stringify(payload);
@@ -305,7 +305,7 @@ export function createEngineEvents(options: {
           describeAutoUpdateFailure(
             shareRowTitle(entry).title,
             failure.error,
-            running.session.coordinates.forge,
+            running.session.coordinates.provider,
           ),
         );
       }

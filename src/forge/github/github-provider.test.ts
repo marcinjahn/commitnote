@@ -70,17 +70,17 @@ describe("GitHub provider", () => {
 
     expect(repositories).toEqual([
       {
-        coordinates: { forge: "github", owner: "alice", repo: "notes" },
+        coordinates: { provider: "github", owner: "alice", repo: "notes" },
         url: "https://github.com/alice/notes",
         private: true,
       },
       {
-        coordinates: { forge: "github", owner: "alice", repo: "work" },
+        coordinates: { provider: "github", owner: "alice", repo: "work" },
         url: "https://github.com/alice/work",
         private: false,
       },
       {
-        coordinates: { forge: "github", owner: "acme", repo: "notes" },
+        coordinates: { provider: "github", owner: "acme", repo: "notes" },
         url: "https://github.com/acme/notes",
         private: true,
       },
@@ -120,7 +120,7 @@ describe("GitHub provider", () => {
     getServer().use(...mock.handlers());
 
     const adapter = adapterFactoryFor(storageProviderRegistry)(
-      { forge: "github", owner: "acme", repo: "notes" },
+      { provider: "github", owner: "acme", repo: "notes" },
       { accessToken: TOKEN },
     );
 

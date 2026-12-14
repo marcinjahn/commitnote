@@ -41,7 +41,7 @@ import type { Session } from "../session/session";
 
 const REPO_URL = "https://github.com/alice/notes";
 const REPOSITORY: RepositorySummary = {
-  coordinates: { forge: "github", owner: "alice", repo: "notes" },
+  coordinates: { provider: "github", owner: "alice", repo: "notes" },
   url: REPO_URL,
   private: true,
 };
@@ -843,7 +843,7 @@ describe("listRepositories", () => {
 
   function summary(owner: string, repo: string): RepositorySummary {
     return {
-      coordinates: { forge: "github", owner, repo },
+      coordinates: { provider: "github", owner, repo },
       url: `https://github.com/${owner}/${repo}`,
       private: true,
     };

@@ -17,7 +17,7 @@ beforeAll(async () => {
 function rememberedSession(): Session {
   return {
     repoUrl: "https://github.com/alice/notes",
-    coordinates: { forge: "github", owner: "alice", repo: "notes" },
+    coordinates: { provider: "github", owner: "alice", repo: "notes" },
     accessToken: "token",
     keyring,
   };

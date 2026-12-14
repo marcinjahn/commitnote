@@ -16,7 +16,7 @@ import {
 } from "./blob-cache-lifecycle";
 
 const COORDINATES: RepoCoordinates = {
-  forge: "github",
+  provider: "github",
   owner: "alice",
   repo: "notes",
 };

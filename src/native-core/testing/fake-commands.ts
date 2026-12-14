@@ -165,7 +165,7 @@ const REFRESH_OPERATIONS: readonly HoldableOperation[] = ["inspect", "getHead"];
 function fakeRepoKey(repo: string): string {
   const [owner, name] = repo.split("/");
   if (owner === undefined || name === undefined) throw invalidParams();
-  return repoKeyOf({ forge: "github", owner, repo: name });
+  return repoKeyOf({ provider: "github", owner, repo: name });
 }
 
 function failableOperation(params: Params): HoldableOperation {

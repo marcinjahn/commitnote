@@ -29,7 +29,7 @@ import {
 } from "./start-app";
 
 const COORDINATES: RepoCoordinates = {
-  forge: "github",
+  provider: "github",
   owner: "alice",
   repo: "notes",
 };
@@ -73,7 +73,7 @@ function createMemorySessionStore(): SessionStore {
       return Promise.resolve();
     },
     lastRepoUrl: () => null,
-    lastForgeId: () => null,
+    lastProviderId: () => null,
   };
 }
 

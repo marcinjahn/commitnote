@@ -52,7 +52,7 @@ async function makeSession(): Promise<Session> {
   };
   return {
     repoUrl: "https://github.com/alice/notes",
-    coordinates: { forge: "github", owner: "alice", repo: "notes" },
+    coordinates: { provider: "github", owner: "alice", repo: "notes" },
     accessToken: "token-123",
     keyring,
   };
@@ -120,11 +120,19 @@ describe("host session store", () => {
 
     const next = createHostSessionStore(host);
     expect(next.lastRepoUrl()).toBe(session.repoUrl);
-    expect(next.lastForgeId()).toBe("github");
+    expect(next.lastProviderId()).toBe("github");
     expect(host.deviceSettings.getItem("commitnote.repoUrl")).toBe(
       session.repoUrl,
     );
-    expect(host.deviceSettings.getItem("commitnote.forge")).toBe("github");
+    expect(host.deviceSettings.getItem("commitnote.provider")).toBe("github");
+  });
+
+  it("reads the last provider from the legacy key when the new one is absent", () => {
+    host.deviceSettings.setItem("commitnote.forge", "gitlab");
+    expect(createHostSessionStore(host).lastProviderId()).toBe("gitlab");
+
+    host.deviceSettings.setItem("commitnote.provider", "github");
+    expect(createHostSessionStore(host).lastProviderId()).toBe("github");
   });
 
   it("clear forgets the session but keeps the hints", async () => {
@@ -147,7 +155,7 @@ describe("host session store", () => {
           ({
             repoUrl: "x",
             accessToken: "t",
-            coordinates: { forge: "bitbucket", owner: "a", repo: "b" },
+            coordinates: { provider: "bitbucket", owner: "a", repo: "b" },
             keys: {},
           }) as never,
         clear,

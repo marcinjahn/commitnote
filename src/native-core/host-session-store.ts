@@ -1,7 +1,8 @@
 import { isProviderId } from "../forge/repo-coordinates";
 import type { Session } from "../session/session";
 import {
-  FORGE_ID_STORAGE_KEY,
+  LEGACY_PROVIDER_ID_STORAGE_KEY,
+  PROVIDER_ID_STORAGE_KEY,
   REPO_URL_STORAGE_KEY,
   type SessionStore,
 } from "../session/session-store";
@@ -24,7 +25,7 @@ function isWellFormed(value: unknown): value is RememberedSessionRecord {
   if (
     typeof coordinates !== "object" ||
     coordinates === null ||
-    !isProviderId(coordinates.forge) ||
+    !isProviderId(coordinates.provider) ||
     typeof coordinates.owner !== "string" ||
     typeof coordinates.repo !== "string"
   ) {
@@ -50,8 +51,8 @@ export function createHostSessionStore(host: HostServices): SessionStore {
     try {
       host.deviceSettings.setItem(REPO_URL_STORAGE_KEY, session.repoUrl);
       host.deviceSettings.setItem(
-        FORGE_ID_STORAGE_KEY,
-        session.coordinates.forge,
+        PROVIDER_ID_STORAGE_KEY,
+        session.coordinates.provider,
       );
     } catch {
       // Treated as an unavailable store: the in-memory session still starts.
@@ -138,6 +139,8 @@ export function createHostSessionStore(host: HostServices): SessionStore {
 
     lastRepoUrl: () => readHint(REPO_URL_STORAGE_KEY),
 
-    lastForgeId: () => readHint(FORGE_ID_STORAGE_KEY),
+    lastProviderId: () =>
+      readHint(PROVIDER_ID_STORAGE_KEY) ??
+      readHint(LEGACY_PROVIDER_ID_STORAGE_KEY),
   };
 }

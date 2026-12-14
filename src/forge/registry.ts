@@ -24,5 +24,5 @@ export function adapterFactoryFor(
   registry: StorageProviderRegistry,
 ): StorageAdapterFactory {
   return (coordinates, options) =>
-    registry[coordinates.forge].createAdapter(coordinates, options);
+    registry[coordinates.provider].createAdapter(coordinates, options);
 }

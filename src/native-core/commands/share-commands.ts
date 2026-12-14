@@ -38,7 +38,7 @@ export function createShareCommands(context: {
     return current;
   }
 
-  const providerOf = (owner: NativeRunningApp) => owner.session.coordinates.forge;
+  const providerOf = (owner: NativeRunningApp) => owner.session.coordinates.provider;
 
   return {
     async "share.form"(params): Promise<Result<"share.form">> {

@@ -28,7 +28,7 @@ describe("Node host services", () => {
 
     await host.rememberedSession.save({
       repoUrl: "https://github.com/owner/repo",
-      coordinates: { forge: "github", owner: "owner", repo: "repo" },
+      coordinates: { provider: "github", owner: "owner", repo: "repo" },
       accessToken: "token",
       keys: {
         contentKey,

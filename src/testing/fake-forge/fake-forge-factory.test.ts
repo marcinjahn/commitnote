@@ -13,12 +13,12 @@ import {
 const TOKEN = "some-access-token";
 
 function coordinatesFor(key: string): {
-  forge: "github";
+  provider: "github";
   owner: string;
   repo: string;
 } {
   const [owner, repo] = key.split("/");
-  return { forge: "github", owner, repo };
+  return { provider: "github", owner, repo };
 }
 
 async function parsedConfig(repoConfigText: string | null): Promise<{
@@ -188,7 +188,7 @@ describe("createFakeForge", () => {
       accessToken: TOKEN,
     });
     const upper = factory(
-      { forge: "github", owner: "SAMPLE", repo: "NOTES" },
+      { provider: "github", owner: "SAMPLE", repo: "NOTES" },
       { accessToken: TOKEN },
     );
 
@@ -456,7 +456,7 @@ describe("createFakeForge registry", () => {
     expect(second.repositoryCreationUrl()).toBe(
       "https://fakelab.test/projects/new",
     );
-    expect(repositories.every((r) => r.coordinates.forge === second.id)).toBe(
+    expect(repositories.every((r) => r.coordinates.provider === second.id)).toBe(
       true,
     );
     await expect(

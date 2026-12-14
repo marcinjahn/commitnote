@@ -438,12 +438,12 @@ export async function createFakeForge(options?: {
     readonly urlPrefix: string;
     readonly createAdapter: StorageAdapterFactory;
   }): StorageProvider {
-    const forge = options.base.id;
+    const provider = options.base.id;
     const repositories: RepositorySummary[] = [...options.fixtures.keys()].map(
       (key) => {
         const [owner, repo] = key.split("/");
         return {
-          coordinates: { forge, owner, repo },
+          coordinates: { provider, owner, repo },
           url: `${options.urlPrefix}${key}`,
           private: options.publicFixtures?.has(key) !== true,
         };

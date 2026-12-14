@@ -73,7 +73,7 @@ export function createGitLabProvider(
         for (const project of body) {
           repositories.push({
             coordinates: {
-              forge: "gitlab",
+              provider: "gitlab",
               ...splitProjectPath(project.path_with_namespace),
             },
             url: project.web_url,

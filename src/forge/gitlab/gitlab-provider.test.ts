@@ -70,17 +70,17 @@ describe("GitLab provider", () => {
 
     expect(repositories).toEqual([
       {
-        coordinates: { forge: "gitlab", owner: "alice", repo: "notes" },
+        coordinates: { provider: "gitlab", owner: "alice", repo: "notes" },
         url: "https://gitlab.com/alice/notes",
         private: true,
       },
       {
-        coordinates: { forge: "gitlab", owner: "acme/team", repo: "notes" },
+        coordinates: { provider: "gitlab", owner: "acme/team", repo: "notes" },
         url: "https://gitlab.com/acme/team/notes",
         private: false,
       },
       {
-        coordinates: { forge: "gitlab", owner: "bob", repo: "notes" },
+        coordinates: { provider: "gitlab", owner: "bob", repo: "notes" },
         url: "https://gitlab.com/bob/notes",
         private: false,
       },
@@ -115,7 +115,7 @@ describe("GitLab provider", () => {
     getServer().use(...mock.handlers());
 
     const adapter = adapterFactoryFor(storageProviderRegistry)(
-      { forge: "gitlab", owner: "acme/team", repo: "notes" },
+      { provider: "gitlab", owner: "acme/team", repo: "notes" },
       { accessToken: TOKEN },
     );
 

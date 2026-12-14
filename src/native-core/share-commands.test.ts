@@ -214,11 +214,11 @@ describe("share.create and sharesChanged", () => {
     const core = ctx.startCore();
     const token = "test-token";
     await ctx.call(core, "login.listRepositories", {
-      forge: "gitlab",
+      provider: "gitlab",
       accessToken: token,
     });
     await ctx.call(core, "login.inspectRepository", {
-      forge: "gitlab",
+      provider: "gitlab",
       accessToken: token,
       repositoryUrl: "https://fakelab.test/team/notes",
     });

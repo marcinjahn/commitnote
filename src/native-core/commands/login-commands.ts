@@ -102,10 +102,10 @@ export function createLoginCommands(context: {
   }
 
   return {
-    async "forges.list"(): Promise<Result<"forges.list">> {
+    async "providers.list"(): Promise<Result<"providers.list">> {
       const now = new Date(host.clock.now());
       return {
-        forges: storageProviders(await app.registry()).map((provider) => ({
+        providers: storageProviders(await app.registry()).map((provider) => ({
           id: provider.id,
           name: provider.name,
           accessTokenHint:
@@ -117,10 +117,10 @@ export function createLoginCommands(context: {
     },
 
     async "login.lastRepository"(): Promise<Result<"login.lastRepository">> {
-      const lastProviderId = app.store.lastForgeId();
+      const lastProviderId = app.store.lastProviderId();
       return {
         repoUrl: app.store.lastRepoUrl(),
-        forge: isProviderId(lastProviderId) ? lastProviderId : null,
+        provider: isProviderId(lastProviderId) ? lastProviderId : null,
       };
     },
 
@@ -128,7 +128,7 @@ export function createLoginCommands(context: {
       params,
     ): Promise<Result<"login.listRepositories">> {
       inspectionRun++;
-      const providerId = providerParam(params, "forge");
+      const providerId = providerParam(params, "provider");
       const accessToken = stringParam(params, "accessToken");
       const provider = (await app.registry())[providerId];
       onStep("listingRepositories");
@@ -150,7 +150,7 @@ export function createLoginCommands(context: {
       params,
     ): Promise<Result<"login.inspectRepository">> {
       const run = ++inspectionRun;
-      const providerId = providerParam(params, "forge");
+      const providerId = providerParam(params, "provider");
       const accessToken = stringParam(params, "accessToken");
       const repositoryUrl = stringParam(params, "repositoryUrl");
       const summary =
@@ -214,7 +214,7 @@ export function createLoginCommands(context: {
         if (result.target !== undefined) current.target = result.target;
         throw await loginFailure(
           result.error,
-          current.target.coordinates.forge,
+          current.target.coordinates.provider,
         );
       }
       return logIn(result);
@@ -233,7 +233,7 @@ export function createLoginCommands(context: {
       if (result.kind === "failed") {
         throw await loginFailure(
           result.error,
-          current.pending.coordinates.forge,
+          current.pending.coordinates.provider,
         );
       }
       return logIn(result);

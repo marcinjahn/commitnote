@@ -9,9 +9,9 @@ const REPO = "github:alice/notes";
 const OTHER_REPO = "gitlab:bob/other";
 
 describe("repoKeyOf", () => {
-  it("joins forge, owner and repo", () => {
+  it("joins provider, owner and repo", () => {
     expect(
-      repoKeyOf({ forge: "gitlab", owner: "group/sub", repo: "notes" }),
+      repoKeyOf({ provider: "gitlab", owner: "group/sub", repo: "notes" }),
     ).toBe("gitlab:group/sub/notes");
   });
 });

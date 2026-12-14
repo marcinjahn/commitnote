@@ -3,7 +3,7 @@ const PROVIDER_IDS = ["github", "gitlab"] as const;
 export type ProviderId = (typeof PROVIDER_IDS)[number];
 
 export interface RepoCoordinates {
-  readonly forge: ProviderId;
+  readonly provider: ProviderId;
   readonly owner: string;
   readonly repo: string;
 }

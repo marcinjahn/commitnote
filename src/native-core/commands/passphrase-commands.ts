@@ -129,7 +129,7 @@ export function createPassphraseCommands(context: {
       adapter: current.adapter,
       engine: current.engine,
       rateBudget: app.rateBudgetFor(
-        current.session.coordinates.forge,
+        current.session.coordinates.provider,
         current.adapter,
       ),
       clock: app.clock,
@@ -139,7 +139,7 @@ export function createPassphraseCommands(context: {
   }
 
   function providerNameOf(current: NativeRunningApp): Promise<string> {
-    return app.providerName(current.session.coordinates.forge);
+    return app.providerName(current.session.coordinates.provider);
   }
 
   const onStep = (step: PassphraseChangeStep) => {

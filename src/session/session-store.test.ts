@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Keyring } from "../crypto/keyring";
 import type { RepoCoordinates } from "../forge/repo-coordinates";
 import {
+  LEGACY_PROVIDER_ID_STORAGE_KEY,
+  PROVIDER_ID_STORAGE_KEY,
   REPO_URL_STORAGE_KEY,
   createSessionStore,
   hasLastLoginHint,
@@ -74,10 +76,27 @@ async function generateKeyring(): Promise<Keyring> {
 }
 
 const coordinates: RepoCoordinates = {
-  forge: "github",
+  provider: "github",
   owner: "alice",
   repo: "notes",
 };
+
+function putRawRecord(indexedDB: IDBFactory, record: unknown): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open("commitnote", 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore("session");
+    };
+    request.onsuccess = () => {
+      const db = request.result;
+      const transaction = db.transaction("session", "readwrite");
+      transaction.objectStore("session").put(record, "current");
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+    };
+    request.onerror = () => reject(request.error);
+  });
+}
 
 async function makeSession(): Promise<Session> {
   return {
@@ -101,7 +120,7 @@ describe("createSessionStore", () => {
     const session: Session = {
       ...(await makeSession()),
       repoUrl: "https://gitlab.com/acme/team/notes",
-      coordinates: { forge: "gitlab", owner: "acme/team", repo: "notes" },
+      coordinates: { provider: "gitlab", owner: "acme/team", repo: "notes" },
     };
     await createSessionStore({ indexedDB, storage }).start(session, {
       rememberMe: true,
@@ -182,15 +201,56 @@ describe("createSessionStore", () => {
     expect(otherStore.lastRepoUrl()).toBe(session.repoUrl);
   });
 
-  it("remembers the last used forge even without Remember me", async () => {
+  it("remembers the last used provider even without Remember me", async () => {
     const session = await makeSession();
     const store = createSessionStore({ indexedDB, storage });
-    expect(store.lastForgeId()).toBeNull();
+    expect(store.lastProviderId()).toBeNull();
 
     await store.start(session, { rememberMe: false });
 
     const otherStore = createSessionStore({ indexedDB, storage });
-    expect(otherStore.lastForgeId()).toBe("github");
+    expect(otherStore.lastProviderId()).toBe("github");
+    expect(storage.getItem(PROVIDER_ID_STORAGE_KEY)).toBe("github");
+    expect(storage.getItem(LEGACY_PROVIDER_ID_STORAGE_KEY)).toBeNull();
+  });
+
+  it("reads the last used provider from the legacy key when the new one is absent", () => {
+    storage.setItem(LEGACY_PROVIDER_ID_STORAGE_KEY, "gitlab");
+
+    expect(createSessionStore({ indexedDB, storage }).lastProviderId()).toBe(
+      "gitlab",
+    );
+  });
+
+  it("prefers the new provider key over the legacy one", () => {
+    storage.setItem(LEGACY_PROVIDER_ID_STORAGE_KEY, "gitlab");
+    storage.setItem(PROVIDER_ID_STORAGE_KEY, "github");
+
+    expect(createSessionStore({ indexedDB, storage }).lastProviderId()).toBe(
+      "github",
+    );
+  });
+
+  it("loads a record stored with the legacy forge coordinates field", async () => {
+    const session = await makeSession();
+    await putRawRecord(indexedDB, {
+      version: 1,
+      repoUrl: session.repoUrl,
+      coordinates: { forge: "gitlab", owner: "acme/team", repo: "notes" },
+      accessToken: session.accessToken,
+      keyring: session.keyring,
+    });
+
+    const loaded = await createSessionStore({
+      indexedDB,
+      storage,
+    }).loadRememberedSession();
+
+    expect(loaded?.coordinates).toEqual({
+      provider: "gitlab",
+      owner: "acme/team",
+      repo: "notes",
+    });
   });
 
   it("removes a previously remembered record when starting again without Remember me", async () => {
@@ -243,6 +303,11 @@ describe("createSessionStore", () => {
       accessToken: session.accessToken,
       keyring: session.keyring,
     });
+    expect(
+      Object.keys(
+        (rawRecord as { coordinates: Record<string, unknown> }).coordinates,
+      ).sort(),
+    ).toEqual(["owner", "provider", "repo"]);
     expect(Object.keys(rawRecord as Record<string, unknown>).sort()).toEqual(
       ["accessToken", "coordinates", "keyring", "repoUrl", "version"].sort(),
     );
@@ -252,24 +317,9 @@ describe("createSessionStore", () => {
   it("loads a malformed record as null and deletes it", async () => {
     const store = createSessionStore({ indexedDB, storage });
 
-    await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open("commitnote", 1);
-      request.onupgradeneeded = () => {
-        request.result.createObjectStore("session");
-      };
-      request.onsuccess = () => {
-        const db = request.result;
-        const transaction = db.transaction("session", "readwrite");
-        transaction
-          .objectStore("session")
-          .put(
-            { version: 1, repoUrl: "https://github.com/alice/notes" },
-            "current",
-          );
-        transaction.oncomplete = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
-      };
-      request.onerror = () => reject(request.error);
+    await putRawRecord(indexedDB, {
+      version: 1,
+      repoUrl: "https://github.com/alice/notes",
     });
 
     const loaded = await store.loadRememberedSession();

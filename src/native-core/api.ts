@@ -7,7 +7,7 @@ import type { HostServices } from "./host-services";
 
 export type { ColorTag, LaunchAction, MessagePart, SettingScope };
 
-export const NATIVE_CORE_API_VERSION = 12;
+export const NATIVE_CORE_API_VERSION = 13;
 export const NATIVE_CORE_MARKER = "commitnote-native-core";
 
 export type NativePlatform = "ios" | "linux" | "android";
@@ -438,7 +438,7 @@ export interface RepositoryView {
   publicWarning: string | null;
 }
 
-export interface ForgeView {
+export interface ProviderView {
   id: ProviderId;
   name: string;
   accessTokenHint: string;
@@ -605,19 +605,19 @@ export interface CoreEventMessage<
 export type LoggedIn = { kind: "loggedIn" };
 
 export type CoreCommands = {
-  "forges.list": { params: {}; result: { forges: ForgeView[] } };
+  "providers.list": { params: {}; result: { providers: ProviderView[] } };
   "login.lastRepository": {
     params: {};
-    result: { repoUrl: string | null; forge: ProviderId | null };
+    result: { repoUrl: string | null; provider: ProviderId | null };
   };
   "login.listRepositories": {
-    params: { forge: ProviderId; accessToken: string };
+    params: { provider: ProviderId; accessToken: string };
     result: {
       repositories: { url: string; label: string; private: boolean }[];
     };
   };
   "login.inspectRepository": {
-    params: { forge: ProviderId; accessToken: string; repositoryUrl: string };
+    params: { provider: ProviderId; accessToken: string; repositoryUrl: string };
     result:
       | { kind: "notesRepo"; repository: RepositoryView }
       | {
@@ -1050,7 +1050,7 @@ export type CoreEvents = {
 };
 
 export const CORE_COMMAND_NAMES = [
-  "forges.list",
+  "providers.list",
   "login.lastRepository",
   "login.listRepositories",
   "login.inspectRepository",

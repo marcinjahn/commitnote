@@ -177,11 +177,11 @@ export async function createCoreTestContext(
 
   async function inspect(core: NativeCoreHandle, repo: string): Promise<any> {
     await call(core, "login.listRepositories", {
-      forge: "github",
+      provider: "github",
       accessToken: TOKEN,
     });
     return call(core, "login.inspectRepository", {
-      forge: "github",
+      provider: "github",
       accessToken: TOKEN,
       repositoryUrl: `https://github.com/${repo}`,
     });

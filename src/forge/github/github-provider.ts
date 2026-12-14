@@ -63,7 +63,7 @@ export function createGitHubProvider(
         for (const repo of body) {
           repositories.push({
             coordinates: {
-              forge: "github",
+              provider: "github",
               owner: repo.owner.login,
               repo: repo.name,
             },
