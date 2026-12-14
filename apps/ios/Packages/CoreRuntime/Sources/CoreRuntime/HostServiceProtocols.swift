@@ -5,14 +5,36 @@ import Synchronization
 
 public struct RememberedSessionMaterial: Codable, Equatable, Sendable {
     public struct Coordinates: Codable, Equatable, Sendable {
-        public var forge: ForgeID
+        public var provider: ProviderId
         public var owner: String
         public var repo: String
 
-        public init(forge: ForgeID, owner: String, repo: String) {
-            self.forge = forge
+        public init(provider: ProviderId, owner: String, repo: String) {
+            self.provider = provider
             self.owner = owner
             self.repo = repo
+        }
+
+        // Sessions saved before the provider rename stored the provider under `forge`.
+        private enum CodingKeys: String, CodingKey {
+            case provider, owner, repo
+            case legacyProvider = "forge"
+        }
+
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            provider =
+                try container.decodeIfPresent(ProviderId.self, forKey: .provider)
+                ?? container.decode(ProviderId.self, forKey: .legacyProvider)
+            owner = try container.decode(String.self, forKey: .owner)
+            repo = try container.decode(String.self, forKey: .repo)
+        }
+
+        public func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(provider, forKey: .provider)
+            try container.encode(owner, forKey: .owner)
+            try container.encode(repo, forKey: .repo)
         }
     }
 

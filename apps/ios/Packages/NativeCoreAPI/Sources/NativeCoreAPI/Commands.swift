@@ -1,5 +1,5 @@
 public enum NativeCoreAPIVersion {
-    public static let current = 12
+    public static let current = 13
 }
 
 public protocol NativeCoreCommand: Encodable, Sendable {
@@ -7,10 +7,10 @@ public protocol NativeCoreCommand: Encodable, Sendable {
     static var name: String { get }
 }
 
-public struct ForgesList: NativeCoreCommand {
-    public static let name = "forges.list"
+public struct ProvidersList: NativeCoreCommand {
+    public static let name = "providers.list"
     public struct Result: Codable, Equatable, Sendable {
-        public var forges: [ForgeView]
+        public var providers: [ProviderView]
     }
     public init() {}
 }
@@ -19,22 +19,22 @@ public struct LoginLastRepository: NativeCoreCommand {
     public static let name = "login.lastRepository"
     public struct Result: Codable, Equatable, Sendable {
         public var repoUrl: String?
-        public var forge: ForgeID?
+        public var provider: ProviderId?
 
         public init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             repoUrl = try container.decodeIfPresent(String.self, forKey: .repoUrl)
-            forge = try container.decodeIfPresent(ForgeID.self, forKey: .forge)
+            provider = try container.decodeIfPresent(ProviderId.self, forKey: .provider)
         }
 
         private enum CodingKeys: String, CodingKey {
-            case repoUrl, forge
+            case repoUrl, provider
         }
 
         public func encode(to encoder: Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(repoUrl, forKey: .repoUrl)
-            try container.encode(forge, forKey: .forge)
+            try container.encode(provider, forKey: .provider)
         }
     }
     public init() {}
@@ -45,10 +45,10 @@ public struct LoginListRepositories: NativeCoreCommand {
     public struct Result: Codable, Equatable, Sendable {
         public var repositories: [RepositoryListing]
     }
-    public var forge: ForgeID
+    public var provider: ProviderId
     public var accessToken: String
-    public init(forge: ForgeID, accessToken: String) {
-        self.forge = forge
+    public init(provider: ProviderId, accessToken: String) {
+        self.provider = provider
         self.accessToken = accessToken
     }
 }
@@ -56,11 +56,11 @@ public struct LoginListRepositories: NativeCoreCommand {
 public struct LoginInspectRepository: NativeCoreCommand {
     public static let name = "login.inspectRepository"
     public typealias Result = InspectionResult
-    public var forge: ForgeID
+    public var provider: ProviderId
     public var accessToken: String
     public var repositoryUrl: String
-    public init(forge: ForgeID, accessToken: String, repositoryUrl: String) {
-        self.forge = forge
+    public init(provider: ProviderId, accessToken: String, repositoryUrl: String) {
+        self.provider = provider
         self.accessToken = accessToken
         self.repositoryUrl = repositoryUrl
     }
@@ -792,7 +792,7 @@ public struct EarlyDraftHandOff: NativeCoreCommand {
 
 public enum NativeCoreCommands {
     public static let names: [String] = [
-        ForgesList.name,
+        ProvidersList.name,
         LoginLastRepository.name,
         LoginListRepositories.name,
         LoginInspectRepository.name,

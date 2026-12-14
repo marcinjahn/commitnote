@@ -188,7 +188,7 @@ final class TestRuntime: @unchecked Sendable {
 
     func inspect(repo: String) async throws -> InspectionResult {
         let listing = try await send(
-            LoginListRepositories(forge: .github, accessToken: fakeAccessToken))
+            LoginListRepositories(provider: .github, accessToken: fakeAccessToken))
         guard
             let repository = listing.repositories.first(where: {
                 $0.url.lowercased().hasSuffix("/\(repo)")
@@ -198,7 +198,7 @@ final class TestRuntime: @unchecked Sendable {
         }
         return try await send(
             LoginInspectRepository(
-                forge: .github, accessToken: fakeAccessToken, repositoryUrl: repository.url))
+                provider: .github, accessToken: fakeAccessToken, repositoryUrl: repository.url))
     }
 
     func waitForTree() async throws -> [TreeNode] {

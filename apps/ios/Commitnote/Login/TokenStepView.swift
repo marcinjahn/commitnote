@@ -16,21 +16,21 @@ struct TokenStepView: View {
                 .padding(.vertical, 8)
             }
 
-            if state.model.forges.count > 1 {
+            if state.model.providers.count > 1 {
                 Section("Git host") {
                     Picker(
                         "Git host",
                         selection: Binding(
-                            get: { state.forgeID }, set: { state.selectForge($0) })
+                            get: { state.providerId }, set: { state.selectProvider($0) })
                     ) {
-                        ForEach(state.model.forges, id: \.id) { forge in
-                            Text(forge.name).tag(forge.id)
+                        ForEach(state.model.providers, id: \.id) { provider in
+                            Text(provider.name).tag(provider.id)
                         }
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
                     .disabled(state.listing)
-                    .accessibilityIdentifier("login-forge-picker")
+                    .accessibilityIdentifier("login-provider-picker")
                 }
             }
 
@@ -59,7 +59,7 @@ struct TokenStepView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             LoginErrorText(
                                 message:
-                                    "This access token has no access to any repository. Edit it on \(state.forgeName) and add your notes repository."
+                                    "This access token has no access to any repository. Edit it on \(state.providerName) and add your notes repository."
                             )
                             newRepositoryNote
                         }
@@ -83,13 +83,13 @@ struct TokenStepView: View {
 
     @ViewBuilder
     private var hints: some View {
-        if let forge = state.forge {
+        if let provider = state.provider {
             VStack(alignment: .leading, spacing: 8) {
-                Text(forge.accessTokenHint)
-                if let url = URL(string: forge.accessTokenCreationUrl) {
+                Text(provider.accessTokenHint)
+                if let url = URL(string: provider.accessTokenCreationUrl) {
                     Link(destination: url) {
                         Text(
-                            "Create a token on \(forge.name) with these settings filled in, then choose the repository there."
+                            "Create a token on \(provider.name) with these settings filled in, then choose the repository there."
                         )
                         .multilineTextAlignment(.leading)
                     }
@@ -102,11 +102,11 @@ struct TokenStepView: View {
 
     @ViewBuilder
     private var newRepositoryNote: some View {
-        if let forge = state.forge {
+        if let provider = state.provider {
             Text(
                 linkedText(
                     "No notes repo yet? Create an empty private repository first, then give the token access to it.",
-                    link: "Create an empty private repository", url: forge.repositoryCreationUrl))
+                    link: "Create an empty private repository", url: provider.repositoryCreationUrl))
         }
     }
 }

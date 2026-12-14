@@ -11,7 +11,7 @@ final class KeychainTests: RuntimeTestCase {
 
         let record = RememberedSessionMaterial(
             repoUrl: "https://github.com/test/notes",
-            coordinates: .init(forge: .github, owner: "test", repo: "notes"),
+            coordinates: .init(provider: .github, owner: "test", repo: "notes"),
             accessToken: "token",
             keys: .init(
                 contentKey: Data(repeating: 1, count: 32),
@@ -23,7 +23,7 @@ final class KeychainTests: RuntimeTestCase {
 
         let replacement = RememberedSessionMaterial(
             repoUrl: "https://github.com/test/other",
-            coordinates: .init(forge: .github, owner: "test", repo: "other"),
+            coordinates: .init(provider: .github, owner: "test", repo: "other"),
             accessToken: "other-token",
             keys: record.keys)
         try storage.save(replacement)
@@ -31,6 +31,28 @@ final class KeychainTests: RuntimeTestCase {
 
         try storage.clear()
         XCTAssertNil(try storage.load())
+    }
+
+    func testLegacyForgeKeyDecodesAsProviderAndIsNotWrittenBack() throws {
+        let legacy = Data(
+            #"""
+            {"repoUrl":"https://github.com/test/notes",
+            "coordinates":{"forge":"github","owner":"test","repo":"notes"},
+            "accessToken":"token",
+            "keys":{"contentKey":"AQ==","nameKey":"Ag==","nameIvKey":"Aw==","keyCheckKey":"BA=="}}
+            """#.utf8)
+
+        let material = try JSONDecoder().decode(RememberedSessionMaterial.self, from: legacy)
+        XCTAssertEqual(material.coordinates, .init(provider: .github, owner: "test", repo: "notes"))
+
+        let encoded = try JSONEncoder().encode(material)
+        let object = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        let coordinates = try XCTUnwrap(object["coordinates"] as? [String: Any])
+        XCTAssertEqual(coordinates["provider"] as? String, "github")
+        XCTAssertNil(coordinates["forge"])
+        XCTAssertEqual(
+            try JSONDecoder().decode(RememberedSessionMaterial.self, from: encoded), material)
     }
 
     func testRememberedSessionResumesInNewRuntimeAndLogoutClearsIt() async throws {

@@ -90,7 +90,7 @@ final class AppModel {
     static let genericErrorMessage = "Something went wrong. Try again."
 
     private(set) var screen: Screen = .starting
-    private(set) var forges: [ForgeView] = []
+    private(set) var providers: [ProviderView] = []
     private(set) var lastRepository: LoginLastRepository.Result?
     private(set) var loadingStep: String?
     private(set) var tree: [TreeNode]?
@@ -272,7 +272,7 @@ final class AppModel {
         startPathMonitor()
         await sendPendingLifecycle()
 
-        forges = (try? await runtime.send(ForgesList()).forges) ?? []
+        providers = (try? await runtime.send(ProvidersList()).providers) ?? []
         lastRepository = try? await runtime.send(LoginLastRepository())
         deviceName = (try? await runtime.send(DeviceName()).name) ?? ""
         #if FAKE_CORE
@@ -317,16 +317,16 @@ final class AppModel {
         screen = .login(LoginEntry())
     }
 
-    func listRepositories(forge: ForgeID, token: String) async throws -> [RepositoryListing] {
-        try await send(LoginListRepositories(forge: forge, accessToken: token)).repositories
+    func listRepositories(provider: ProviderId, token: String) async throws -> [RepositoryListing] {
+        try await send(LoginListRepositories(provider: provider, accessToken: token)).repositories
     }
 
-    func inspect(forge: ForgeID, token: String, repositoryUrl: String) async throws
+    func inspect(provider: ProviderId, token: String, repositoryUrl: String) async throws
         -> InspectionResult
     {
         try await send(
             LoginInspectRepository(
-                forge: forge, accessToken: token, repositoryUrl: repositoryUrl))
+                provider: provider, accessToken: token, repositoryUrl: repositoryUrl))
     }
 
     func unlock(passphrase: String) async throws {

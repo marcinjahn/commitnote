@@ -20,7 +20,7 @@ enum Inspection: Equatable {
 @MainActor @Observable
 final class LoginFlowState {
     let model: AppModel
-    var forgeID: ForgeID
+    var providerId: ProviderId
     var token = ""
     var repositories: [RepositoryListing] = []
     var highlightedUrl: String?
@@ -33,23 +33,23 @@ final class LoginFlowState {
 
     init(model: AppModel, entry: LoginEntry) {
         self.model = model
-        forgeID = model.lastRepository?.forge ?? model.forges.first?.id ?? .github
+        providerId = model.lastRepository?.provider ?? model.providers.first?.id ?? .github
         if let message = entry.errorMessage {
             tokenError = .message(message)
         }
     }
 
-    var forge: ForgeView? {
-        model.forges.first { $0.id == forgeID }
+    var provider: ProviderView? {
+        model.providers.first { $0.id == providerId }
     }
 
-    var forgeName: String {
-        forge?.name ?? ""
+    var providerName: String {
+        provider?.name ?? ""
     }
 
-    func selectForge(_ id: ForgeID) {
-        guard id != forgeID else { return }
-        forgeID = id
+    func selectProvider(_ id: ProviderId) {
+        guard id != providerId else { return }
+        providerId = id
         token = ""
         tokenError = nil
         forgetRepositories()
@@ -86,7 +86,7 @@ final class LoginFlowState {
         defer { listing = false }
         let requested = token
         do {
-            let listed = try await model.listRepositories(forge: forgeID, token: requested)
+            let listed = try await model.listRepositories(provider: providerId, token: requested)
             guard token == requested else { return }
             guard !listed.isEmpty else {
                 tokenError = .noRepositories
@@ -131,7 +131,7 @@ final class LoginFlowState {
         let result: InspectionResult
         do {
             result = try await model.inspect(
-                forge: forgeID, token: token, repositoryUrl: repository.url)
+                provider: providerId, token: token, repositoryUrl: repository.url)
         } catch {
             let core = error as? CoreError
             result = .unusable(

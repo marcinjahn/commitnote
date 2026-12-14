@@ -427,8 +427,9 @@ final class HostServicesObject {
     private func saveRememberedSession(_ arguments: HostArguments) throws -> JSValue {
         let record = try JSBridge.object(arguments[0])
         let coordinates = try JSBridge.object(record.forProperty("coordinates"))
-        guard let forge = ForgeID(rawValue: try JSBridge.string(coordinates.forProperty("forge"))) else {
-            throw HostCallError("Unknown forge")
+        let providerName = try JSBridge.string(coordinates.forProperty("provider"))
+        guard let provider = ProviderId(rawValue: providerName) else {
+            throw HostCallError("Unknown provider")
         }
         let keys = try JSBridge.object(record.forProperty("keys"))
         func raw(_ name: String, _ algorithm: HostKeyAlgorithm) throws -> Data {
@@ -437,7 +438,7 @@ final class HostServicesObject {
         let material = RememberedSessionMaterial(
             repoUrl: try JSBridge.string(record.forProperty("repoUrl")),
             coordinates: .init(
-                forge: forge,
+                provider: provider,
                 owner: try JSBridge.string(coordinates.forProperty("owner")),
                 repo: try JSBridge.string(coordinates.forProperty("repo"))),
             accessToken: try JSBridge.string(record.forProperty("accessToken")),
@@ -473,7 +474,7 @@ final class HostServicesObject {
                 let coordinates = JSBridge.newObject(
                     in: context,
                     [
-                        ("forge", material.coordinates.forge.rawValue),
+                        ("provider", material.coordinates.provider.rawValue),
                         ("owner", material.coordinates.owner),
                         ("repo", material.coordinates.repo),
                     ])

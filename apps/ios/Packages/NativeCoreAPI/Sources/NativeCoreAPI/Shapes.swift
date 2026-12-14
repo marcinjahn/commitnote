@@ -3,7 +3,7 @@ public enum LaunchAction: String, Codable, Sendable, CaseIterable {
     case search
 }
 
-public enum ForgeID: String, Codable, Equatable, Sendable {
+public enum ProviderId: String, Codable, Equatable, Sendable {
     case github
     case gitlab
 }
@@ -173,8 +173,8 @@ public struct RepositoryView: Codable, Equatable, Sendable {
     }
 }
 
-public struct ForgeView: Codable, Equatable, Sendable {
-    public var id: ForgeID
+public struct ProviderView: Codable, Equatable, Sendable {
+    public var id: ProviderId
     public var name: String
     public var accessTokenHint: String
     public var accessTokenCreationUrl: String

@@ -24,7 +24,7 @@ final class CommandTests: XCTestCase {
 
     func testEmptyParamsEncodeAsEmptyObject() throws {
         let empty = try json("{}")
-        XCTAssertEqual(try params(ForgesList()), empty)
+        XCTAssertEqual(try params(ProvidersList()), empty)
         XCTAssertEqual(try params(LoginLastRepository()), empty)
         XCTAssertEqual(try params(SyncRetry()), empty)
         XCTAssertEqual(try params(SyncFlush()), empty)
@@ -47,11 +47,11 @@ final class CommandTests: XCTestCase {
 
     func testParams() throws {
         XCTAssertEqual(
-            try params(LoginListRepositories(forge: .github, accessToken: "t")),
-            try json(#"{"forge":"github","accessToken":"t"}"#))
+            try params(LoginListRepositories(provider: .github, accessToken: "t")),
+            try json(#"{"provider":"github","accessToken":"t"}"#))
         XCTAssertEqual(
-            try params(LoginInspectRepository(forge: .gitlab, accessToken: "t", repositoryUrl: "u")),
-            try json(#"{"forge":"gitlab","accessToken":"t","repositoryUrl":"u"}"#))
+            try params(LoginInspectRepository(provider: .gitlab, accessToken: "t", repositoryUrl: "u")),
+            try json(#"{"provider":"gitlab","accessToken":"t","repositoryUrl":"u"}"#))
         XCTAssertEqual(
             try params(LoginUnlock(passphrase: "p")), try json(#"{"passphrase":"p"}"#))
         XCTAssertEqual(
@@ -104,25 +104,25 @@ final class CommandTests: XCTestCase {
             try json(empty), try json(#"{"id":1,"command":"tree.get","params":{}}"#))
     }
 
-    func testForgesAndRepositoryResults() throws {
-        let forges = try result(
-            ForgesList.self,
+    func testProvidersAndRepositoryResults() throws {
+        let providers = try result(
+            ProvidersList.self,
             #"""
-            {"forges":[{"id":"github","name":"GitHub","accessTokenHint":"hint",
+            {"providers":[{"id":"github","name":"GitHub","accessTokenHint":"hint",
             "accessTokenCreationUrl":"https://a.test/token","repositoryCreationUrl":"https://a.test/new"}]}
             """#)
-        XCTAssertEqual(forges.forges.count, 1)
-        XCTAssertEqual(forges.forges[0].id, .github)
-        XCTAssertEqual(forges.forges[0].accessTokenCreationUrl, "https://a.test/token")
-        XCTAssertEqual(forges.forges[0].repositoryCreationUrl, "https://a.test/new")
+        XCTAssertEqual(providers.providers.count, 1)
+        XCTAssertEqual(providers.providers[0].id, .github)
+        XCTAssertEqual(providers.providers[0].accessTokenCreationUrl, "https://a.test/token")
+        XCTAssertEqual(providers.providers[0].repositoryCreationUrl, "https://a.test/new")
 
         let last = try result(
-            LoginLastRepository.self, #"{"repoUrl":"https://a.test/x/y","forge":"gitlab"}"#)
+            LoginLastRepository.self, #"{"repoUrl":"https://a.test/x/y","provider":"gitlab"}"#)
         XCTAssertEqual(last.repoUrl, "https://a.test/x/y")
-        XCTAssertEqual(last.forge, .gitlab)
-        let none = try result(LoginLastRepository.self, #"{"repoUrl":null,"forge":null}"#)
+        XCTAssertEqual(last.provider, .gitlab)
+        let none = try result(LoginLastRepository.self, #"{"repoUrl":null,"provider":null}"#)
         XCTAssertNil(none.repoUrl)
-        XCTAssertNil(none.forge)
+        XCTAssertNil(none.provider)
 
         let listed = try result(
             LoginListRepositories.self,
@@ -373,7 +373,7 @@ final class CommandTests: XCTestCase {
     }
 
     func testVersion3CommandParams() throws {
-        XCTAssertEqual(NativeCoreAPIVersion.current, 12)
+        XCTAssertEqual(NativeCoreAPIVersion.current, 13)
         XCTAssertEqual(
             try params(NodeRename(path: ["a"], name: "b")), try json(#"{"path":["a"],"name":"b"}"#))
         XCTAssertEqual(
