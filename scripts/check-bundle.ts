@@ -236,7 +236,7 @@ async function findExactCspProblems(
   const expected = buildCsp(
     target,
     inlineScriptHashes(html),
-    buildModeFacts(mode).analyticsEndpoint,
+    buildModeFacts(mode),
   );
   return policy === expected
     ? []

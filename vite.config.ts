@@ -32,6 +32,7 @@ export default defineConfig(({ mode, command }) => {
       define: {
         __FAKE_FORGE__: JSON.stringify(fakeForge),
         __ANALYTICS_ENDPOINT__: JSON.stringify(facts.analyticsEndpoint),
+        __STORAGE_SERVICE_URL__: JSON.stringify(facts.storageServiceUrl),
         "process.env.NODE_ENV": JSON.stringify("production"),
       },
       plugins: [nativeCoreArgon2Redirect()],
@@ -59,10 +60,11 @@ export default defineConfig(({ mode, command }) => {
       __ANALYTICS_ENDPOINT__: JSON.stringify(
         command === "build" ? facts.analyticsEndpoint : null,
       ),
+      __STORAGE_SERVICE_URL__: JSON.stringify(facts.storageServiceUrl),
     },
     plugins: [
       svelte(),
-      commitNoteCsp("web", facts.analyticsEndpoint),
+      commitNoteCsp("web", facts),
       dropUnusedWasmAsset(),
       serviceWorker(),
     ],

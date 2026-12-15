@@ -1,10 +1,12 @@
 import type { Plugin } from "vite";
-import { buildCsp, inlineScriptHashes, type CspTarget } from "./csp.ts";
+import {
+  buildCsp,
+  inlineScriptHashes,
+  type CspOrigins,
+  type CspTarget,
+} from "./csp.ts";
 
-export function commitNoteCsp(
-  target: CspTarget,
-  analyticsEndpoint: string | null,
-): Plugin {
+export function commitNoteCsp(target: CspTarget, origins: CspOrigins): Plugin {
   return {
     name: "commitnote-csp",
     apply: "build",
@@ -17,7 +19,7 @@ export function commitNoteCsp(
             "commitnote-csp: no inline script found in index.html",
           );
         }
-        const csp = buildCsp(target, hashes, analyticsEndpoint);
+        const csp = buildCsp(target, hashes, origins);
         // Returned as a raw string, not a tag descriptor: Vite's tag serializer
         // HTML-entity-escapes attribute values (e.g. ' -> &#39;), which would
         // corrupt the CSP's quoted source expressions.

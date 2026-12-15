@@ -36,7 +36,7 @@ test("login screen renders under the production CSP", async ({ page }) => {
   await expect(cspMeta).toHaveAttribute("content", buildCsp(
       "web",
       [`'sha256-${bootScriptHash}'`],
-      buildModeFacts("fake-forge").analyticsEndpoint,
+      buildModeFacts("fake-forge"),
     ));
 
   await expect(page.getByText(FAKE_FORGE_BANNER)).toBeVisible();

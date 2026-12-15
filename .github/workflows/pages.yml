@@ -28,6 +28,8 @@ jobs:
       - run: just check
       - run: just test
       - run: just check-bundle
+        env:
+          VITE_STORAGE_SERVICE_URL: ${{ vars.STORAGE_SERVICE_URL }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

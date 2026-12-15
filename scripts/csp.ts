@@ -13,10 +13,15 @@ export function inlineScriptHashes(html: string): string[] {
   return hashes;
 }
 
+export interface CspOrigins {
+  analyticsEndpoint: string | null;
+  storageServiceUrl: string | null;
+}
+
 export function buildCsp(
   target: CspTarget,
   scriptHashes: readonly string[],
-  analyticsEndpoint: string | null,
+  { analyticsEndpoint, storageServiceUrl }: CspOrigins,
 ): string {
   const analyticsOrigin =
     analyticsEndpoint === null ? null : new URL(analyticsEndpoint).origin;
@@ -41,6 +46,9 @@ export function buildCsp(
   const connectSrc = ["connect-src https://api.github.com https://gitlab.com"];
   if (analyticsOrigin !== null) {
     connectSrc.push(analyticsOrigin);
+  }
+  if (storageServiceUrl !== null) {
+    connectSrc.push(new URL(storageServiceUrl).origin);
   }
   return [
     "default-src 'self'",

@@ -65,7 +65,7 @@ export default defineConfig(({ mode, command }) => {
         command === "build" ? analyticsEndpoint : null,
       ),
     },
-    plugins: [landingBoot(), commitNoteCsp("landing", analyticsEndpoint)],
+    plugins: [landingBoot(), commitNoteCsp("landing", { analyticsEndpoint, storageServiceUrl: null }),],
     server: { fs: { allow: [repoRoot] } },
     build: {
       outDir: resolve(repoRoot, mode === "fake-forge" ? "dist-fake" : "dist"),

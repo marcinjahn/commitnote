@@ -152,6 +152,13 @@ async function positiveControlProblems(): Promise<string[]> {
   ) {
     problems.push(`the core bundle never sends visits to ${endpoint}`);
   }
+  const serviceUrl = buildModeFacts("native-core").storageServiceUrl;
+  if (
+    serviceUrl !== null &&
+    !(await foundNeedles(PROD_DIR, [serviceUrl])).has(serviceUrl)
+  ) {
+    problems.push(`the core bundle never uses the service URL ${serviceUrl}`);
+  }
   return problems;
 }
 
