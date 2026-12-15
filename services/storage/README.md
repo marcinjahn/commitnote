@@ -15,7 +15,9 @@ Objects are created in the EU jurisdiction.
 
 The Worker itself is stateless: it does routing, CORS, request size checks and forwarding. The service
 stores only ciphertext, encrypted paths and public parameters, never a passphrase or a key, and it logs
-nothing about requests. The HTTP API is versioned under `/v1` and has no Cloudflare-specific semantics;
+nothing about requests. When it answers `server_error`, the Worker or Durable Object writes the
+runtime's error message to the console; with persisted logs off, only an open real-time tail sees
+it. The HTTP API is versioned under `/v1` and has no Cloudflare-specific semantics;
 [`openapi.yaml`](openapi.yaml) describes it as an OpenAPI 3.1 document.
 
 ## Layout
@@ -109,6 +111,8 @@ a workstation.
 - You can start it by hand (`workflow_dispatch`): `gh workflow run storage.yml --ref main`.
 - The deploy publishes the Worker on the custom domain `api.commitnote.eu`, so the service URL is
   `https://api.commitnote.eu`. `workers.dev` and preview URLs are off.
+- After deploying, the job requests the public parameters of an unknown notes repo on that domain and
+  fails unless it answers 404 `{"error":"not_found"}`. The request is read-only.
 
 ## Putting it in production
 
