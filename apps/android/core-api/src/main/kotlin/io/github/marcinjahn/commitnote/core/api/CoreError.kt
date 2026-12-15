@@ -27,6 +27,7 @@ value class CoreErrorKind(
         val TREE_TRUNCATED = CoreErrorKind("treeTruncated")
         val UNDECRYPTABLE = CoreErrorKind("undecryptable")
         val KEY_CHANGED = CoreErrorKind("keyChanged")
+        val NOTES_REPO_GONE = CoreErrorKind("notesRepoGone")
         val STORAGE_FULL = CoreErrorKind("storageFull")
         val TOO_LARGE = CoreErrorKind("tooLarge")
         val SERVICE_LIMIT_REACHED = CoreErrorKind("serviceLimitReached")
@@ -55,6 +56,7 @@ value class CoreErrorKind(
                 TREE_TRUNCATED,
                 UNDECRYPTABLE,
                 KEY_CHANGED,
+                NOTES_REPO_GONE,
                 STORAGE_FULL,
                 TOO_LARGE,
                 SERVICE_LIMIT_REACHED,

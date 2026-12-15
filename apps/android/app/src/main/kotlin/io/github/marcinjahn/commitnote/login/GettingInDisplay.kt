@@ -14,6 +14,7 @@ import io.github.marcinjahn.commitnote.navigation.Initialize
 import io.github.marcinjahn.commitnote.navigation.KeyChanged
 import io.github.marcinjahn.commitnote.navigation.Login
 import io.github.marcinjahn.commitnote.navigation.NotesRepoCreated
+import io.github.marcinjahn.commitnote.navigation.NotesRepoGone
 import io.github.marcinjahn.commitnote.navigation.RepositoryPicker
 import io.github.marcinjahn.commitnote.navigation.Startup
 import io.github.marcinjahn.commitnote.navigation.StartupFailed
@@ -50,6 +51,11 @@ fun GettingInDisplay(
                     retained(
                         phase,
                     ) { it as? SessionPhase.KeyChanged }?.let { KeyChangedScreen(session, it) }
+                }
+                entry<NotesRepoGone> {
+                    retained(phase) {
+                        it as? SessionPhase.NotesRepoGone
+                    }?.let { NotesRepoGoneScreen(session, it) }
                 }
                 entry<Login> {
                     retained(
@@ -102,6 +108,10 @@ private fun SessionPhase.gettingInStack(): List<GettingInRoute> =
 
         is SessionPhase.KeyChanged -> {
             listOf(KeyChanged)
+        }
+
+        is SessionPhase.NotesRepoGone -> {
+            listOf(NotesRepoGone)
         }
 
         SessionPhase.Starting, is SessionPhase.ResumeFailed, SessionPhase.Unlocked -> {

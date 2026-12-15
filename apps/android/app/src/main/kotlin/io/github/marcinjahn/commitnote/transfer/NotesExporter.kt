@@ -34,6 +34,11 @@ class NotesExporter(
     private val mutableState = MutableStateFlow(ExportState.Idle)
     val state: StateFlow<ExportState> = mutableState.asStateFlow()
 
+    private val mutableNotice = MutableStateFlow<String?>(null)
+
+    /** The core's notice that the last saved archive left notes out, until the next export. */
+    val notice: StateFlow<String?> = mutableNotice.asStateFlow()
+
     private val documentRequests = Channel<String>(Channel.CONFLATED)
 
     /** The file names to ask the user where to save the export under. */
@@ -44,6 +49,7 @@ class NotesExporter(
     fun export() {
         if (state.value == ExportState.Exporting) return
         mutableState.value = ExportState.Exporting
+        mutableNotice.value = null
         scope.launch {
             try {
                 session.editor.flush()
@@ -77,6 +83,7 @@ class NotesExporter(
                         stream.use { it.write(bytes) }
                     }
                     archive = null
+                    mutableNotice.value = exported.notice
                     ExportState.Idle
                 } catch (_: IOException) {
                     ExportState.Failed

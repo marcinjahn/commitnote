@@ -88,24 +88,31 @@ class CommandShapesTest {
                 {"id":"github","name":"GitHub",
                 "capabilities":{"atomicCommits":"native","historyRemoval":true,"blobPreUpload":true,
                 "observedRateLimit":true,"sharing":{"maxImages":20,"needsExtraTokenPermissions":true},
-                "repositoryLink":true},
+                "repositoryLink":true,
+                "dataDeletion":{"by":"user","shareNoun":"secret gists","repositoryDeleteHint":"open its Settings"}},
                 "loginMethod":{"kind":"access-token-and-repository","accessTokenHint":"ghp_...",
                 "accessTokenCreationUrl":"https://github.com/settings/tokens",
                 "repositoryCreationUrl":"https://github.com/new"}},
                 {"id":"gitlab","name":"GitLab",
                 "capabilities":{"atomicCommits":"afterSetup","historyRemoval":false,"blobPreUpload":false,
                 "observedRateLimit":true,"sharing":{"maxImages":9,"needsExtraTokenPermissions":false},
-                "repositoryLink":true},
+                "repositoryLink":true,
+                "dataDeletion":{"by":"user","shareNoun":"snippets","repositoryDeleteHint":"open Settings, General"}},
                 "loginMethod":{"kind":"notes-repo-id"}},
                 {"id":"native","name":"Native storage",
                 "capabilities":{"atomicCommits":"native","historyRemoval":true,"blobPreUpload":true,
                 "observedRateLimit":true,"sharing":{"maxImages":9,"needsExtraTokenPermissions":false},
-                "repositoryLink":true},
+                "repositoryLink":true,
+                "dataDeletion":{"by":"app"}},
                 "loginMethod":{"kind":"notes-repo-id"}}]}""",
                 ).providers
 
         val github = result[0]
         assertEquals(AtomicCommits.NATIVE, github.capabilities.atomicCommits)
+        assertEquals(
+            DataDeletionCapability.User("secret gists", "open its Settings"),
+            github.capabilities.dataDeletion,
+        )
         assertEquals(SharingCapability(20, true), github.capabilities.sharing)
         assertEquals(
             LoginMethodView.AccessTokenAndRepository(
@@ -122,6 +129,7 @@ class CommandShapesTest {
         assertNull(gitlab.accessTokenLogin)
         val native = result[2]
         assertEquals(ProviderId.NATIVE, native.id)
+        assertEquals(DataDeletionCapability.App, native.capabilities.dataDeletion)
         assertEquals(LoginMethodView.NotesRepoId, native.loginMethod)
     }
 
@@ -483,5 +491,125 @@ class CommandShapesTest {
                 FakeProcessImageParams("AA", "image/png", FakeImageProfile.SHARE),
             ),
         )
+    }
+
+    @Test
+    fun `session removeLocalData and dataDeletion cancel send no params`() {
+        assertEquals(
+            """{"id":1,"command":"session.removeLocalData","params":{}}""",
+            CoreCommands.sessionRemoveLocalData.encodeRequest(1, Empty),
+        )
+        assertEquals(
+            """{"id":2,"command":"dataDeletion.cancel","params":{}}""",
+            CoreCommands.dataDeletionCancel.encodeRequest(2, Empty),
+        )
+        assertEquals(Empty, CoreCommands.sessionRemoveLocalData.result("{}"))
+        assertEquals(Empty, CoreCommands.dataDeletionCancel.result("{}"))
+    }
+
+    @Test
+    fun `dataDeletion form decodes both variants`() {
+        assertEquals(
+            DataDeletionFormResult(
+                DataDeletionForm.ByApp(
+                    DataDeletionConfirmationCopy(
+                        "Delete all data",
+                        listOf("First", "Second"),
+                        "Warning",
+                        "Export notes",
+                        "Prompt",
+                        "Passphrase",
+                        "Cancel",
+                        "Delete everything",
+                        "Deleting",
+                    ),
+                ),
+            ),
+            CoreCommands.dataDeletionForm.result(
+                """{"form":{"kind":"byApp","copy":{"title":"Delete all data",""" +
+                    """"body":["First","Second"],"warning":"Warning",""" +
+                    """"exportLabel":"Export notes","passphrasePrompt":"Prompt",""" +
+                    """"passphraseLabel":"Passphrase","cancelLabel":"Cancel",""" +
+                    """"confirmLabel":"Delete everything","workingLabel":"Deleting"}}}""",
+            ),
+        )
+        assertEquals(
+            DataDeletionFormResult(
+                DataDeletionForm.ByUser(
+                    DataDeletionMessageCopy("Delete all data", listOf("Only"), "Close", "Log out"),
+                ),
+            ),
+            CoreCommands.dataDeletionForm.result(
+                """{"form":{"kind":"byUser","copy":{"title":"Delete all data","body":["Only"],""" +
+                    """"closeLabel":"Close","logOutLabel":"Log out"}}}""",
+            ),
+        )
+    }
+
+    @Test
+    fun `dataDeletion start encodes the passphrase and both commands decode every outcome`() {
+        val params = PassphraseParams(Secret("secret passphrase"))
+
+        assertEquals(
+            """{"id":1,"command":"dataDeletion.start","params":{"passphrase":"secret passphrase"}}""",
+            CoreCommands.dataDeletionStart.encodeRequest(1, params),
+        )
+        assertFalse(params.toString().contains("secret passphrase"))
+        assertEquals(
+            """{"id":2,"command":"dataDeletion.continue","params":{}}""",
+            CoreCommands.dataDeletionContinue.encodeRequest(2, Empty),
+        )
+
+        val outcomes =
+            mapOf(
+                """{"kind":"deleted"}""" to DataDeletionOutcome.Deleted,
+                """{"kind":"failed","message":"m","clearPassphrase":true}""" to
+                    DataDeletionOutcome.Failed("m", true),
+                """{"kind":"retry","message":"m","retryLabel":"Again","cancelLabel":"No"}""" to
+                    DataDeletionOutcome.Retry("m", "Again", "No"),
+                """{"kind":"confirmAnyway","message":"m",""" +
+                    """"confirmLabel":"Yes","cancelLabel":"No"}""" to
+                    DataDeletionOutcome.ConfirmAnyway("m", "Yes", "No"),
+                """{"kind":"stopped"}""" to DataDeletionOutcome.Stopped,
+            )
+        for ((json, outcome) in outcomes) {
+            assertEquals(
+                DataDeletionOutcomeResult(outcome),
+                CoreCommands.dataDeletionStart.result("""{"outcome":$json}"""),
+            )
+            assertEquals(
+                DataDeletionOutcomeResult(outcome),
+                CoreCommands.dataDeletionContinue.result("""{"outcome":$json}"""),
+            )
+        }
+    }
+
+    @Test
+    fun `export notes decodes the archive with and without a notice`() {
+        val archive = """{"fileName":"notes.zip","mimeType":"application/zip","base64":"UEs=""""
+        assertEquals(
+            ExportedArchive("notes.zip", "application/zip", "UEs=", "2 notes left out"),
+            CoreCommands.exportNotes.result("""$archive,"notice":"2 notes left out"}"""),
+        )
+        assertEquals(
+            ExportedArchive("notes.zip", "application/zip", "UEs=", null),
+            CoreCommands.exportNotes.result("""$archive,"notice":null}"""),
+        )
+        assertEquals(
+            ExportedArchive("notes.zip", "application/zip", "UEs=", null),
+            CoreCommands.exportNotes.result("$archive}"),
+        )
+    }
+
+    @Test
+    fun `deleteNotesRepo encodes the notes repo id`() {
+        assertEquals(
+            """{"id":1,"command":"fake.deleteNotesRepo","params":{"notesRepoId":"7k3m-9q2x-5b8d-4f6h-1j0n-3p5r-7t9v"}}""",
+            FakeCoreCommands.deleteNotesRepo.encodeRequest(
+                1,
+                FakeDeleteNotesRepoParams("7k3m-9q2x-5b8d-4f6h-1j0n-3p5r-7t9v"),
+            ),
+        )
+        assertEquals(Empty, FakeCoreCommands.deleteNotesRepo.result("{}"))
     }
 }

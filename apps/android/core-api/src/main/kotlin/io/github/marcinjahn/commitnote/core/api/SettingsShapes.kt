@@ -154,6 +154,7 @@ data class SettingsCopy(
         val notesRepoIdCopyLabel: String,
         val notesRepoIdCopied: String,
         val notesRepoIdHint: String,
+        val deleteAllDataLabel: String,
     )
 }
 
@@ -167,6 +168,7 @@ data class SettingsView(
     val canExport: Boolean,
     val canImport: Boolean,
     val canChangePassphrase: Boolean,
+    val canDeleteAllData: Boolean,
 ) {
     @Serializable
     data class Values(

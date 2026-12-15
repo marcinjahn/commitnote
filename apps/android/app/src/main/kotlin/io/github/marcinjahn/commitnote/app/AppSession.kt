@@ -124,6 +124,12 @@ class AppSession(
         return outcome
     }
 
+    /** Removes what this device keeps for the notes repo that is gone and routes to login. */
+    suspend fun removeLocalData() {
+        send(CoreCommands.sessionRemoveLocalData, Empty)
+        leaveUnlocked()
+    }
+
     /** Runs [block] in the session, so that it outlives the screen that asked; failures are dropped. */
     fun launchInSession(block: suspend () -> Unit) {
         scope.launchReporting(block)
@@ -227,11 +233,14 @@ class AppSession(
         enterLogin(error = null)
     }
 
-    internal suspend fun loginStep(error: String?): GettingInStep.Login {
+    internal suspend fun loginStep(
+        error: String?,
+        notice: String? = null,
+    ): GettingInStep.Login {
         val providers = send(CoreCommands.providersList, Empty).providers
         val last = send(CoreCommands.loginLastRepository, Empty)
         val preferred = last.provider?.takeIf { id -> providers.any { it.id == id } }
-        return GettingInStep.Login(providers, preferred, error)
+        return GettingInStep.Login(providers, preferred, error, notice)
     }
 
     internal suspend fun enterUnlocked() {
@@ -306,7 +315,11 @@ class AppSession(
             }
 
             SessionResumeResult.Resumed -> {
-                if (phase.value !is SessionPhase.KeyChanged) enterUnlocked()
+                if (phase.value !is SessionPhase.KeyChanged &&
+                    phase.value !is SessionPhase.NotesRepoGone
+                ) {
+                    enterUnlocked()
+                }
             }
 
             is SessionResumeResult.Failed -> {
@@ -319,7 +332,10 @@ class AppSession(
         }
     }
 
-    private suspend fun enterLogin(error: String?) {
+    private suspend fun enterLogin(
+        error: String?,
+        notice: String? = null,
+    ) {
         editor.reset()
         lastView.reset()
         treeReadyHandled = false
@@ -331,14 +347,19 @@ class AppSession(
         pendingLaunches.clear()
         keyChangeCredentials = null
         loggedOutForKeyChange = false
-        mutablePhase.value = SessionPhase.GettingIn(loginStep(error))
+        mutablePhase.value = SessionPhase.GettingIn(loginStep(error, notice))
     }
 
-    /** Both the logout result and `sessionEnded` end an unlocked session; the first one wins. */
-    private fun leaveUnlocked() {
-        if (phase.value != SessionPhase.Unlocked) return
+    /**
+     * Both the command result and `sessionEnded` end an unlocked session or the notes-repo-gone
+     * screen; the first one wins.
+     */
+    private fun leaveUnlocked(notice: String? = null) {
+        if (phase.value != SessionPhase.Unlocked && phase.value !is SessionPhase.NotesRepoGone) {
+            return
+        }
         mutablePhase.value = SessionPhase.Starting
-        scope.launchReporting { enterLogin(error = null) }
+        scope.launchReporting { enterLogin(error = null, notice = notice) }
     }
 
     private suspend fun endKeyChangedSession() {
@@ -419,8 +440,18 @@ class AppSession(
                 reduceKeyChanged(event)
             }
 
+            is CoreEvent.NotesRepoGone -> {
+                mutablePhase.value =
+                    SessionPhase.NotesRepoGone(
+                        title = event.title,
+                        message = event.message,
+                        exportLabel = event.exportLabel,
+                        removeLabel = event.removeLabel,
+                    )
+            }
+
             is CoreEvent.SessionEnded -> {
-                leaveUnlocked()
+                leaveUnlocked(event.notice)
             }
 
             is CoreEvent.SettingsChanged -> {

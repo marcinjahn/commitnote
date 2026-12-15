@@ -1,6 +1,7 @@
 package io.github.marcinjahn.commitnote.navigation
 
 import androidx.navigation3.runtime.NavKey
+import io.github.marcinjahn.commitnote.core.api.DataDeletionConfirmationCopy
 import io.github.marcinjahn.commitnote.editor.NoteMatch
 import kotlinx.serialization.Serializable
 import java.util.UUID
@@ -57,6 +58,12 @@ data object About : MainRoute
 @Serializable
 data object ChangePassphrase : MainRoute
 
+/** The confirmation of a data deletion by the app; [copy] is what the core served for it. */
+@Serializable
+data class DeleteAllData(
+    val copy: DataDeletionConfirmationCopy,
+) : MainRoute
+
 /** The routes of getting into a session; their stack is derived from the session phase. */
 @Serializable
 sealed interface GettingInRoute : NavKey
@@ -84,6 +91,9 @@ data object UnusableRepository : GettingInRoute
 
 @Serializable
 data object KeyChanged : GettingInRoute
+
+@Serializable
+data object NotesRepoGone : GettingInRoute
 
 @Serializable
 data object StartupFailed : GettingInRoute

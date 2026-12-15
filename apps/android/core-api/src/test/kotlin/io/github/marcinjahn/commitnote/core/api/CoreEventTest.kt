@@ -76,10 +76,42 @@ class CoreEventTest {
     }
 
     @Test
-    fun `sessionEnded decodes its reason`() {
+    fun `sessionEnded decodes each reason and its notice`() {
         assertEquals(
-            CoreEvent.SessionEnded(SessionEndReason.LOGGED_OUT),
-            event("""{"kind":"event","event":"sessionEnded","payload":{"reason":"loggedOut"}}"""),
+            CoreEvent.SessionEnded(SessionEndReason.LOGGED_OUT, null),
+            event(
+                """{"kind":"event","event":"sessionEnded","payload":{"reason":"loggedOut","notice":null}}""",
+            ),
+        )
+        assertEquals(
+            CoreEvent.SessionEnded(SessionEndReason.DATA_DELETED, "All data was deleted."),
+            event(
+                """{"kind":"event","event":"sessionEnded","payload":""" +
+                    """{"reason":"dataDeleted","notice":"All data was deleted."}}""",
+            ),
+        )
+        assertEquals(
+            CoreEvent.SessionEnded(SessionEndReason.REMOVED_FROM_DEVICE, null),
+            event(
+                """{"kind":"event","event":"sessionEnded","payload":{"reason":"removedFromDevice","notice":null}}""",
+            ),
+        )
+    }
+
+    @Test
+    fun `notesRepoGone decodes its texts`() {
+        assertEquals(
+            CoreEvent.NotesRepoGone(
+                "Gone",
+                "It no longer exists.",
+                "Export notes",
+                "Remove from this device",
+            ),
+            event(
+                """{"kind":"event","event":"notesRepoGone","payload":{"title":"Gone",""" +
+                    """"message":"It no longer exists.","exportLabel":"Export notes",""" +
+                    """"removeLabel":"Remove from this device"}}""",
+            ),
         )
     }
 

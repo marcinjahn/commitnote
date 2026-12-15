@@ -25,6 +25,12 @@ object CoreCommands {
     val sessionResume = command<SessionResumeParams, SessionResumeResult>("session.resume")
     val sessionLogout = command<SessionLogoutParams, SessionLogoutResult>("session.logout")
     val sessionNotesRepoId = command<Empty, SessionNotesRepoIdResult>("session.notesRepoId")
+    val sessionRemoveLocalData = command<Empty, Empty>("session.removeLocalData")
+    val dataDeletionForm = command<Empty, DataDeletionFormResult>("dataDeletion.form")
+    val dataDeletionStart =
+        command<PassphraseParams, DataDeletionOutcomeResult>("dataDeletion.start")
+    val dataDeletionContinue = command<Empty, DataDeletionOutcomeResult>("dataDeletion.continue")
+    val dataDeletionCancel = command<Empty, Empty>("dataDeletion.cancel")
     val treeGet = command<Empty, TreeGetResult>("tree.get")
     val noteOpen = command<NoteOpenParams, NoteOpenResult>("note.open")
     val syncRefresh = command<Empty, Empty>("sync.refresh")
@@ -130,6 +136,11 @@ object CoreCommands {
             sessionResume,
             sessionLogout,
             sessionNotesRepoId,
+            sessionRemoveLocalData,
+            dataDeletionForm,
+            dataDeletionStart,
+            dataDeletionContinue,
+            dataDeletionCancel,
             treeGet,
             noteOpen,
             syncRefresh,
@@ -236,6 +247,7 @@ object FakeCoreCommands {
         command<FakeHasCachedTreeParams, FakeHasCachedTreeResult>("fake.hasCachedTree")
     val processImage = command<FakeProcessImageParams, FakeProcessImageResult>("fake.processImage")
     val importArchive = command<Empty, ImportArchiveOutcome>("fake.importArchive")
+    val deleteNotesRepo = command<FakeDeleteNotesRepoParams, Empty>("fake.deleteNotesRepo")
 
     val all: List<CoreCommand<*, *>> =
         listOf(
@@ -257,5 +269,6 @@ object FakeCoreCommands {
             hasCachedTree,
             processImage,
             importArchive,
+            deleteNotesRepo,
         )
 }

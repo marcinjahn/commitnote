@@ -20,6 +20,22 @@ data class SharingCapability(
     val needsExtraTokenPermissions: Boolean,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+@JsonClassDiscriminator("by")
+sealed interface DataDeletionCapability {
+    @Serializable
+    @SerialName("app")
+    data object App : DataDeletionCapability
+
+    @Serializable
+    @SerialName("user")
+    data class User(
+        val shareNoun: String,
+        val repositoryDeleteHint: String,
+    ) : DataDeletionCapability
+}
+
 @Serializable
 data class ProviderCapabilities(
     val atomicCommits: AtomicCommits,
@@ -28,6 +44,7 @@ data class ProviderCapabilities(
     val observedRateLimit: Boolean,
     val sharing: SharingCapability,
     val repositoryLink: Boolean,
+    val dataDeletion: DataDeletionCapability,
 )
 
 @OptIn(ExperimentalSerializationApi::class)

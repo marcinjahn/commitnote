@@ -206,6 +206,11 @@ data class FakeChangeRepoKeyParams(
 )
 
 @Serializable
+data class FakeDeleteNotesRepoParams(
+    val notesRepoId: String,
+)
+
+@Serializable
 data class FakeFailNextParams(
     val repo: String,
     val operation: String,

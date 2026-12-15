@@ -31,6 +31,14 @@ sealed interface SessionPhase {
         val exportLabel: String,
         val canUnlock: Boolean,
     ) : SessionPhase
+
+    /** The notes repo was deleted elsewhere; nothing is removed until the user chooses to. */
+    data class NotesRepoGone(
+        val title: String,
+        val message: String,
+        val exportLabel: String,
+        val removeLabel: String,
+    ) : SessionPhase
 }
 
 sealed interface StartupFailure {
@@ -50,6 +58,8 @@ sealed interface GettingInStep {
         val providers: List<ProviderView>,
         val preferredProvider: ProviderId?,
         val error: String?,
+        /** A neutral message about how the last session ended, shown until a login starts. */
+        val notice: String? = null,
     ) : GettingInStep {
         override val previous: GettingInStep? get() = null
     }

@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 object NativeCoreApi {
-    const val VERSION = 16
+    const val VERSION = 17
     const val MARKER = "commitnote-native-core"
 }
 
@@ -35,6 +35,11 @@ object CoreNames {
             "session.resume",
             "session.logout",
             "session.notesRepoId",
+            "session.removeLocalData",
+            "dataDeletion.form",
+            "dataDeletion.start",
+            "dataDeletion.continue",
+            "dataDeletion.cancel",
             "tree.get",
             "note.open",
             "sync.refresh",
@@ -131,6 +136,7 @@ object CoreNames {
             "noticeCleared",
             "keyChanged",
             "sessionEnded",
+            "notesRepoGone",
             "historyChanged",
             "sharesChanged",
             "settingsChanged",
@@ -160,5 +166,6 @@ object CoreNames {
             "fake.hasCachedTree",
             "fake.processImage",
             "fake.importArchive",
+            "fake.deleteNotesRepo",
         )
 }

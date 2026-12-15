@@ -36,6 +36,8 @@ data class ExportedArchive(
     val fileName: String,
     val mimeType: String,
     val base64: String,
+    /** Says that notes this device does not hold were left out; null when it is complete. */
+    val notice: String? = null,
 )
 
 @Serializable

@@ -78,8 +78,10 @@ import io.github.marcinjahn.commitnote.core.api.SettingScope
 import io.github.marcinjahn.commitnote.core.api.SettingsCopy
 import io.github.marcinjahn.commitnote.core.api.SettingsSaveState
 import io.github.marcinjahn.commitnote.core.api.SettingsView
+import io.github.marcinjahn.commitnote.datadeletion.DeleteAllDataMessageDialog
 import io.github.marcinjahn.commitnote.navigation.About
 import io.github.marcinjahn.commitnote.navigation.ChangePassphrase
+import io.github.marcinjahn.commitnote.navigation.DeleteAllData
 import io.github.marcinjahn.commitnote.navigation.MainRoute
 import io.github.marcinjahn.commitnote.navigation.SharedLinks
 import io.github.marcinjahn.commitnote.navigation.Trash
@@ -117,6 +119,7 @@ fun SettingsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val unsavedLogout by viewModel.unsavedLogout.collectAsStateWithLifecycle()
     val notesRepoId by viewModel.notesRepoId.collectAsStateWithLifecycle()
+    val deletionMessage by viewModel.deletionMessage.collectAsStateWithLifecycle()
     val importState by transfer.importState.collectAsStateWithLifecycle()
     val importing by transfer.importing.collectAsStateWithLifecycle()
     val exportState by transfer.exporter.state.collectAsStateWithLifecycle()
@@ -197,6 +200,13 @@ fun SettingsScreen(
         }
     }
 
+    deletionMessage?.let {
+        DeleteAllDataMessageDialog(
+            copy = it,
+            onClose = viewModel::dismissDeletionMessage,
+            onLogOut = { viewModel.logOut(anyway = false) },
+        )
+    }
     unsavedLogout?.let {
         LogoutUnsavedDialog(
             count = it.count,
@@ -283,6 +293,13 @@ private fun SettingsContent(
         enabled = view.canChangePassphrase,
         tag = "settings-change-passphrase",
         onClick = { navigate(ChangePassphrase) },
+    )
+    LinkRow(
+        label = copy.data.deleteAllDataLabel,
+        enabled = view.canDeleteAllData,
+        destructive = true,
+        tag = "settings-delete-all-data",
+        onClick = { viewModel.openDeleteAllData { navigate(DeleteAllData(it)) } },
     )
     LinkRow(
         label = stringResource(R.string.menu_log_out),
@@ -761,12 +778,15 @@ private fun LinkRow(
     label: String,
     enabled: Boolean,
     tag: String,
+    destructive: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val color =
+        if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     Text(
         label,
         style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f),
+        color = color.copy(alpha = if (enabled) 1f else 0.38f),
         modifier =
             Modifier
                 .fillMaxWidth()

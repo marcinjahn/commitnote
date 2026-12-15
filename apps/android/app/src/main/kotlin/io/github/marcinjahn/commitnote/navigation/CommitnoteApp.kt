@@ -28,6 +28,7 @@ import io.github.marcinjahn.commitnote.app.SessionPhase
 import io.github.marcinjahn.commitnote.core.api.CoreCommands
 import io.github.marcinjahn.commitnote.core.api.Empty
 import io.github.marcinjahn.commitnote.core.api.LaunchAction
+import io.github.marcinjahn.commitnote.datadeletion.DeleteAllDataScreen
 import io.github.marcinjahn.commitnote.history.HistoryScreen
 import io.github.marcinjahn.commitnote.login.GettingInDisplay
 import io.github.marcinjahn.commitnote.note.ImageViewerScreen
@@ -61,7 +62,7 @@ fun CommitnoteApp(
     LaunchedEffect(phase) {
         val leftSession =
             phase is SessionPhase.GettingIn || phase is SessionPhase.KeyChanged ||
-                phase is SessionPhase.StartupFailed
+                phase is SessionPhase.NotesRepoGone || phase is SessionPhase.StartupFailed
         if (leftSession && mainStack.toList() != listOf(Tree)) {
             mainStack.clear()
             mainStack.add(Tree)
@@ -195,6 +196,9 @@ private fun MainDisplay(
                 }
                 entry<ChangePassphrase> {
                     ChangePassphraseScreen(session, onBack = { back() })
+                }
+                entry<DeleteAllData> { route ->
+                    DeleteAllDataScreen(session, route.copy, onBack = { back() })
                 }
             },
     )

@@ -86,6 +86,15 @@ sealed interface CoreEvent {
     @Serializable
     data class SessionEnded(
         val reason: SessionEndReason,
+        val notice: String?,
+    ) : CoreEvent
+
+    @Serializable
+    data class NotesRepoGone(
+        val title: String,
+        val message: String,
+        val exportLabel: String,
+        val removeLabel: String,
     ) : CoreEvent
 
     @Serializable
@@ -144,6 +153,7 @@ sealed interface CoreEvent {
                 "noticeCleared" to NoticeCleared.serializer(),
                 "keyChanged" to KeyChanged.serializer(),
                 "sessionEnded" to SessionEnded.serializer(),
+                "notesRepoGone" to NotesRepoGone.serializer(),
                 "historyChanged" to HistoryChanged.serializer(),
                 "sharesChanged" to SharesChanged.serializer(),
                 "settingsChanged" to SettingsChanged.serializer(),

@@ -4,6 +4,9 @@ import androidx.lifecycle.viewModelScope
 import io.github.marcinjahn.commitnote.app.AppSession
 import io.github.marcinjahn.commitnote.app.SettingsState
 import io.github.marcinjahn.commitnote.core.api.CoreCommands
+import io.github.marcinjahn.commitnote.core.api.DataDeletionConfirmationCopy
+import io.github.marcinjahn.commitnote.core.api.DataDeletionForm
+import io.github.marcinjahn.commitnote.core.api.DataDeletionMessageCopy
 import io.github.marcinjahn.commitnote.core.api.DeviceSetNameParams
 import io.github.marcinjahn.commitnote.core.api.Empty
 import io.github.marcinjahn.commitnote.core.api.LogoutOutcome
@@ -38,6 +41,11 @@ class SettingsViewModel(
     private val mutableUnsavedLogout = MutableStateFlow<UnsavedLogout?>(null)
     val unsavedLogout: StateFlow<UnsavedLogout?> = mutableUnsavedLogout.asStateFlow()
 
+    private val mutableDeletionMessage = MutableStateFlow<DataDeletionMessageCopy?>(null)
+
+    /** What to show instead of a confirmation when the user, not the app, deletes the data. */
+    val deletionMessage: StateFlow<DataDeletionMessageCopy?> = mutableDeletionMessage.asStateFlow()
+
     init {
         launchAction {
             mutableNotesRepoId.value =
@@ -70,7 +78,21 @@ class SettingsViewModel(
 
     fun setReopenLastView(enabled: Boolean) = launchAction { session.lastView.setEnabled(enabled) }
 
+    /** Opens the confirmation through [openConfirmation], or the message that replaces it. */
+    fun openDeleteAllData(openConfirmation: (DataDeletionConfirmationCopy) -> Unit) =
+        launchAction {
+            when (val form = session.send(CoreCommands.dataDeletionForm, Empty).form) {
+                is DataDeletionForm.ByApp -> openConfirmation(form.copy)
+                is DataDeletionForm.ByUser -> mutableDeletionMessage.value = form.copy
+            }
+        }
+
+    fun dismissDeletionMessage() {
+        mutableDeletionMessage.value = null
+    }
+
     fun logOut(anyway: Boolean) {
+        mutableDeletionMessage.value = null
         mutableUnsavedLogout.value = null
         viewModelScope.launch {
             reporting {

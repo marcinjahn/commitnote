@@ -44,7 +44,7 @@ class GettingIn internal constructor(
         provider: ProviderView,
         accessToken: Secret,
     ): Boolean {
-        val login = step as? GettingInStep.Login ?: return true
+        val login = startLogin() ?: return true
         val repositories =
             session
                 .send(
@@ -99,7 +99,7 @@ class GettingIn internal constructor(
         passphrase: Secret,
         remember: Boolean,
     ) {
-        if (step !is GettingInStep.Login) return
+        if (startLogin() == null) return
         rememberedSession.setPersist(remember)
         val created =
             session.send(
@@ -119,7 +119,7 @@ class GettingIn internal constructor(
         passphrase: Secret,
         remember: Boolean,
     ) {
-        if (step !is GettingInStep.Login) return
+        if (startLogin() == null) return
         signInToNotesRepo(provider.id, notesRepoId, passphrase, remember)
     }
 
@@ -237,6 +237,13 @@ class GettingIn internal constructor(
     private suspend fun enterUnlocked() {
         accessToken = null
         session.enterUnlocked()
+    }
+
+    /** The login step with its notice dropped, which a login that starts makes obsolete. */
+    private fun startLogin(): GettingInStep.Login? {
+        val login = step as? GettingInStep.Login ?: return null
+        if (login.notice == null) return login
+        return login.copy(notice = null).also(::show)
     }
 
     private fun show(step: GettingInStep) {

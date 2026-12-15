@@ -253,4 +253,10 @@ sealed interface NoticeAction {
 enum class SessionEndReason {
     @SerialName("loggedOut")
     LOGGED_OUT,
+
+    @SerialName("dataDeleted")
+    DATA_DELETED,
+
+    @SerialName("removedFromDevice")
+    REMOVED_FROM_DEVICE,
 }
