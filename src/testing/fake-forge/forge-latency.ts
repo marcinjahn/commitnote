@@ -1,4 +1,5 @@
 import type { StorageAdapter } from "../../forge/storage-adapter";
+import { gateCapabilities } from "./gate-capabilities";
 
 export interface ForgeLatency {
   readonly listRepositoriesMs: number;
@@ -50,10 +51,7 @@ export function withLatency(
   adapter: StorageAdapter,
   latency: ForgeLatency,
 ): StorageAdapter {
-  const replaceHistory = adapter.replaceHistory?.bind(adapter);
-  const createBlob = adapter.createBlob?.bind(adapter);
   const shareHost = adapter.shareHost;
-  const observedRateLimit = adapter.observedRateLimit?.bind(adapter);
   return {
     limits: adapter.limits,
     commitCost: (...args) => adapter.commitCost(...args),
@@ -76,7 +74,6 @@ export function withLatency(
     readFileAt: (...args) =>
       delayed(latency.readFileAtMs, () => adapter.readFileAt(...args)),
     shareHost: {
-      maxImages: shareHost.maxImages,
       create: (...args) =>
         delayed(latency.commitMs, () => shareHost.create(...args)),
       update: (...args) =>
@@ -84,18 +81,11 @@ export function withLatency(
       delete: (...args) =>
         delayed(latency.commitMs, () => shareHost.delete(...args)),
     },
-    ...(replaceHistory === undefined
-      ? {}
-      : {
-          replaceHistory: (...args) =>
-            delayed(latency.commitMs, () => replaceHistory(...args)),
-        }),
-    ...(createBlob === undefined
-      ? {}
-      : {
-          createBlob: (...args) =>
-            delayed(latency.commitMs, () => createBlob(...args)),
-        }),
-    ...(observedRateLimit === undefined ? {} : { observedRateLimit }),
+    capabilities: gateCapabilities(adapter.capabilities, (operation, run) =>
+      delayed(
+        operation === "atomicCommitSupport" ? latency.inspectMs : latency.commitMs,
+        run,
+      ),
+    ),
   };
 }

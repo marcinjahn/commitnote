@@ -32,10 +32,11 @@ import type {
   RepoInspection,
   RootEntry,
   TreeEntry,
-  ObservedRateLimit,
 } from "../storage-adapter";
 import { isShareImageFileName, shareContentFiles } from "../share-files";
 import type { ShareContent, ShareHost, ShareLocator } from "../share-host";
+import type { AdapterCapabilities } from "../provider-capabilities";
+import { GITHUB_CAPABILITIES } from "./github-capabilities";
 
 export interface GitHubAdapterOptions extends StorageAdapterOptions {
   readonly fetch?: typeof fetch;
@@ -168,10 +169,26 @@ function gistFiles(
 class GitHubAdapter implements StorageAdapter {
   readonly limits = GITHUB_WRITE_LIMITS;
   readonly shareHost: ShareHost = {
-    maxImages: 20,
     create: (content) => this.createShare(content),
     update: (locator, content) => this.updateShare(locator, content),
     delete: (locator) => this.deleteShare(locator),
+  };
+  readonly capabilities: AdapterCapabilities = {
+    atomicCommits: { kind: "native" },
+    historyRemoval: {
+      supported: true,
+      replaceHistory: (request) => this.replaceHistory(request),
+    },
+    blobPreUpload: {
+      supported: true,
+      createBlob: (bytes) => this.createBlob(bytes),
+    },
+    observedRateLimit: {
+      supported: true,
+      current: () => this.rateLimit.current(),
+    },
+    sharing: GITHUB_CAPABILITIES.sharing,
+    repositoryLink: GITHUB_CAPABILITIES.repositoryLink,
   };
   private readonly ownerPath: string;
   private readonly repoPath: string;
@@ -224,10 +241,6 @@ class GitHubAdapter implements StorageAdapter {
       init,
       (response) => this.rateLimit.record(response),
     );
-  }
-
-  observedRateLimit(): ObservedRateLimit | null {
-    return this.rateLimit.current();
   }
 
   private errorFor(response: Response): Promise<StorageError> {
@@ -496,7 +509,7 @@ class GitHubAdapter implements StorageAdapter {
     return decodeBase64Content(body.content);
   }
 
-  async createBlob(bytes: Uint8Array): Promise<string> {
+  private async createBlob(bytes: Uint8Array): Promise<string> {
     this.report("createBlob");
     const response = await this.send("/git/blobs", {
       method: "POST",
@@ -632,7 +645,7 @@ class GitHubAdapter implements StorageAdapter {
   // The REST API has no compare-and-swap for a forced ref update, so main is
   // checked just before it. After a passphrase change only a device that
   // already has the new passphrase could commit in between.
-  async replaceHistory(request: ReplaceHistoryRequest): Promise<CommitResult> {
+  private async replaceHistory(request: ReplaceHistoryRequest): Promise<CommitResult> {
     let commitSha: string;
     try {
       commitSha = await this.createRootCommit(request);

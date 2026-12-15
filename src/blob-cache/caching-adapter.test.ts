@@ -80,14 +80,22 @@ describe("withBlobCache", () => {
     return { store, cache, adapter: withBlobCache(inner, cache) };
   }
 
-  it("forwards the inner observed rate limit", () => {
+  it("forwards the inner capabilities", () => {
     const limit = { remaining: 7, resetAt: 1234 };
-    const { adapter } = cached();
-    expect(adapter.observedRateLimit?.()).toBeNull();
     inner = delegateAdapter(new FakeForgeAdapter(), {
-      observedRateLimit: () => limit,
+      capabilities: {
+        observedRateLimit: { supported: true, current: () => limit },
+      },
     });
-    expect(cached().adapter.observedRateLimit?.()).toBe(limit);
+    const { capabilities } = cached().adapter;
+
+    const { observedRateLimit } = capabilities;
+    expect(observedRateLimit.supported && observedRateLimit.current()).toBe(
+      limit,
+    );
+    expect(capabilities.atomicCommits).toBe(inner.capabilities.atomicCommits);
+    expect(capabilities.historyRemoval).toBe(inner.capabilities.historyRemoval);
+    expect(capabilities.sharing).toBe(inner.capabilities.sharing);
   });
 
   async function addBlob(text: string): Promise<string> {
@@ -206,41 +214,31 @@ describe("withBlobCache", () => {
     expect(await cache.read(await gitBlobSha("v1:lost"))).toBeNull();
   });
 
-  it("exposes optional members only when inner has them, calling inner", async () => {
-    const bare = cached().adapter;
-    for (const member of [
-      "atomicCommitSupport",
-      "enableAtomicCommits",
-      "replaceHistory",
-      "sweepAbandoned",
-    ] as const) {
-      expect(member in bare).toBe(false);
-      expect(bare[member]).toBeUndefined();
-    }
-
-    const support = { kind: "available" } as const;
-    const atomicCommitSupport = vi.fn(async () => support);
-    const enableAtomicCommits = vi.fn(async () => support);
-    const replaceHistory = vi.fn(async () => ({ kind: "stale" }) as const);
-    const sweepAbandoned = vi.fn(async () => undefined);
+  it("fills the cache with a blob created ahead of its commit", async () => {
+    const createBlob = vi.fn(async (_bytes: Uint8Array) => "created-sha");
     inner = delegateAdapter(inner, {
-      atomicCommitSupport,
-      enableAtomicCommits,
-      replaceHistory,
-      sweepAbandoned,
+      capabilities: { blobPreUpload: { supported: true, createBlob } },
     });
-    const full = cached().adapter;
+    const { adapter } = cached();
+    const bytes = new Uint8Array([5, 5]);
 
-    expect(await full.atomicCommitSupport?.()).toBe(support);
-    expect(await full.enableAtomicCommits?.()).toBe(support);
-    expect(await full.replaceHistory?.({ head: "h", message: "m" })).toEqual({
-      kind: "stale",
+    const { blobPreUpload } = adapter.capabilities;
+    expect(blobPreUpload.supported).toBe(true);
+    if (!blobPreUpload.supported) return;
+    expect(await blobPreUpload.createBlob(bytes)).toBe("created-sha");
+
+    expect(createBlob).toHaveBeenCalledWith(bytes);
+    expect([...(await adapter.readBlobBytes("created-sha"))]).toEqual([5, 5]);
+    expect(readBlobBytesCalls).toEqual([]);
+  });
+
+  it("keeps an unsupported blob pre-upload unsupported", () => {
+    inner = delegateAdapter(inner, {
+      capabilities: { blobPreUpload: { supported: false } },
     });
-    await full.sweepAbandoned?.();
-    expect(atomicCommitSupport).toHaveBeenCalledOnce();
-    expect(enableAtomicCommits).toHaveBeenCalledOnce();
-    expect(replaceHistory).toHaveBeenCalledWith({ head: "h", message: "m" });
-    expect(sweepAbandoned).toHaveBeenCalledOnce();
+    expect(cached().adapter.capabilities.blobPreUpload).toEqual({
+      supported: false,
+    });
   });
 
   it("falls through to inner without rejecting when IndexedDB cannot open", async () => {

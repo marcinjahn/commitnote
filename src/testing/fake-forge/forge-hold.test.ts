@@ -97,4 +97,32 @@ describe("createForgeHolds", () => {
 
     expect(await call).toEqual({ kind: "empty", canWrite: true });
   });
+
+  it("holds a blob pre-upload under the commit hold and history replacement under its own", async () => {
+    const holds = createForgeHolds();
+    const adapter = holds.wrap("a/b", new FakeForgeAdapter());
+    const { blobPreUpload, historyRemoval } = adapter.capabilities;
+    if (!blobPreUpload.supported || !historyRemoval.supported) {
+      throw new Error("expected the fake forge to support both");
+    }
+    holds.hold("a/b", "commit");
+    holds.hold("a/b", "replaceHistory");
+
+    const blob = track(blobPreUpload.createBlob(new Uint8Array([1])));
+    const replacement = track(
+      historyRemoval.replaceHistory({ head: "unknown", message: "m" }),
+    );
+    await flush();
+    expect(blob.state.settled).toBe(false);
+    expect(replacement.state.settled).toBe(false);
+
+    holds.release("a/b", "commit");
+    await blob.result;
+    await flush();
+    expect(replacement.state.settled).toBe(false);
+
+    holds.release("a/b", "replaceHistory");
+    await replacement.result.catch(() => undefined);
+    expect(replacement.state.settled).toBe(true);
+  });
 });

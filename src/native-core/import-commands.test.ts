@@ -1,8 +1,6 @@
 import { strToU8, zipSync } from "fflate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NotePath } from "../changes/change";
-import { delegateAdapter } from "../forge/fake/delegating-adapter";
-import type { AtomicCommitSupport } from "../forge/storage-adapter";
 import type { StorageProviderRegistry } from "../forge/registry";
 import { parseImageReferences } from "../images/image-reference";
 import { findWorkingNode } from "../sync/working-tree";
@@ -20,6 +18,7 @@ import {
 import { describeUndoneFileDrop } from "../ui/trash/trash-messages";
 import type { CoreEvents, ImportForm, NativeCoreHandle } from "./api";
 import type { AppSession, NativeRunningApp } from "./app-session";
+import { withAtomicSetupNeeded } from "./testing/atomic-setup-registry";
 import {
   createCoreTestContext,
   type CoreTestContext,
@@ -270,30 +269,8 @@ describe("archive import", () => {
 });
 
 describe("atomic commit setup", () => {
-  function needingSetup(base: StorageProviderRegistry): StorageProviderRegistry {
-    let support: AtomicCommitSupport = {
-      kind: "needsSetup",
-      canConfigure: true,
-    };
-    const github = base.github;
-    return {
-      ...base,
-      github: {
-        ...github,
-        createAdapter: (coordinates, options) =>
-          delegateAdapter(github.createAdapter(coordinates, options), {
-            atomicCommitSupport: async () => support,
-            enableAtomicCommits: async () => {
-              support = { kind: "available" };
-              return support;
-            },
-          }),
-      },
-    };
-  }
-
   it("asks for setup, enables atomic commits, then imports", async () => {
-    const core = await started(needingSetup);
+    const core = await started(withAtomicSetupNeeded);
     await readArchive(core, zipSync({ "Fresh.md": strToU8("fresh") }));
     const destination = { kind: "root" };
     const first = await ctx.call(core, "import.commit", {
@@ -320,7 +297,7 @@ describe("atomic commit setup", () => {
   });
 
   it("retries held dropped files after enabling atomic commits", async () => {
-    const core = await started(needingSetup);
+    const core = await started(withAtomicSetupNeeded);
     const outcome = await drop(core, [
       { name: "Dropped.md", input: stageText("dropped") },
     ]);

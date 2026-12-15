@@ -93,8 +93,15 @@ describe("sync engine suspend", () => {
         readBlob: () => Promise.reject(new Error()),
         readBlobBytes: () => Promise.reject(new Error()),
         commit: () => Promise.reject(new Error()),
+        capabilities: {
+          atomicCommits: { kind: "native" },
+          historyRemoval: { supported: false },
+          blobPreUpload: { supported: false },
+          observedRateLimit: { supported: false },
+          sharing: { maxImages: 20, needsExtraTokenPermissions: true },
+          repositoryLink: true,
+        },
         shareHost: {
-          maxImages: 20,
           create: () => Promise.reject(new Error()),
           update: () => Promise.reject(new Error()),
           delete: () => Promise.reject(new Error()),

@@ -293,7 +293,10 @@ async function launch<S>(
         !engine.hasLocalWork()
       );
     },
-    observedRateLimit: () => cachedAdapter.observedRateLimit?.() ?? null,
+    observedRateLimit: () => {
+      const { observedRateLimit } = cachedAdapter.capabilities;
+      return observedRateLimit.supported ? observedRateLimit.current() : null;
+    },
     clock,
     visible: ports.visibility.isVisible(),
   });
@@ -320,9 +323,12 @@ async function launch<S>(
     } catch {
       console.error("Image sweep failed");
     }
-    cachedAdapter.sweepAbandoned?.().catch(() => {
-      console.error("Sweeping abandoned atomic commits failed");
-    });
+    const { atomicCommits } = cachedAdapter.capabilities;
+    if (atomicCommits.kind === "afterSetup") {
+      atomicCommits.sweepAbandoned().catch(() => {
+        console.error("Sweeping abandoned atomic commits failed");
+      });
+    }
     if (input.purgeBlobCache && blobCache !== null) {
       purgeBlobCacheNow({ engine, cache: blobCache, clock });
     }

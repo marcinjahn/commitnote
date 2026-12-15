@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createGitHubAdapter } from "./github/github-adapter";
 import { createGitLabAdapter } from "./gitlab/gitlab-adapter";
+import type { ObservedRateLimit, StorageAdapter } from "./storage-adapter";
+import { supportedCapability } from "./testing/capability-access";
 
 function stubFetch(
   headers: Record<string, string>,
@@ -8,6 +10,10 @@ function stubFetch(
 ): typeof fetch {
   return async () =>
     new Response(JSON.stringify({ message: "x" }), { status, headers });
+}
+
+function rateLimitOf(adapter: StorageAdapter): ObservedRateLimit | null {
+  return supportedCapability(adapter, "observedRateLimit").current();
 }
 
 describe("observedRateLimit", () => {
@@ -31,8 +37,8 @@ describe("observedRateLimit", () => {
   };
 
   it("is null before any request", () => {
-    expect(github(stubFetch({}, 200)).observedRateLimit?.()).toBeNull();
-    expect(gitlab(stubFetch({}, 200)).observedRateLimit?.()).toBeNull();
+    expect(rateLimitOf(github(stubFetch({}, 200)))).toBeNull();
+    expect(rateLimitOf(gitlab(stubFetch({}, 200)))).toBeNull();
   });
 
   it("records a GitHub success and an error response", async () => {
@@ -44,7 +50,7 @@ describe("observedRateLimit", () => {
       }),
     );
     await adapter.getHead().catch(() => undefined);
-    expect(adapter.observedRateLimit?.()).toEqual({
+    expect(rateLimitOf(adapter)).toEqual({
       remaining: 4000,
       resetAt: 1_700_000,
     });
@@ -52,7 +58,7 @@ describe("observedRateLimit", () => {
     status = 500;
     const failing = github(stubFetch({ ...githubHeaders, "x-ratelimit-remaining": "3" }, 500));
     await failing.getHead().catch(() => undefined);
-    expect(failing.observedRateLimit?.()).toEqual({
+    expect(rateLimitOf(failing)).toEqual({
       remaining: 3,
       resetAt: 1_700_000,
     });
@@ -61,7 +67,7 @@ describe("observedRateLimit", () => {
   it("records a GitLab success and an error response", async () => {
     const ok = gitlab(stubFetch(gitlabHeaders, 200));
     await ok.getHead().catch(() => undefined);
-    expect(ok.observedRateLimit?.()).toEqual({
+    expect(rateLimitOf(ok)).toEqual({
       remaining: 300,
       resetAt: 1_800_000,
     });
@@ -70,7 +76,7 @@ describe("observedRateLimit", () => {
       stubFetch({ ...gitlabHeaders, "ratelimit-remaining": "0" }, 429),
     );
     await failing.getHead().catch(() => undefined);
-    expect(failing.observedRateLimit?.()).toEqual({
+    expect(rateLimitOf(failing)).toEqual({
       remaining: 0,
       resetAt: 1_800_000,
     });

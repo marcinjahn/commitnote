@@ -16,8 +16,10 @@ import {
 } from "../ui/passphrase/passphrase-messages";
 import { ENABLE_ATOMIC_LABEL } from "../ui/import/import-messages";
 import { readBackNativeRepo } from "../../scripts/native-core/read-back";
+import type { StorageProviderRegistry } from "../forge/registry";
 import type { NativeCoreHandle } from "./api";
 import type { AppSession, NativeRunningApp } from "./app-session";
+import { withAtomicSetupNeeded } from "./testing/atomic-setup-registry";
 import {
   createCoreTestContext,
   type CoreTestContext,
@@ -36,9 +38,11 @@ afterEach(() => {
   ctx.dispose();
 });
 
-async function started(): Promise<NativeCoreHandle> {
+async function started(
+  registry?: (base: StorageProviderRegistry) => StorageProviderRegistry,
+): Promise<NativeCoreHandle> {
   ctx = await createCoreTestContext();
-  const core = ctx.startCore(undefined, (session) => {
+  const core = ctx.startCore(registry?.(ctx.registry), (session) => {
     app = session;
     return {};
   });
@@ -302,20 +306,7 @@ describe("passphrase change", () => {
   });
 
   it("asks for fast-forward merges and prepares again once they are enabled", async () => {
-    const core = await started();
-    const adapter = current().adapter as {
-      atomicCommitSupport?: () => Promise<unknown>;
-      enableAtomicCommits?: () => Promise<unknown>;
-    };
-    let support: { kind: string; canConfigure?: boolean } = {
-      kind: "needsSetup",
-      canConfigure: true,
-    };
-    adapter.atomicCommitSupport = async () => support;
-    adapter.enableAtomicCommits = async () => {
-      support = { kind: "available" };
-      return support;
-    };
+    const core = await started(withAtomicSetupNeeded);
 
     expect(await prepare(core)).toEqual({
       outcome: {

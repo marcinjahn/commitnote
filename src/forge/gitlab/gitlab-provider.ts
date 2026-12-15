@@ -1,6 +1,7 @@
 import { defaultFetch, localDateStamp } from "../forge-http";
 import type { StorageProvider, RepositorySummary } from "../storage-provider";
 import { createGitLabAdapter } from "./gitlab-adapter";
+import { GITLAB_CAPABILITIES } from "./gitlab-capabilities";
 import { gitLabErrorFor, nextPageUrl, sendGitLabRequest } from "./gitlab-api";
 
 export interface GitLabProviderOptions {
@@ -53,6 +54,7 @@ export function createGitLabProvider(
   return {
     id: "gitlab",
     name: "GitLab",
+    capabilities: GITLAB_CAPABILITIES,
     accessTokenHint:
       "A personal access token with the api scope, which GitLab's commit API requires.",
     accessTokenCreationUrl,

@@ -5,6 +5,8 @@ import type { ProviderId } from "../repo-coordinates";
 
 export const FAKE_SHARE_STORE_KEY = "__commitNoteFakeShares";
 
+export const DEFAULT_SHARE_PROVIDER: ProviderId = "github";
+
 const FIRST_SNIPPET_ID = 1000;
 
 export interface FakeShareStore {

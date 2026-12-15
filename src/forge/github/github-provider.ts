@@ -2,6 +2,7 @@ import { defaultFetch, localDateStamp } from "../forge-http";
 import type { StorageProvider, RepositorySummary } from "../storage-provider";
 import { parseLinkHeader } from "../link-header";
 import { createGitHubAdapter } from "./github-adapter";
+import { GITHUB_CAPABILITIES } from "./github-capabilities";
 import { gitHubErrorFor, sendGitHubRequest } from "./github-api";
 
 export interface GitHubProviderOptions {
@@ -44,6 +45,7 @@ export function createGitHubProvider(
   return {
     id: "github",
     name: "GitHub",
+    capabilities: GITHUB_CAPABILITIES,
     accessTokenHint:
       'A fine-grained token for your notes repository only, with "Contents: read and write", and "Gists: read and write" for sharing notes.',
     accessTokenCreationUrl,

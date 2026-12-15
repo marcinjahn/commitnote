@@ -1,13 +1,17 @@
+import type { AdapterCapabilities } from "../provider-capabilities";
 import type { StorageAdapter } from "../storage-adapter";
 
+type DelegateOverrides = Omit<Partial<StorageAdapter>, "capabilities"> & {
+  readonly capabilities?: Partial<AdapterCapabilities>;
+};
+
 /**
- * Forwards the required members to `inner` and applies `overrides`. Optional
- * members stay absent unless an override provides them, except
- * `observedRateLimit`, which is forwarded when `inner` has it.
+ * Forwards every member to `inner` and applies `overrides`. Capability
+ * overrides replace single entries of `inner.capabilities`.
  */
 export function delegateAdapter(
   inner: StorageAdapter,
-  overrides: Partial<StorageAdapter> = {},
+  overrides: DelegateOverrides = {},
 ): StorageAdapter {
   return {
     limits: inner.limits,
@@ -23,9 +27,7 @@ export function delegateAdapter(
     listCommits: (request) => inner.listCommits(request),
     findOldestCommit: (request) => inner.findOldestCommit(request),
     readFileAt: (commitSha, path) => inner.readFileAt(commitSha, path),
-    ...(inner.observedRateLimit
-      ? { observedRateLimit: () => inner.observedRateLimit!() }
-      : {}),
     ...overrides,
+    capabilities: { ...inner.capabilities, ...overrides.capabilities },
   };
 }

@@ -8,6 +8,7 @@ import {
   seedCommits,
 } from "../../forge/fake/in-memory-git-repo";
 import { IMAGE_INDEX_PATH } from "../../format/v1";
+import type { ProviderCapabilities } from "../../forge/provider-capabilities";
 import type { StorageAdapterOptions } from "../../forge/storage-adapter";
 import type { SampleNotesRepo } from "./generate-sample-notes-repo";
 import sampleNotesRepoJson from "./sample-notes-repo.json";
@@ -52,6 +53,7 @@ interface SampleRepoAdapterOptions {
   readonly withoutImageFiles?: boolean;
   readonly onContentCreatingRequest?: StorageAdapterOptions["onContentCreatingRequest"];
   readonly shares?: FakeForgeAdapterShares;
+  readonly capabilities?: ProviderCapabilities;
 }
 
 export async function createAdapterFor(
@@ -86,5 +88,6 @@ export async function createAdapterFor(
     canWrite: options?.canWrite,
     onContentCreatingRequest: options?.onContentCreatingRequest,
     shares: options?.shares,
+    capabilities: options?.capabilities,
   });
 }

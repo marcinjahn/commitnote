@@ -6,6 +6,7 @@ import { createRepoConfig, type Keyring } from "../crypto/keyring";
 import { sharedMemoizedArgon2id } from "../crypto/testing/shared-argon2id";
 import { StorageError } from "../forge/errors";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
+import type { AdapterCapabilities } from "../forge/provider-capabilities";
 import type { StorageAdapter } from "../forge/storage-adapter";
 import type { RepoCoordinates } from "../forge/repo-coordinates";
 import type { SessionStore, StorageLike } from "../session/session-store";
@@ -50,6 +51,20 @@ beforeAll(async () => {
 afterEach(() => {
   vi.restoreAllMocks();
 });
+
+function sweeping(
+  sweepAbandoned: () => Promise<void>,
+): Pick<AdapterCapabilities, "atomicCommits"> {
+  const support = () => Promise.resolve({ kind: "available" } as const);
+  return {
+    atomicCommits: {
+      kind: "afterSetup",
+      support,
+      enable: support,
+      sweepAbandoned,
+    },
+  };
+}
 
 function sessionWith(sessionKeyring: Keyring): Session {
   return {
@@ -189,7 +204,11 @@ describe("startApp", () => {
 
     const running = await startApp(
       h.deps,
-      await inputFor({ adapter: delegateAdapter(fake, { sweepAbandoned }) }),
+      await inputFor({
+        adapter: delegateAdapter(fake, {
+          capabilities: sweeping(sweepAbandoned),
+        }),
+      }),
     );
     expect(sweepAbandoned).toHaveBeenCalledOnce();
     await stopApp(running, { clearBlobCache: false });
@@ -200,7 +219,7 @@ describe("startApp", () => {
       h.deps,
       await inputFor({
         adapter: delegateAdapter(fake, {
-          sweepAbandoned: failingSweep,
+          capabilities: sweeping(failingSweep),
           getHead: () => Promise.reject(new Error("unexpected")),
         }),
       }),
@@ -311,7 +330,7 @@ describe("startAppFromCache", () => {
         await headHeld;
         return fake.getHead();
       },
-      sweepAbandoned,
+      capabilities: sweeping(sweepAbandoned),
     });
 
     const running = await startAppFromCache(h.deps, {
@@ -340,7 +359,7 @@ describe("startAppFromCache", () => {
       session: sessionWith(keyring),
       adapter: delegateAdapter(fake, {
         getHead: () => Promise.reject(new StorageError("Network")),
-        sweepAbandoned,
+        capabilities: sweeping(sweepAbandoned),
       }),
       purgeBlobCache: false,
     });

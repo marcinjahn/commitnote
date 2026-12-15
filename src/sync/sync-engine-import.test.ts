@@ -9,10 +9,10 @@ import {
 import { StorageError } from "../forge/errors";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
 import type { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
+import type { AdapterCapabilities } from "../forge/provider-capabilities";
 import type {
   AtomicCommitSupport,
   CommitRequest,
-  StorageAdapter,
 } from "../forge/storage-adapter";
 import { REPO_CONFIG_PATH } from "../format/v1";
 import { planImport } from "../import/plan-import";
@@ -72,18 +72,22 @@ async function setup(options?: {
   const commits: CommitRequest[] = [];
   const costs: { atomic: boolean }[] = [];
   const atomic = options?.atomic;
-  const atomicMethods: Partial<StorageAdapter> =
+  const atomicCapabilities: Pick<AdapterCapabilities, "atomicCommits"> | undefined =
     atomic === undefined
-      ? {}
+      ? undefined
       : {
-          atomicCommitSupport: async () => atomic.support,
-          enableAtomicCommits: async () => {
-            atomic.support = atomic.enableResult;
-            return atomic.support;
+          atomicCommits: {
+            kind: "afterSetup",
+            support: async () => atomic.support,
+            enable: async () => {
+              atomic.support = atomic.enableResult;
+              return atomic.support;
+            },
+            sweepAbandoned: async () => {},
           },
         };
   const adapter = delegateAdapter(fake, {
-    ...atomicMethods,
+    capabilities: atomicCapabilities,
     commitCost: (changes, costOptions) => {
       costs.push({ atomic: costOptions?.atomic === true });
       return fake.commitCost(changes);

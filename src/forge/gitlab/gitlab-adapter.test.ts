@@ -3,6 +3,7 @@ import { http, HttpResponse } from "msw";
 import { MAIN_BRANCH, REPO_CONFIG_PATH } from "../../format/v1";
 import { commitFiles, commitOnBranch } from "../fake/in-memory-git-repo";
 import { MAX_TREE_PAGES } from "./gitlab-adapter";
+import { afterSetupAtomicCommits } from "../testing/capability-access";
 import type { MockGitLabRepo } from "./testing/mock-gitlab-server";
 import { argon2idDirect } from "../../crypto/argon2";
 import { initializeNotesRepo, inspectRepository } from "../../login/login";
@@ -272,7 +273,7 @@ describe("GitLabAdapter", () => {
       branch: MAIN_BRANCH,
     });
     const adapter = makeAdapter();
-    expect(await adapter.atomicCommitSupport?.()).toMatchObject({
+    expect(await afterSetupAtomicCommits(adapter).support()).toMatchObject({
       kind: "needsSetup",
     });
 

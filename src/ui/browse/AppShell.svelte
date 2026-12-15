@@ -281,6 +281,7 @@
     contentIndexer: ContentIndexer;
     repoLabel: string;
     repoUrl: string;
+    repositoryLink: boolean;
     providerName: string;
     passphraseChange: PassphraseChange;
     noteHistory: NoteHistory;
@@ -321,6 +322,7 @@
     contentIndexer,
     repoLabel,
     repoUrl,
+    repositoryLink,
     providerName,
     passphraseChange,
     noteHistory,
@@ -2585,18 +2587,19 @@
       {/if}
     {:else}
       <div class="sidebar-footer">
-        <a
+        <svelte:element
+          this={repositoryLink ? "a" : "div"}
           class="repo-link"
-          href={repoUrl}
-          target="_blank"
-          rel="noopener noreferrer"
+          href={repositoryLink ? repoUrl : undefined}
+          target={repositoryLink ? "_blank" : undefined}
+          rel={repositoryLink ? "noopener noreferrer" : undefined}
           title={repoLabelTruncated ? repoLabel : undefined}
         >
           <span class="repo-label" bind:this={repoLabelEl}>{repoLabel}</span>
           {#if head !== null}
             <CommitSha sha={head} />
           {/if}
-        </a>
+        </svelte:element>
         <SettingsSaveIndicator state={settingsSave} onOpen={openSettings} />
         <button
           type="button"
@@ -3265,7 +3268,7 @@
   }
 
   @media (hover: hover) {
-    .repo-link:hover {
+    .repo-link[href]:hover {
       color: var(--color-text);
     }
   }
@@ -3279,7 +3282,7 @@
   }
 
   @media (hover: hover) {
-    .repo-link:hover .repo-label {
+    .repo-link[href]:hover .repo-label {
       text-decoration: underline;
     }
   }

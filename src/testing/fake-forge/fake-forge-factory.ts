@@ -18,10 +18,12 @@ import {
   InMemoryGitRepo,
   type GitObjectsSnapshot,
 } from "../../forge/fake/in-memory-git-repo";
+import { fakeForgeCapabilities } from "../../forge/fake/fake-forge-capabilities";
 import {
   createFakeShareStore,
   type FakeShareStore,
 } from "../../forge/fake/fake-share-store";
+import type { ProviderCapabilities } from "../../forge/provider-capabilities";
 import type { StorageAdapter } from "../../forge/storage-adapter";
 import type {
   StorageProvider,
@@ -128,7 +130,16 @@ export interface FakeForgeControls {
   release(repoKey: string, operation: HoldableOperation): void;
 }
 
-function createRejectingAdapter(makeError: () => StorageError): StorageAdapter {
+/** Share store provider and declared capabilities of one fake provider slot. */
+interface FakeForgeSlot {
+  readonly shares: FakeForgeAdapterShares;
+  readonly capabilities: ProviderCapabilities;
+}
+
+function createRejectingAdapter(
+  makeError: () => StorageError,
+  capabilities: ProviderCapabilities,
+): StorageAdapter {
   const reject = () => Promise.reject(makeError());
   return {
     limits: GITHUB_WRITE_LIMITS,
@@ -143,25 +154,37 @@ function createRejectingAdapter(makeError: () => StorageError): StorageAdapter {
     readBlob: reject,
     readBlobBytes: reject,
     commit: reject,
-    shareHost: { maxImages: 20, create: reject, update: reject, delete: reject },
+    shareHost: { create: reject, update: reject, delete: reject },
+    capabilities: {
+      atomicCommits: { kind: "native" },
+      historyRemoval: { supported: true, replaceHistory: reject },
+      blobPreUpload: { supported: true, createBlob: reject },
+      observedRateLimit: { supported: true, current: () => null },
+      sharing: capabilities.sharing,
+      repositoryLink: capabilities.repositoryLink,
+    },
   };
 }
 
-function unauthorizedAdapter(): StorageAdapter {
-  return createRejectingAdapter(() => new StorageError("Unauthorized"));
+function unauthorizedAdapter(capabilities: ProviderCapabilities): StorageAdapter {
+  return createRejectingAdapter(
+    () => new StorageError("Unauthorized"),
+    capabilities,
+  );
 }
 
-function notFoundAdapter(): StorageAdapter {
+function notFoundAdapter(capabilities: ProviderCapabilities): StorageAdapter {
   return createRejectingAdapter(
     () =>
       new StorageError("NotFound", {
         message: "No such fixture repository in fake forge mode",
       }),
+    capabilities,
   );
 }
 
 async function createForeignRepoAdapter(
-  shares: FakeForgeAdapterShares,
+  slot: FakeForgeSlot,
 ): Promise<FakeForgeAdapter> {
   const repo = new InMemoryGitRepo();
   await commitFiles(repo, {
@@ -173,11 +196,11 @@ async function createForeignRepoAdapter(
     message: INITIALIZE_SUBJECT,
     branch: MAIN_BRANCH,
   });
-  return new FakeForgeAdapter({ repo, shares });
+  return new FakeForgeAdapter({ repo, ...slot });
 }
 
 async function createAlmostEmptyRepoAdapter(
-  shares: FakeForgeAdapterShares,
+  slot: FakeForgeSlot,
 ): Promise<FakeForgeAdapter> {
   const repo = new InMemoryGitRepo();
   await commitFiles(repo, {
@@ -190,11 +213,11 @@ async function createAlmostEmptyRepoAdapter(
     message: "Initial commit",
     branch: MAIN_BRANCH,
   });
-  return new FakeForgeAdapter({ repo, shares });
+  return new FakeForgeAdapter({ repo, ...slot });
 }
 
 async function createNewerRepoAdapter(
-  shares: FakeForgeAdapterShares,
+  slot: FakeForgeSlot,
 ): Promise<FakeForgeAdapter> {
   const sampleConfigText = sampleNotesRepo.commits[0].files[REPO_CONFIG_PATH];
   const newerConfig = JSON.parse(sampleConfigText) as Record<string, unknown>;
@@ -208,7 +231,7 @@ async function createNewerRepoAdapter(
     message: INITIALIZE_SUBJECT,
     branch: MAIN_BRANCH,
   });
-  return new FakeForgeAdapter({ repo, shares });
+  return new FakeForgeAdapter({ repo, ...slot });
 }
 
 export async function createFakeForge(options?: {
@@ -224,8 +247,14 @@ export async function createFakeForge(options?: {
   const argon2id = options?.argon2id ?? argon2idInWorker;
   const latency = options?.latency;
   const shareStore = createFakeShareStore(options?.shareStorage);
-  const githubShares = { store: shareStore, provider: "github" } as const;
-  const gitlabShares = { store: shareStore, provider: "gitlab" } as const;
+  const githubSlot: FakeForgeSlot = {
+    shares: { store: shareStore, provider: "github" },
+    capabilities: fakeForgeCapabilities(20),
+  };
+  const gitlabSlot: FakeForgeSlot = {
+    shares: { store: shareStore, provider: "gitlab" },
+    capabilities: fakeForgeCapabilities(9),
+  };
   const holds = createForgeHolds();
   const slowed = (repoKey: string, adapter: StorageAdapter): StorageAdapter =>
     holds.wrap(
@@ -234,31 +263,31 @@ export async function createFakeForge(options?: {
     );
 
   const fixtures = new Map<string, StorageAdapter>([
-    ["sample/notes", await createSampleNotesRepoAdapter({ shares: githubShares })],
-    ["sample/empty", new FakeForgeAdapter({ defaultBranch: "master", shares: githubShares })],
-    ["sample/empty-read-only", new FakeForgeAdapter({ canWrite: false, shares: githubShares })],
+    ["sample/notes", await createSampleNotesRepoAdapter({ ...githubSlot })],
+    ["sample/empty", new FakeForgeAdapter({ defaultBranch: "master", ...githubSlot })],
+    ["sample/empty-read-only", new FakeForgeAdapter({ canWrite: false, ...githubSlot })],
     [
       "sample/read-only",
-      await createSampleNotesRepoAdapter({ canWrite: false, shares: githubShares }),
+      await createSampleNotesRepoAdapter({ canWrite: false, ...githubSlot }),
     ],
-    ["sample/foreign", await createForeignRepoAdapter(githubShares)],
-    ["sample/newer", await createNewerRepoAdapter(githubShares)],
-    ["sample/search", await createSampleSearchRepoAdapter({ shares: githubShares })],
-    ["sample/trash", await createSampleTrashRepoAdapter({ shares: githubShares })],
+    ["sample/foreign", await createForeignRepoAdapter(githubSlot)],
+    ["sample/newer", await createNewerRepoAdapter(githubSlot)],
+    ["sample/search", await createSampleSearchRepoAdapter({ ...githubSlot })],
+    ["sample/trash", await createSampleTrashRepoAdapter({ ...githubSlot })],
     [
       SHOWCASE_REPO_KEY,
-      await createSampleShowcaseRepoAdapter({ shares: githubShares }),
+      await createSampleShowcaseRepoAdapter({ ...githubSlot }),
     ],
     [
       LARGE_TREE_REPO_KEY,
-      createLazyForgeAdapter(async () =>
+      createLazyForgeAdapter(githubSlot.capabilities, async () =>
         createAdapterFor(await generateLargeTreeRepo(argon2id), {
-          shares: githubShares,
+          ...githubSlot,
         }),
       ),
     ],
-    ["sample/almost-empty", await createAlmostEmptyRepoAdapter(githubShares)],
-    ["sample/public-empty", new FakeForgeAdapter({ shares: githubShares })],
+    ["sample/almost-empty", await createAlmostEmptyRepoAdapter(githubSlot)],
+    ["sample/public-empty", new FakeForgeAdapter({ ...githubSlot })],
   ]);
   const publicFixtures: ReadonlySet<string> = new Set(["sample/public-empty"]);
 
@@ -411,17 +440,20 @@ export async function createFakeForge(options?: {
 
   const wrappedFixtures = new WeakMap<StorageAdapter, StorageAdapter>();
   const fixtureFactory =
-    (fixtureMap: ReadonlyMap<string, StorageAdapter>): StorageAdapterFactory =>
+    (
+      fixtureMap: ReadonlyMap<string, StorageAdapter>,
+      capabilities: ProviderCapabilities,
+    ): StorageAdapterFactory =>
     (coordinates, factoryOptions) => {
       if (factoryOptions.accessToken === FAKE_FORGE_INVALID_TOKEN) {
         return slowed(
           `${coordinates.owner}/${coordinates.repo}`,
-          unauthorizedAdapter(),
+          unauthorizedAdapter(capabilities),
         );
       }
       const key = `${coordinates.owner}/${coordinates.repo}`.toLowerCase();
       const fixture = fixtureMap.get(key);
-      if (fixture === undefined) return slowed(key, notFoundAdapter());
+      if (fixture === undefined) return slowed(key, notFoundAdapter(capabilities));
       let wrapped = wrappedFixtures.get(fixture);
       if (wrapped === undefined) {
         wrapped = slowed(key, fixture);
@@ -429,10 +461,11 @@ export async function createFakeForge(options?: {
       }
       return wrapped;
     };
-  const factory = fixtureFactory(fixtures);
+  const factory = fixtureFactory(fixtures, githubSlot.capabilities);
 
   function fakeProvider(options: {
     readonly base: StorageProvider;
+    readonly capabilities: ProviderCapabilities;
     readonly fixtures: ReadonlyMap<string, StorageAdapter>;
     readonly publicFixtures?: ReadonlySet<string>;
     readonly urlPrefix: string;
@@ -451,6 +484,7 @@ export async function createFakeForge(options?: {
     );
     return {
       ...options.base,
+      capabilities: options.capabilities,
       listRepositories: async (accessToken) => {
         if (latency !== undefined) await delay(latency.listRepositoriesMs);
         if (accessToken === FAKE_FORGE_INVALID_TOKEN) {
@@ -464,15 +498,19 @@ export async function createFakeForge(options?: {
   }
 
   const secondFixtures = new Map<string, StorageAdapter>([
-    ["team/notes", await createSampleNotesRepoAdapter({ shares: gitlabShares })],
-    ["team/empty", new FakeForgeAdapter({ shares: gitlabShares })],
+    ["team/notes", await createSampleNotesRepoAdapter({ ...gitlabSlot })],
+    ["team/empty", new FakeForgeAdapter({ ...gitlabSlot })],
   ]);
 
-  const secondFactory = fixtureFactory(secondFixtures);
+  const secondFactory = fixtureFactory(
+    secondFixtures,
+    gitlabSlot.capabilities,
+  );
 
   const registry = {
     github: fakeProvider({
       base: createGitHubProvider(),
+      capabilities: githubSlot.capabilities,
       fixtures,
       publicFixtures,
       urlPrefix: "https://github.com/",
@@ -482,12 +520,14 @@ export async function createFakeForge(options?: {
       base: {
         id: SECOND_FAKE_FORGE_ID,
         name: SECOND_FAKE_FORGE_NAME,
+        capabilities: gitlabSlot.capabilities,
         accessTokenHint: "A Fakelab token with the write_repository scope.",
         accessTokenCreationUrl: () => `${SECOND_FAKE_FORGE_URL_PREFIX}tokens/new`,
         repositoryCreationUrl: () => `${SECOND_FAKE_FORGE_URL_PREFIX}projects/new`,
         listRepositories: () => Promise.resolve([]),
         createAdapter: secondFactory,
       },
+      capabilities: gitlabSlot.capabilities,
       fixtures: secondFixtures,
       urlPrefix: SECOND_FAKE_FORGE_URL_PREFIX,
       createAdapter: secondFactory,

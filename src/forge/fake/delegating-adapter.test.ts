@@ -3,18 +3,29 @@ import { delegateAdapter } from "./delegating-adapter";
 import { FakeForgeAdapter } from "./fake-forge-adapter";
 
 describe("delegateAdapter", () => {
-  it("forwards the observed rate limit unless overridden", () => {
-    const limit = { remaining: 1, resetAt: 2 };
+  it("forwards the inner capabilities unless overridden", () => {
     const inner = new FakeForgeAdapter();
-    inner.observedRateLimit = () => limit;
-    expect(delegateAdapter(inner).observedRateLimit?.()).toBe(limit);
-    expect(
-      delegateAdapter(inner, { observedRateLimit: () => null })
-        .observedRateLimit?.(),
-    ).toBeNull();
+    expect(delegateAdapter(inner).capabilities).toEqual(inner.capabilities);
+    const limit = { remaining: 1, resetAt: 2 };
+    const overridden = delegateAdapter(inner, {
+      capabilities: {
+        observedRateLimit: { supported: true, current: () => limit },
+      },
+    });
+    const { observedRateLimit } = overridden.capabilities;
+    expect(observedRateLimit.supported && observedRateLimit.current()).toBe(
+      limit,
+    );
+    expect(overridden.capabilities.historyRemoval).toBe(
+      inner.capabilities.historyRemoval,
+    );
   });
 
-  it("leaves other optional members absent", () => {
-    expect(delegateAdapter(new FakeForgeAdapter()).sweepAbandoned).toBeUndefined();
+  it("replaces an unsupported capability entry", () => {
+    const inner = delegateAdapter(new FakeForgeAdapter(), {
+      capabilities: { historyRemoval: { supported: false } },
+    });
+    expect(inner.capabilities.historyRemoval).toEqual({ supported: false });
+    expect(inner.capabilities.blobPreUpload.supported).toBe(true);
   });
 });

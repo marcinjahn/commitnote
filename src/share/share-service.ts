@@ -3,6 +3,7 @@ import type { Argon2idFunction } from "../crypto/argon2";
 import { secureRandom, type RandomSource } from "../crypto/random";
 import type { ImagePayload } from "../crypto/image-cipher";
 import { isStorageError } from "../forge/errors";
+import type { SharingCapability } from "../forge/provider-capabilities";
 import type { ShareHost } from "../forge/share-host";
 import type { ImageId } from "../images/image-id";
 import { parseImageReferences } from "../images/image-reference";
@@ -110,6 +111,7 @@ export interface ShareServiceDeps {
   readonly images: ShareImages;
   readonly engine: SyncEngine;
   readonly shareHost: ShareHost;
+  readonly sharing: SharingCapability;
   readonly noteHistory: NoteHistory;
   readonly rateBudget: RateBudget;
   readonly clock: Clock;
@@ -155,7 +157,8 @@ function structureErrorOf(kind: string): ShareError {
 }
 
 export function createShareService(deps: ShareServiceDeps): ShareService {
-  const { engine, shareHost, noteHistory, rateBudget, clock, argon2id } = deps;
+  const { engine, shareHost, sharing, noteHistory, rateBudget, clock, argon2id } =
+    deps;
   const random = deps.random ?? secureRandom;
   const { images } = deps;
 
@@ -173,7 +176,7 @@ export function createShareService(deps: ShareServiceDeps): ShareService {
     const ids = [
       ...new Set(parseImageReferences(markdown).map((ref) => ref.imageId)),
     ];
-    if (ids.length > Math.min(SHARE_MAX_IMAGES, shareHost.maxImages)) {
+    if (ids.length > Math.min(SHARE_MAX_IMAGES, sharing.maxImages)) {
       return tooMany;
     }
     const kept: { imageId: ImageId; payload: ImagePayload }[] = [];

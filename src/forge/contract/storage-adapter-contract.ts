@@ -1003,9 +1003,11 @@ export function describeStorageAdapterContract(
     describe("atomic commit", () => {
       it("reports atomic commits as available on a default repo", async () => {
         const subject = await harness.createPopulated(configSeed());
-        const support = (await subject.adapter.atomicCommitSupport?.()) ?? {
-          kind: "available",
-        };
+        const { atomicCommits } = subject.adapter.capabilities;
+        const support =
+          atomicCommits.kind === "afterSetup"
+            ? await atomicCommits.support()
+            : { kind: "available" };
         expect(support).toEqual({ kind: "available" });
       });
 
@@ -1153,13 +1155,18 @@ export function describeStorageAdapterContract(
       async function createSubject(): Promise<{
         subject: ContractSubject;
         host: ShareHost;
+        maxImages: number;
       }> {
         const subject = await harness.createPopulated(configSeed());
         const host = subject.adapter.shareHost;
         if (host === undefined) {
           throw new Error("expected the adapter to have a shareHost");
         }
-        return { subject, host };
+        return {
+          subject,
+          host,
+          maxImages: subject.adapter.capabilities.sharing.maxImages,
+        };
       }
 
       function read(
@@ -1243,13 +1250,13 @@ export function describeStorageAdapterContract(
       });
 
       it("accepts maxImages images on create", async () => {
-        const { subject, host } = await createSubject();
-        const images = Array.from({ length: host.maxImages }, (_, i) => `i${i}`);
+        const { subject, host, maxImages } = await createSubject();
+        const images = Array.from({ length: maxImages }, (_, i) => `i${i}`);
         const locator = await host.create({ envelope: "env", images });
         const files = await read(subject, locator);
-        expect(Object.keys(files ?? {})).toHaveLength(host.maxImages + 1);
-        expect(files?.[shareImageFileName(host.maxImages - 1)]).toBe(
-          `i${host.maxImages - 1}`,
+        expect(Object.keys(files ?? {})).toHaveLength(maxImages + 1);
+        expect(files?.[shareImageFileName(maxImages - 1)]).toBe(
+          `i${maxImages - 1}`,
         );
       });
 

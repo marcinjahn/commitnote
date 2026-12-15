@@ -1464,7 +1464,10 @@ export function createSyncEngine(options: {
   }
 
   async function atomicCommitSupport(): Promise<AtomicCommitSupport> {
-    return (await adapter.atomicCommitSupport?.()) ?? { kind: "available" };
+    const { atomicCommits } = adapter.capabilities;
+    return atomicCommits.kind === "afterSetup"
+      ? await atomicCommits.support()
+      : { kind: "available" };
   }
 
   // Retrying would only be refused again, so the changes stay pending, with
@@ -1499,9 +1502,11 @@ export function createSyncEngine(options: {
   }
 
   async function enableAtomicCommits(): Promise<AtomicCommitSupport> {
-    const support = (await adapter.enableAtomicCommits?.()) ?? {
-      kind: "available",
-    };
+    const { atomicCommits } = adapter.capabilities;
+    const support: AtomicCommitSupport =
+      atomicCommits.kind === "afterSetup"
+        ? await atomicCommits.enable()
+        : { kind: "available" };
     if (support.kind === "available" && !disposed && !stopped) {
       resumeBlockedImport();
     }

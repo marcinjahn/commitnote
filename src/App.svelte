@@ -185,6 +185,7 @@ import { flushBeforeLogOut } from "./app/log-out";
         readonly initialMessage: Pick<ToastMessage, "tone" | "text"> | null;
         readonly repoLabel: string;
         readonly repoUrl: string;
+        readonly repositoryLink: boolean;
         readonly providerName: string;
       };
 
@@ -352,6 +353,7 @@ import { flushBeforeLogOut } from "./app/log-out";
     const shareService = createShareService({
       engine,
       shareHost: sourceAdapter.shareHost,
+      sharing: sourceAdapter.capabilities.sharing,
       noteHistory,
       images: {
         read: (id) => imageResolver.readPayload(id),
@@ -480,6 +482,8 @@ import { flushBeforeLogOut } from "./app/log-out";
       initialMessage,
       repoLabel: repositoryLabel(session.coordinates),
       repoUrl: session.repoUrl,
+      repositoryLink:
+        registry[session.coordinates.provider].capabilities.repositoryLink,
       providerName: registry[session.coordinates.provider].name,
     };
   }
@@ -1133,6 +1137,7 @@ import { flushBeforeLogOut } from "./app/log-out";
       contentIndexer={phase.contentIndexer}
       repoLabel={phase.repoLabel}
       repoUrl={phase.repoUrl}
+      repositoryLink={phase.repositoryLink}
       providerName={phase.providerName}
       passphraseChange={phase.passphraseChange}
       noteHistory={phase.noteHistory}

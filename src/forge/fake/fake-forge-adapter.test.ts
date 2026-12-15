@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { REPO_CONFIG_PATH } from "../../format/v1";
 import { StorageError } from "../errors";
 import type { ContentCreatingRequest } from "../storage-adapter";
+import { supportedCapability } from "../testing/capability-access";
 import { FakeForgeAdapter } from "./fake-forge-adapter";
+import { fakeForgeCapabilities } from "./fake-forge-capabilities";
 import { createFakeShareStore } from "./fake-share-store";
 
 describe("FakeForgeAdapter.inspect", () => {
@@ -171,7 +173,10 @@ describe("FakeForgeAdapter.replaceHistory", () => {
   it("points main at a parentless commit with the head's tree", async () => {
     const { adapter, head } = await adapterWithTwoCommits();
 
-    const result = await adapter.replaceHistory({ head, message: "replace" });
+    const result = await supportedCapability(
+      adapter,
+      "historyRemoval",
+    ).replaceHistory({ head, message: "replace" });
 
     const newHead = await adapter.getHead();
     expect(result).toEqual({ kind: "ok", head: newHead });
@@ -187,7 +192,10 @@ describe("FakeForgeAdapter.replaceHistory", () => {
       { kind: "upsert-text", path: "other.md", text: "other device" },
     ]);
 
-    const result = await adapter.replaceHistory({ head, message: "replace" });
+    const result = await supportedCapability(
+      adapter,
+      "historyRemoval",
+    ).replaceHistory({ head, message: "replace" });
 
     expect(result).toEqual({ kind: "stale" });
     expect(await adapter.getHead()).toBe(moved);
@@ -357,12 +365,14 @@ describe("FakeForgeAdapter.shareHost", () => {
     ).rejects.toMatchObject({ kind: "Server" });
   });
 
-  it("limits images per provider", () => {
-    const shares = (provider: "github" | "gitlab") =>
-      new FakeForgeAdapter({
-        shares: { store: createFakeShareStore(), provider },
-      }).shareHost.maxImages;
-    expect(shares("github")).toBe(20);
-    expect(shares("gitlab")).toBe(9);
+  it("takes the image limit from the declared capabilities", () => {
+    const maxImages = (declared?: number) =>
+      new FakeForgeAdapter(
+        declared === undefined
+          ? undefined
+          : { capabilities: fakeForgeCapabilities(declared) },
+      ).capabilities.sharing.maxImages;
+    expect(maxImages()).toBe(20);
+    expect(maxImages(9)).toBe(9);
   });
 });

@@ -48,6 +48,7 @@ export function createNativeServices(
   const shareService = createShareService({
       engine,
       shareHost: sourceAdapter.shareHost,
+      sharing: sourceAdapter.capabilities.sharing,
       noteHistory,
       images: {
         read: (id) => imageResolver.readPayload(id),

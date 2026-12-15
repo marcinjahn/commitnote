@@ -10,7 +10,6 @@ export interface ShareContent {
 }
 
 export interface ShareHost {
-  readonly maxImages: number;
   create(content: ShareContent): Promise<ShareLocator>;
   update(locator: ShareLocator, content: ShareContent): Promise<void>;
   delete(locator: ShareLocator): Promise<void>;

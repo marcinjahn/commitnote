@@ -5,7 +5,7 @@ export function withBlobCache(
   inner: StorageAdapter,
   cache: BlobCache,
 ): StorageAdapter {
-  const createBlob = inner.createBlob?.bind(inner);
+  const { blobPreUpload } = inner.capabilities;
   return {
     limits: inner.limits,
     shareHost: inner.shareHost,
@@ -36,29 +36,18 @@ export function withBlobCache(
     listCommits: inner.listCommits.bind(inner),
     findOldestCommit: inner.findOldestCommit.bind(inner),
     readFileAt: inner.readFileAt.bind(inner),
-    ...(inner.atomicCommitSupport
-      ? { atomicCommitSupport: inner.atomicCommitSupport.bind(inner) }
-      : {}),
-    ...(inner.enableAtomicCommits
-      ? { enableAtomicCommits: inner.enableAtomicCommits.bind(inner) }
-      : {}),
-    ...(inner.replaceHistory
-      ? { replaceHistory: inner.replaceHistory.bind(inner) }
-      : {}),
-    ...(createBlob
-      ? {
-          async createBlob(bytes: Uint8Array) {
-            const sha = await createBlob(bytes);
-            cache.fillBytes(sha, bytes);
-            return sha;
-          },
-        }
-      : {}),
-    ...(inner.sweepAbandoned
-      ? { sweepAbandoned: inner.sweepAbandoned.bind(inner) }
-      : {}),
-    ...(inner.observedRateLimit
-      ? { observedRateLimit: inner.observedRateLimit.bind(inner) }
-      : {}),
+    capabilities: {
+      ...inner.capabilities,
+      blobPreUpload: blobPreUpload.supported
+        ? {
+            supported: true,
+            async createBlob(bytes) {
+              const sha = await blobPreUpload.createBlob(bytes);
+              cache.fillBytes(sha, bytes);
+              return sha;
+            },
+          }
+        : blobPreUpload,
+    },
   };
 }

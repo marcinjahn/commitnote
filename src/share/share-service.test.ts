@@ -86,10 +86,11 @@ async function setup(
   await engine.refresh();
   const service = createShareService({
     engine,
-    shareHost:
-      options.maxImages === undefined
-        ? adapter.shareHost
-        : { ...adapter.shareHost, maxImages: options.maxImages },
+    shareHost: adapter.shareHost,
+    sharing: {
+      ...adapter.capabilities.sharing,
+      maxImages: options.maxImages ?? adapter.capabilities.sharing.maxImages,
+    },
     images: options.images ?? NO_IMAGES,
     noteHistory: createNoteHistory({ adapter, keyring }),
     rateBudget: budget,
@@ -687,6 +688,7 @@ describe("updateShare", () => {
         updateShare: () => ({ ok: false, error: { kind: "notFound" } }),
       },
       shareHost: h.fake.shareHost,
+      sharing: h.fake.capabilities.sharing,
       images: NO_IMAGES,
       noteHistory: createNoteHistory({ adapter: h.fake, keyring }),
       rateBudget: h.budget,

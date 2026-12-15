@@ -7,6 +7,7 @@ import type { Keyring } from "../crypto/keyring";
 import { encryptNote } from "../crypto/note-cipher";
 import { StorageError, type StorageErrorKind } from "../forge/errors";
 import type { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
+import type { AdapterCapabilities } from "../forge/provider-capabilities";
 import type {
   AtomicCommitSupport,
   CommitFileChange,
@@ -67,6 +68,18 @@ type Injection = (
   call: number,
 ) => { readonly when: "before" | "after"; readonly error: StorageError } | null;
 
+function afterSetup(
+  support: AtomicCommitSupport,
+): AdapterCapabilities["atomicCommits"] {
+  return {
+    kind: "afterSetup",
+    support: async () => support,
+    enable: async () => support,
+    sweepAbandoned: async () => {},
+  };
+}
+
+/** Wraps `fake` in a forge that can neither pre-upload blobs nor replace history. */
 function instrument(
   fake: FakeForgeAdapter,
   options?: {
@@ -90,11 +103,13 @@ function instrument(
       listTree: (sha) => run("listTree", () => fake.listTree(sha)),
       readBlob: (sha) => run("readBlob", () => fake.readBlob(sha)),
       commit: (request) => run("commit", () => fake.commit(request)),
-      ...(options?.support === undefined
-        ? {}
-        : {
-            atomicCommitSupport: async () => options.support!,
-          }),
+      capabilities: {
+        historyRemoval: { supported: false },
+        blobPreUpload: { supported: false },
+        ...(options?.support === undefined
+          ? {}
+          : { atomicCommits: afterSetup(options.support) }),
+      },
     }),
   };
 }
@@ -335,6 +350,7 @@ describe("changing the passphrase", () => {
       fixture: await createRekeyFixture({ extraFiles: fixtureImages }),
       adapter: (fake) =>
         delegateAdapter(fake, {
+          capabilities: { blobPreUpload: { supported: false } },
           commit: (request) => {
             committed = request.changes;
             return fake.commit(request);
@@ -836,8 +852,8 @@ describe("changing the passphrase and removing the history", () => {
     let lost = false;
     let settling = false;
     const h = await setup({
-      adapter: (fake) => ({
-        ...instrument(fake, {
+      adapter: (fake) => {
+        const instrumented = instrument(fake, {
           inject: (operation) => {
             if (operation === "commit" && !lost) {
               lost = true;
@@ -847,9 +863,15 @@ describe("changing the passphrase and removing the history", () => {
               ? { when: "before", error: new StorageError("Network") }
               : null;
           },
-        }),
-        replaceHistory: (request) => fake.replaceHistory(request),
-      }),
+        });
+        return {
+          ...instrumented,
+          capabilities: {
+            ...instrumented.capabilities,
+            historyRemoval: fake.capabilities.historyRemoval,
+          },
+        };
+      },
     });
     const prepared = await preparePassphraseChange(h.deps, REMOVING);
     if (!prepared.ok) throw new Error(prepared.failure.kind);

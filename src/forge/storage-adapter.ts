@@ -1,3 +1,4 @@
+import type { AdapterCapabilities } from "./provider-capabilities";
 import type { ShareHost } from "./share-host";
 
 export interface TreeEntry {
@@ -137,7 +138,7 @@ export type AtomicCommitSupport =
   | { readonly kind: "available" }
   | {
       readonly kind: "needsSetup";
-      /** Whether `enableAtomicCommits` can change the settings for this user. */
+      /** Whether `enable` can change the settings for this user. */
       readonly canConfigure: boolean;
     };
 
@@ -165,6 +166,8 @@ export interface ObservedRateLimit {
 export interface StorageAdapter {
   readonly limits: StorageWriteLimits;
   readonly shareHost: ShareHost;
+  /** Provider-specific operations; see `ProviderCapabilities` for what the provider declares. */
+  readonly capabilities: AdapterCapabilities;
   /** Number of content-creating requests `commit` sends for these changes. */
   commitCost(
     changes: readonly CommitFileChange[],
@@ -192,26 +195,4 @@ export interface StorageAdapter {
   findOldestCommit(request: FindOldestCommitRequest): Promise<CommitSummary | null>;
   /** Null when `path` is not a file in that commit. */
   readFileAt(commitSha: string, path: string): Promise<FileAtCommit | null>;
-  /**
-   * Absent when atomic commits always work. An atomic commit rejects with a
-   * Forbidden StorageError while this reports `needsSetup`.
-   */
-  atomicCommitSupport?(): Promise<AtomicCommitSupport>;
-  /** Changes repository settings so that atomic commits work. */
-  enableAtomicCommits?(): Promise<AtomicCommitSupport>;
-  /**
-   * Points main at a new parentless commit holding `head`'s tree, so every
-   * earlier commit drops out of main's history. Resolves `stale` when main
-   * moved on. Absent when the forge can't create a parentless commit.
-   */
-  replaceHistory?(request: ReplaceHistoryRequest): Promise<CommitResult>;
-  /**
-   * Stores `bytes` as a git blob without moving any ref and resolves to its
-   * sha. Sends one `createBlob` content-creating request.
-   */
-  createBlob?(bytes: Uint8Array): Promise<string>;
-  /** Removes leftovers of interrupted atomic commits. Best-effort. */
-  sweepAbandoned?(): Promise<void>;
-  /** The latest rate limit the forge reported, or null before any report. */
-  observedRateLimit?(): ObservedRateLimit | null;
 }

@@ -42,6 +42,7 @@ async function setup() {
   const service = createShareService({
     engine,
     shareHost: fake.shareHost,
+    sharing: fake.capabilities.sharing,
     images: {
       read: () => Promise.resolve(null),
       reencode: (payload) => Promise.resolve({ ok: true, payload }),

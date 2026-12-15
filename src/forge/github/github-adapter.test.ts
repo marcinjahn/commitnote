@@ -13,6 +13,7 @@ import {
   MAX_TREE_REQUEST_ENTRIES,
   type GitHubAdapterOptions,
 } from "./github-adapter";
+import { supportedCapability } from "../testing/capability-access";
 import { MockGitHubRepo } from "./testing/mock-github-server";
 import { useMswServer } from "../fake/msw-test-server";
 
@@ -224,7 +225,7 @@ describe("GitHubAdapter", () => {
     const { adapter, reports } = makeAdapter({ fetch: capturingFetch });
     const bytes = new Uint8Array([0, 255, 1, 128, 10]);
 
-    const sha = await adapter.createBlob!(bytes);
+    const sha = await supportedCapability(adapter, "blobPreUpload").createBlob(bytes);
 
     expect(bodies).toEqual([{ content: "AP8BgAo=", encoding: "base64" }]);
     expect(sha).toBe(await gitBlobShaOfBytes(bytes));
@@ -375,7 +376,7 @@ describe("GitHubAdapter", () => {
       const head = await seedTwoCommits(mock);
       const { adapter, reports } = makeAdapter();
 
-      const result = await adapter.replaceHistory!({
+      const result = await supportedCapability(adapter, "historyRemoval").replaceHistory({
         head,
         message: "replace",
       });
@@ -402,7 +403,10 @@ describe("GitHubAdapter", () => {
         branch: MAIN_BRANCH,
       });
 
-      const result = await makeAdapter().adapter.replaceHistory!({
+      const result = await supportedCapability(
+        makeAdapter().adapter,
+        "historyRemoval",
+      ).replaceHistory({
         head,
         message: "replace",
       });
@@ -419,7 +423,10 @@ describe("GitHubAdapter", () => {
         pathPattern: /\/git\/refs\/heads\/main$/,
       });
 
-      const result = await makeAdapter().adapter.replaceHistory!({
+      const result = await supportedCapability(
+        makeAdapter().adapter,
+        "historyRemoval",
+      ).replaceHistory({
         head,
         message: "replace",
       });
@@ -438,7 +445,10 @@ describe("GitHubAdapter", () => {
       );
 
       await expect(
-        makeAdapter().adapter.replaceHistory!({ head, message: "replace" }),
+        supportedCapability(
+          makeAdapter().adapter,
+          "historyRemoval",
+        ).replaceHistory({ head, message: "replace" }),
       ).rejects.toMatchObject({ kind: "Forbidden", mainUnchanged: true });
       expect(mock.git.getRef(MAIN_BRANCH)).toBe(head);
     });
@@ -986,10 +996,11 @@ describe("GitHubAdapter conditional getHead", () => {
       },
     });
     await adapter.getHead();
-    expect(adapter.observedRateLimit?.() ?? null).toBeNull();
+    const rateLimit = supportedCapability(adapter, "observedRateLimit");
+    expect(rateLimit.current()).toBeNull();
 
     expect(await adapter.getHead()).toBe(head);
-    expect(adapter.observedRateLimit?.()).toEqual({
+    expect(rateLimit.current()).toEqual({
       remaining: 4321,
       resetAt: now,
     });

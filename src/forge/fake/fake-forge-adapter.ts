@@ -15,12 +15,20 @@ import type {
   RepoInspection,
   RootEntry,
   TreeEntry,
-  ObservedRateLimit,
 } from "../storage-adapter";
 import { shareContentFiles } from "../share-files";
 import type { ShareHost } from "../share-host";
+import type {
+  AdapterCapabilities,
+  ProviderCapabilities,
+} from "../provider-capabilities";
 import type { ProviderId } from "../repo-coordinates";
-import { createFakeShareStore, type FakeShareStore } from "./fake-share-store";
+import { fakeForgeCapabilities } from "./fake-forge-capabilities";
+import {
+  createFakeShareStore,
+  DEFAULT_SHARE_PROVIDER,
+  type FakeShareStore,
+} from "./fake-share-store";
 import {
   GITHUB_WRITE_LIMITS,
   gitHubCommitCost,
@@ -92,6 +100,7 @@ export class FakeForgeAdapter implements StorageAdapter {
   readonly repo: InMemoryGitRepo;
   readonly limits: StorageWriteLimits = GITHUB_WRITE_LIMITS;
   readonly shareHost: ShareHost;
+  readonly capabilities: AdapterCapabilities;
   private readonly canWrite: boolean;
   private readonly defaultBranch: string;
   private readonly onContentCreatingRequest:
@@ -111,15 +120,30 @@ export class FakeForgeAdapter implements StorageAdapter {
     defaultBranch?: string;
     onContentCreatingRequest?: (request: ContentCreatingRequest) => void;
     shares?: FakeForgeAdapterShares;
+    capabilities?: ProviderCapabilities;
   }) {
     this.repo = options?.repo ?? new InMemoryGitRepo();
     this.canWrite = options?.canWrite ?? true;
     this.defaultBranch = options?.defaultBranch ?? MAIN_BRANCH;
     this.onContentCreatingRequest = options?.onContentCreatingRequest;
     const store = options?.shares?.store ?? createFakeShareStore();
-    const provider = options?.shares?.provider ?? "github";
+    const provider = options?.shares?.provider ?? DEFAULT_SHARE_PROVIDER;
+    const declared = options?.capabilities ?? fakeForgeCapabilities(20);
+    this.capabilities = {
+      atomicCommits: { kind: "native" },
+      historyRemoval: {
+        supported: true,
+        replaceHistory: (request) => this.replaceHistory(request),
+      },
+      blobPreUpload: {
+        supported: true,
+        createBlob: (bytes) => this.createBlob(bytes),
+      },
+      observedRateLimit: { supported: true, current: () => null },
+      sharing: declared.sharing,
+      repositoryLink: declared.repositoryLink,
+    };
     this.shareHost = {
-      maxImages: provider === "github" ? 20 : 9,
       create: async (content) => {
         if (!this.canWrite) {
           throw new StorageError("Forbidden");
@@ -302,10 +326,6 @@ export class FakeForgeAdapter implements StorageAdapter {
     return { kind: "ok", head: commitSha };
   }
 
-  observedRateLimit(): ObservedRateLimit | null {
-    return null;
-  }
-
   async getHead(): Promise<string> {
     this.getHeadCount += 1;
     this.throwIfFailing("getHead");
@@ -453,7 +473,7 @@ export class FakeForgeAdapter implements StorageAdapter {
     return { kind: "ok", head: commitSha };
   }
 
-  async createBlob(bytes: Uint8Array): Promise<string> {
+  private async createBlob(bytes: Uint8Array): Promise<string> {
     if (!this.canWrite) {
       throw new StorageError("Forbidden");
     }
@@ -462,7 +482,7 @@ export class FakeForgeAdapter implements StorageAdapter {
     return await this.repo.putBlobBytes(bytes);
   }
 
-  async replaceHistory(request: ReplaceHistoryRequest): Promise<CommitResult> {
+  private async replaceHistory(request: ReplaceHistoryRequest): Promise<CommitResult> {
     if (!this.canWrite) {
       throw new StorageError("Forbidden");
     }

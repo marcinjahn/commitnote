@@ -34,7 +34,6 @@ import type {
   RepoInspection,
   RootEntry,
   TreeEntry,
-  ObservedRateLimit,
 } from "../storage-adapter";
 import {
   isShareImageFileName,
@@ -42,6 +41,8 @@ import {
   shareContentFiles,
 } from "../share-files";
 import type { ShareContent, ShareHost, ShareLocator } from "../share-host";
+import type { AdapterCapabilities } from "../provider-capabilities";
+import { GITLAB_CAPABILITIES } from "./gitlab-capabilities";
 import { ROOT_LISTING_LIMIT, blobShasByPath } from "../storage-adapter";
 
 export interface GitLabAdapterOptions extends StorageAdapterOptions {
@@ -213,10 +214,25 @@ function isRejectedCommit(status: number): boolean {
 class GitLabAdapter implements StorageAdapter {
   readonly limits = GITLAB_WRITE_LIMITS;
   readonly shareHost: ShareHost = {
-    maxImages: 9,
     create: (content) => this.createShare(content),
     update: (locator, content) => this.updateShare(locator, content),
     delete: (locator) => this.deleteShare(locator),
+  };
+  readonly capabilities: AdapterCapabilities = {
+    atomicCommits: {
+      kind: "afterSetup",
+      support: () => this.atomicCommitSupport(),
+      enable: () => this.enableAtomicCommits(),
+      sweepAbandoned: () => this.sweepAbandoned(),
+    },
+    historyRemoval: { supported: false },
+    blobPreUpload: { supported: false },
+    observedRateLimit: {
+      supported: true,
+      current: () => this.rateLimit.current(),
+    },
+    sharing: GITLAB_CAPABILITIES.sharing,
+    repositoryLink: GITLAB_CAPABILITIES.repositoryLink,
   };
   private readonly projectPath: string;
   private readonly accessToken: string;
@@ -273,10 +289,6 @@ class GitLabAdapter implements StorageAdapter {
       init,
       (response) => this.rateLimit.record(response),
     );
-  }
-
-  observedRateLimit(): ObservedRateLimit | null {
-    return this.rateLimit.current();
   }
 
   private errorFor(response: Response): StorageError {
@@ -869,12 +881,12 @@ class GitLabAdapter implements StorageAdapter {
     }
   }
 
-  async atomicCommitSupport(): Promise<AtomicCommitSupport> {
+  private async atomicCommitSupport(): Promise<AtomicCommitSupport> {
     this.atomicSupport ??= atomicCommitSupportFor(await this.getProject());
     return this.atomicSupport;
   }
 
-  async enableAtomicCommits(): Promise<AtomicCommitSupport> {
+  private async enableAtomicCommits(): Promise<AtomicCommitSupport> {
     const project = await this.getProject();
     const current = atomicCommitSupportFor(project);
     if (current.kind === "available" || !current.canConfigure) {
@@ -1240,7 +1252,7 @@ class GitLabAdapter implements StorageAdapter {
     }
   }
 
-  async sweepAbandoned(): Promise<void> {
+  private async sweepAbandoned(): Promise<void> {
     const cutoff = this.now() - ABANDONED_AFTER_MS;
 
     const mergeRequestsResponse = await this.send(

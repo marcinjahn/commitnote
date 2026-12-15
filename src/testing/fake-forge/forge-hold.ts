@@ -1,5 +1,6 @@
 import type { FailableOperation } from "../../forge/fake/fake-forge-adapter";
 import type { StorageAdapter } from "../../forge/storage-adapter";
+import { gateCapabilities } from "./gate-capabilities";
 
 export type HoldableOperation = Exclude<
   FailableOperation,
@@ -40,10 +41,7 @@ export function createForgeHolds(): ForgeHolds {
       for (const resume of waiting) resume();
     },
     wrap(repoKey, adapter) {
-      const replaceHistory = adapter.replaceHistory?.bind(adapter);
-      const createBlob = adapter.createBlob?.bind(adapter);
       const shareHost = adapter.shareHost;
-      const observedRateLimit = adapter.observedRateLimit?.bind(adapter);
       return {
         limits: adapter.limits,
         commitCost: (...args) => adapter.commitCost(...args),
@@ -64,7 +62,6 @@ export function createForgeHolds(): ForgeHolds {
         readFileAt: (...args) =>
           gated(repoKey, "readFileAt", () => adapter.readFileAt(...args)),
         shareHost: {
-          maxImages: shareHost.maxImages,
           create: (...args) =>
             gated(repoKey, "createShare", () => shareHost.create(...args)),
           update: (...args) =>
@@ -72,19 +69,16 @@ export function createForgeHolds(): ForgeHolds {
           delete: (...args) =>
             gated(repoKey, "deleteShare", () => shareHost.delete(...args)),
         },
-        ...(replaceHistory === undefined
-          ? {}
-          : {
-              replaceHistory: (...args) =>
-                gated(repoKey, "replaceHistory", () => replaceHistory(...args)),
-            }),
-        ...(createBlob === undefined
-          ? {}
-          : {
-              createBlob: (...args) =>
-                gated(repoKey, "commit", () => createBlob(...args)),
-            }),
-        ...(observedRateLimit === undefined ? {} : { observedRateLimit }),
+        capabilities: gateCapabilities(adapter.capabilities, (operation, run) => {
+          switch (operation) {
+            case "replaceHistory":
+              return gated(repoKey, "replaceHistory", run);
+            case "createBlob":
+              return gated(repoKey, "commit", run);
+            default:
+              return run();
+          }
+        }),
       };
     },
   };

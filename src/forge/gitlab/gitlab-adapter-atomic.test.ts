@@ -10,6 +10,7 @@ import {
   MERGE_STATUS_POLL_MS,
 } from "./gitlab-adapter";
 import type { GitLabAdapterOptions } from "./gitlab-adapter";
+import { afterSetupAtomicCommits } from "../testing/capability-access";
 import type { MockGitLabRepo } from "./testing/mock-gitlab-server";
 import { useGitLabTestHarness } from "./testing/gitlab-test-harness";
 
@@ -82,7 +83,7 @@ describe("GitLabAdapter atomic commits", () => {
       const mock = useMock({ mergeMethod: "merge" });
       await seed(mock);
 
-      expect(await makeAdapter().adapter.atomicCommitSupport?.()).toEqual({
+      expect(await afterSetupAtomicCommits(makeAdapter().adapter).support()).toEqual({
         kind: "needsSetup",
         canConfigure: false,
       });
@@ -96,14 +97,14 @@ describe("GitLabAdapter atomic commits", () => {
       const bodies = captureBodies("put", /\/projects\/[^/]+$/);
       const { adapter, reports } = makeAdapter();
 
-      expect(await adapter.atomicCommitSupport?.()).toEqual({
+      expect(await afterSetupAtomicCommits(adapter).support()).toEqual({
         kind: "needsSetup",
         canConfigure: true,
       });
-      expect(await adapter.enableAtomicCommits?.()).toEqual({
+      expect(await afterSetupAtomicCommits(adapter).enable()).toEqual({
         kind: "available",
       });
-      expect(await adapter.atomicCommitSupport?.()).toEqual({
+      expect(await afterSetupAtomicCommits(adapter).support()).toEqual({
         kind: "available",
       });
 
@@ -125,7 +126,7 @@ describe("GitLabAdapter atomic commits", () => {
       await seed(mock);
       mock.approvalsBeforeMerge = 1;
 
-      expect(await makeAdapter().adapter.atomicCommitSupport?.()).toEqual({
+      expect(await afterSetupAtomicCommits(makeAdapter().adapter).support()).toEqual({
         kind: "needsSetup",
         canConfigure: false,
       });
@@ -262,7 +263,7 @@ describe("GitLabAdapter atomic commits", () => {
     const mock = useMock();
     const parent = await seed(mock);
     const { adapter } = makeAdapter();
-    expect(await adapter.atomicCommitSupport?.()).toEqual({
+    expect(await afterSetupAtomicCommits(adapter).support()).toEqual({
       kind: "available",
     });
     mock.approvalsBeforeMerge = 1;
@@ -272,7 +273,7 @@ describe("GitLabAdapter atomic commits", () => {
     });
     expect(mock.git.getRef(MAIN_BRANCH)).toBe(parent);
     expect(transactionBranches(mock)).toEqual([]);
-    expect(await adapter.atomicCommitSupport?.()).toMatchObject({
+    expect(await afterSetupAtomicCommits(adapter).support()).toMatchObject({
       kind: "needsSetup",
     });
   });
@@ -418,7 +419,7 @@ describe("GitLabAdapter atomic commits", () => {
       });
       const { adapter, reports } = makeAdapter();
 
-      await adapter.sweepAbandoned?.();
+      await afterSetupAtomicCommits(adapter).sweepAbandoned();
 
       expect(mock.mergeRequests.get(1)?.state).toBe("closed");
       expect(mock.mergeRequests.get(2)?.state).toBe("opened");
@@ -437,7 +438,7 @@ describe("GitLabAdapter atomic commits", () => {
       await seed(mock);
       const { adapter, reports } = makeAdapter();
 
-      await adapter.sweepAbandoned?.();
+      await afterSetupAtomicCommits(adapter).sweepAbandoned();
 
       expect(reports).toEqual([]);
     });

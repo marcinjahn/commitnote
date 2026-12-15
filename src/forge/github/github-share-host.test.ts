@@ -34,7 +34,12 @@ function setup(respond: (method: string | undefined) => Response) {
       onContentCreatingRequest: (request) => reports.push(request),
     },
   );
-  return { host: adapter.shareHost, calls, reports };
+  return {
+    host: adapter.shareHost,
+    capabilities: adapter.capabilities,
+    calls,
+    reports,
+  };
 }
 
 const content = (envelope: string, images: string[] = []) => ({
@@ -61,8 +66,8 @@ describe("GitHub share host", () => {
       });
     });
 
-    it("exposes the image limit", () => {
-      expect(setup(() => json({}, 200)).host.maxImages).toBe(20);
+    it("declares the image limit", () => {
+      expect(setup(() => json({}, 200)).capabilities.sharing.maxImages).toBe(20);
     });
 
     it("posts a secret gist and returns its locator", async () => {

@@ -245,9 +245,12 @@ async function buildChange(
 ): Promise<PreparedPassphraseChange> {
   const { adapter, engine } = deps;
 
-  const support = await adapter.atomicCommitSupport?.();
-  if (support?.kind === "needsSetup") {
-    fail({ kind: "needsSetup", canConfigure: support.canConfigure });
+  const { atomicCommits } = adapter.capabilities;
+  if (atomicCommits.kind === "afterSetup") {
+    const support = await atomicCommits.support();
+    if (support.kind === "needsSetup") {
+      fail({ kind: "needsSetup", canConfigure: support.canConfigure });
+    }
   }
 
   const head = await adapter.getHead();
@@ -335,7 +338,8 @@ async function buildChange(
     keyring: newKeyring,
     expected: await expectedTree(listing, plan.changes),
     removeHistory:
-      input.removeHistory === true && adapter.replaceHistory !== undefined,
+      input.removeHistory === true &&
+      adapter.capabilities.historyRemoval.supported,
   };
 }
 
@@ -420,12 +424,12 @@ async function replaceHistory(
   head: string,
   onStep: (step: PassphraseChangeStep) => void,
 ): Promise<{ readonly history: HistoryOutcome; readonly head: string }> {
-  const { adapter } = deps;
+  const { historyRemoval } = deps.adapter.capabilities;
   try {
-    if (adapter.replaceHistory === undefined) fail({ kind: "unavailable" });
+    if (!historyRemoval.supported) fail({ kind: "unavailable" });
     await waitForBudget(deps, REPLACE_HISTORY_COST, onStep);
     onStep({ kind: "removingHistory" });
-    const result = await adapter.replaceHistory({
+    const result = await historyRemoval.replaceHistory({
       head,
       message: await encodeChangePassphraseMessage(deviceStamp(deps, prepared)),
     });
@@ -467,8 +471,8 @@ async function uploadBlobs(
   changes: readonly CommitFileChange[],
   onStep: (step: PassphraseChangeStep) => void,
 ): Promise<readonly CommitFileChange[]> {
-  const { adapter } = deps;
-  if (adapter.createBlob === undefined) return changes;
+  const { blobPreUpload } = deps.adapter.capabilities;
+  if (!blobPreUpload.supported) return changes;
   onStep({ kind: "uploading" });
   const uploaded: CommitFileChange[] = [];
   for (const change of changes) {
@@ -477,7 +481,7 @@ async function uploadBlobs(
       continue;
     }
     await waitForBudget(deps, 1, onStep);
-    const sha = await adapter.createBlob(change.bytes);
+    const sha = await blobPreUpload.createBlob(change.bytes);
     if (sha !== (await gitBlobShaOfBytes(change.bytes))) {
       fail({ kind: "verificationFailed" });
     }
@@ -550,7 +554,11 @@ export async function commitPassphraseChange(
     return { ok: false, failure: { kind: "changedElsewhere" } };
   }
   if (isStorageError(error, "Forbidden")) {
-    const support = await adapter.atomicCommitSupport?.().catch(() => null);
+    const { atomicCommits } = adapter.capabilities;
+    const support =
+      atomicCommits.kind === "afterSetup"
+        ? await atomicCommits.support().catch(() => null)
+        : null;
     if (support?.kind === "needsSetup") {
       return {
         ok: false,
@@ -601,13 +609,17 @@ export function createPassphraseChange(
   deps: PassphraseChangeDeps,
 ): PassphraseChange {
   return {
-    canRemoveHistory: deps.adapter.replaceHistory !== undefined,
+    canRemoveHistory: deps.adapter.capabilities.historyRemoval.supported,
     prepare: (input, onStep) => preparePassphraseChange(deps, input, onStep),
     commit: (prepared, onStep) =>
       commitPassphraseChange(deps, prepared, onStep),
     settle: (prepared) => settlePassphraseChange(deps, prepared),
     cancel: () => cancelPassphraseChange(deps),
-    enableAtomicCommits: async () =>
-      (await deps.adapter.enableAtomicCommits?.()) ?? { kind: "available" },
+    enableAtomicCommits: async () => {
+      const { atomicCommits } = deps.adapter.capabilities;
+      return atomicCommits.kind === "afterSetup"
+        ? await atomicCommits.enable()
+        : { kind: "available" };
+    },
   };
 }

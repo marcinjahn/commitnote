@@ -54,10 +54,16 @@ async function setup(atomic?: {
     atomic === undefined
       ? fake
       : delegateAdapter(fake, {
-          atomicCommitSupport: async () => atomic.support,
-          enableAtomicCommits: async () => {
-            atomic.support = atomic.enableResult;
-            return atomic.support;
+          capabilities: {
+            atomicCommits: {
+              kind: "afterSetup",
+              support: async () => atomic.support,
+              enable: async () => {
+                atomic.support = atomic.enableResult;
+                return atomic.support;
+              },
+              sweepAbandoned: async () => {},
+            },
           },
         });
   const engine = createSyncEngine({
