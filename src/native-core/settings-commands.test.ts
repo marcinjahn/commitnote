@@ -402,6 +402,18 @@ describe("settings.open", () => {
     });
   });
 
+  it("words the notes repo ID rows from the web's texts", async () => {
+    const core = await started();
+    const { copy } = await ctx.call(core, "settings.open");
+    expect(copy.data).toMatchObject({
+      notesRepoIdLabel: "Notes repo ID",
+      notesRepoIdCopyLabel: "Copy notes repo ID",
+      notesRepoIdCopied: "Notes repo ID copied.",
+      notesRepoIdHint:
+        "Keep this ID and your passphrase somewhere safe, such as a password manager. You need both to open your notes on another device. Keep the ID private. If you lose the ID or the passphrase, your notes cannot be recovered.",
+    });
+  });
+
   it("returns the copy and the current view", async () => {
     const core = await started();
     const { copy, view } = await ctx.call(core, "settings.open");

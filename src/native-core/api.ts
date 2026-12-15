@@ -9,7 +9,7 @@ import type { HostServices } from "./host-services";
 
 export type { ColorTag, LaunchAction, MessagePart, SettingScope };
 
-export const NATIVE_CORE_API_VERSION = 15;
+export const NATIVE_CORE_API_VERSION = 16;
 export const NATIVE_CORE_MARKER = "commitnote-native-core";
 
 export type NativePlatform = "ios" | "linux" | "android";
@@ -223,6 +223,10 @@ export interface SettingsCopy {
     importLabel: string;
     importingLabel: string;
     changePassphraseLabel: string;
+    notesRepoIdLabel: string;
+    notesRepoIdCopyLabel: string;
+    notesRepoIdCopied: string;
+    notesRepoIdHint: string;
   };
   retryLabel: string;
 }
@@ -686,6 +690,11 @@ export type CoreCommands = {
     params: { anyway: boolean };
     result: { outcome: LogoutOutcome };
   };
+  /** The display form of the notes repo ID; null for forge sessions and with no session. */
+  "session.notesRepoId": {
+    params: {};
+    result: { notesRepoId: string | null };
+  };
   "tree.get": { params: {}; result: { tree: TreeNode[] | null } };
   "note.open": {
     params: { path: string[] | null };
@@ -1086,6 +1095,7 @@ export const CORE_COMMAND_NAMES = [
   "passphrase.strength",
   "session.resume",
   "session.logout",
+  "session.notesRepoId",
   "tree.get",
   "note.open",
   "sync.refresh",

@@ -5,6 +5,7 @@ import { repoKeyOf } from "../../blob-cache/blob-cache";
 import { removeCachedTree } from "../../blob-cache/cached-tree";
 import type { StorageAdapter } from "../../forge/storage-adapter";
 import type { ProviderId } from "../../forge/provider-id";
+import { repositoryLabel } from "../../login/login";
 import type { Session } from "../../session/session";
 import { describeLoginStep } from "../../ui/login/login-messages";
 import { UNKNOWN_PROVIDER_WORDING } from "../../ui/provider-wording";
@@ -134,6 +135,20 @@ export function createSessionCommands(context: {
       emit("sessionEnded", { reason: "loggedOut" });
       return { outcome: { kind: "loggedOut" } };
     },
+
+    async "session.notesRepoId"(): Promise<Result<"session.notesRepoId">> {
+      const running = app.current();
+      if (running === null) return { notesRepoId: null };
+      const { coordinates } = running.session;
+      const wording = await app.providerWording(coordinates.provider);
+      return {
+        notesRepoId:
+          wording.loginMethod === "notes-repo-id"
+            ? repositoryLabel(coordinates)
+            : null,
+      };
+    },
+
     async "lifecycle.setVisible"(
       params,
     ): Promise<Result<"lifecycle.setVisible">> {

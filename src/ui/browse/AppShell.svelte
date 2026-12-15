@@ -163,7 +163,11 @@
   import ConfirmDialog from "../dialogs/ConfirmDialog.svelte";
   import NameDialog from "../dialogs/NameDialog.svelte";
   import SettingsDialog from "../dialogs/SettingsDialog.svelte";
-  import { SETTINGS_EXPORT_FAILED_MESSAGE } from "../settings/settings-messages";
+  import {
+    COPY_NOTES_REPO_ID_LABEL,
+    NOTES_REPO_ID_COPIED_MESSAGE,
+    SETTINGS_EXPORT_FAILED_MESSAGE,
+  } from "../settings/settings-messages";
     import { resolveNoteDraft, type NoteDraft } from "../note/note-draft";
   import {
     commitNoteDraftContent,
@@ -2245,7 +2249,7 @@
   }
 
   async function copyNotesRepoId(id: string): Promise<void> {
-    if (await copyText(id)) showToast("copy", "success", "Notes repo ID copied.");
+    if (await copyText(id)) showToast("copy", "success", NOTES_REPO_ID_COPIED_MESSAGE);
     else showToast("copy", "error", COPY_FAILED_TEXT);
   }
 
@@ -2631,8 +2635,8 @@
           <button
             type="button"
             class="button button-icon button-ghost copy-notes-repo-id"
-            aria-label="Copy notes repo ID"
-            title="Copy notes repo ID"
+            aria-label={COPY_NOTES_REPO_ID_LABEL}
+            title={COPY_NOTES_REPO_ID_LABEL}
             onclick={() => void copyNotesRepoId(notesRepoId)}
           >
             <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">

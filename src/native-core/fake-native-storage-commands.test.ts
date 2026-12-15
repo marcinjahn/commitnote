@@ -22,6 +22,39 @@ afterEach(() => {
   ctx.dispose();
 });
 
+describe("session.notesRepoId", () => {
+  it("is the display ID for a Native storage session", async () => {
+    const core = ctx.startCore();
+    await ctx.call(core, "login.openNotesRepo", {
+      provider: "native",
+      notesRepoId: FAKE_NATIVE_SAMPLE_NOTES_REPO_ID,
+      passphrase: SAMPLE_NOTES_REPO_PASSPHRASE,
+    });
+
+    const { notesRepoId } = await ctx.call(core, "session.notesRepoId");
+
+    expect(notesRepoId).toMatch(DISPLAY_FORM);
+    expect(notesRepoId?.replaceAll("-", "")).toBe(
+      FAKE_NATIVE_SAMPLE_NOTES_REPO_ID,
+    );
+  });
+
+  it("is null for a forge session", async () => {
+    const core = ctx.startCore();
+    await ctx.logIn(core);
+
+    expect(await ctx.call(core, "session.notesRepoId")).toEqual({
+      notesRepoId: null,
+    });
+  });
+
+  it("is null with no session", async () => {
+    expect(await ctx.call(ctx.startCore(), "session.notesRepoId")).toEqual({
+      notesRepoId: null,
+    });
+  });
+});
+
 describe("the fake registry with Native storage", () => {
   it("lists Native storage first with its capabilities and login method", async () => {
     const { providers } = await ctx.call(ctx.startCore(), "providers.list");

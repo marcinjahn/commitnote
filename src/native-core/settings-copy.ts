@@ -8,6 +8,7 @@ import {
 } from "../settings/placement-options";
 import type { SettingOption } from "../settings/setting-option";
 import { IMPORTING_LABEL } from "../ui/import/import-messages";
+import { NOTES_REPO_ID_WARNING } from "../ui/login/login-messages";
 import {
   DEVICE_NAME_HINT,
   DEVICE_NAME_LABEL,
@@ -17,6 +18,7 @@ import {
   ACCENT_COLOR_LABEL,
   APPEARANCE_SECTION,
   CHANGE_PASSPHRASE_LABEL,
+  COPY_NOTES_REPO_ID_LABEL,
   COLOR_MODE_LABEL,
   DATA_SECURITY_SECTION,
   EDITOR_SECTION,
@@ -29,6 +31,8 @@ import {
   NOTE_FONT_PREVIEW_BODY,
   NOTE_FONT_PREVIEW_CODE,
   NOTE_FONT_PREVIEW_HEADING,
+  NOTES_REPO_ID_COPIED_MESSAGE,
+  NOTES_REPO_ID_LABEL,
   NOTES_SECTION,
   SCOPE_DEVICE_LABEL,
   SCOPE_SYNCED_LABEL,
@@ -127,6 +131,10 @@ export function buildSettingsCopy(platform: NativePlatform): SettingsCopy {
       importLabel: IMPORT_NOTES_LABEL,
       importingLabel: IMPORTING_LABEL,
       changePassphraseLabel: CHANGE_PASSPHRASE_LABEL,
+      notesRepoIdLabel: NOTES_REPO_ID_LABEL,
+      notesRepoIdCopyLabel: COPY_NOTES_REPO_ID_LABEL,
+      notesRepoIdCopied: NOTES_REPO_ID_COPIED_MESSAGE,
+      notesRepoIdHint: NOTES_REPO_ID_WARNING,
     },
     retryLabel: SETTINGS_RETRY_LABEL,
   };
