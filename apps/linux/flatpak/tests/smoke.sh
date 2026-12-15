@@ -84,6 +84,11 @@ portal_calls() {
   grep -c "interface=org.freedesktop.portal.$1; member=$2\$" "$run_dir/portal-calls.log" || true
 }
 
+# window_shows <text>: true when the app window currently shows the text, read from a screenshot.
+window_shows() {
+  app_capture - | tesseract stdin stdout 2>/dev/null | grep -qF "$1"
+}
+
 notes_unsaved() {
   [ "$(portal_calls Inhibit Inhibit)" -gt 0 ]
 }
@@ -145,13 +150,21 @@ testing_flatpak() {
   previous_shot=$run_dir/01-start.png
   app_capture_settled "$previous_shot"
 
+  # The login page starts on Native storage with the focus in its form. Shift+Tab goes back to the
+  # notes repo mode toggle and then to the provider toggle, Right moves to GitHub, and Space chooses
+  # it, which moves the focus to the access token field. A key sent as Shift+Tab is only taken as
+  # backwards by GTK when it is ISO_Left_Tab.
+  step 02-github.png -M shift -k ISO_Left_Tab -k ISO_Left_Tab -m shift -k Right -k space
+  wait_for 30 window_shows "Access token" || fail "the access token form is not showing after choosing GitHub; see 02-github.png"
+  ok "chose GitHub, which shows the access token form"
   step 02-token.png fake-forge-token
   step 03-repositories.png -k Return
   step 04-notes-repository.png -k Tab -k Tab -k Down -k Down -k Down -k Down -k Down -k Down
   step 05-unlock.png -k Return
   step 06-passphrase.png "sample notes repo passphrase" -k Tab -k Tab -k space
   step 07-logged-in.png -k Tab -k Return
-  ok "logged in to the fake forge without remembering the session"
+  wait_for 30 window_shows "Welcome" || fail "the notes did not show after unlocking; see 07-logged-in.png"
+  ok "logged in to the fake forge without remembering the session, and the notes are showing"
   check_no_gnome_session
 
   step 08-search.png -M ctrl -k f -m ctrl

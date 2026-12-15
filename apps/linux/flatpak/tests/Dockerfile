@@ -16,6 +16,8 @@ RUN dnf install -y --setopt=install_weak_deps=False \
       wtype \
       fuse3 \
       procps-ng \
+      tesseract \
+      tesseract-langpack-eng \
       adwaita-sans-fonts \
       util-linux \
     && dnf clean all
