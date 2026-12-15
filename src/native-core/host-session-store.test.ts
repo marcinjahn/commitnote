@@ -49,6 +49,7 @@ async function makeSession(): Promise<Session> {
     nameKey: await aes(40),
     nameIvKey: await hmac(80),
     keyCheckKey: await hmac(120),
+    authKey: await hmac(160),
   };
   return {
     repoUrl: "https://github.com/alice/notes",
@@ -80,6 +81,44 @@ describe("host session store", () => {
     expect(await encryptName(restored!.keyring, "Projects")).toBe(
       await encryptName(session.keyring, "Projects"),
     );
+  });
+
+  it("saves the auth key as a fifth handle and restores it", async () => {
+    const session = await makeSession();
+    const save = vi.spyOn(host.rememberedSession, "save");
+    await createHostSessionStore(host).start(session, { rememberMe: true });
+
+    expect(Object.keys(save.mock.calls[0][0].keys).sort()).toEqual([
+      "authKey",
+      "contentKey",
+      "keyCheckKey",
+      "nameIvKey",
+      "nameKey",
+    ]);
+
+    const restored = await createHostSessionStore(host).loadRememberedSession();
+    const message = bytes(9);
+    const sign = async (key: CryptoKey) =>
+      new Uint8Array(await crypto.subtle.sign("HMAC", key, message));
+    expect(restored!.keyring.authKey).toBeInstanceOf(CryptoKey);
+    expect(await sign(restored!.keyring.authKey!)).toEqual(
+      await sign(session.keyring.authKey!),
+    );
+  });
+
+  it("loads a host record without an auth key as a keyring with authKey null", async () => {
+    const session = await makeSession();
+    await createHostSessionStore(host).start(session, { rememberMe: true });
+    const record = (await host.rememberedSession.load())!;
+    delete record.keys.authKey;
+    await host.rememberedSession.save(record);
+
+    const restored = await createHostSessionStore(host).loadRememberedSession();
+
+    expect(restored).not.toBeNull();
+    expect(restored!.keyring.authKey).toBeNull();
+    const sealed = await encryptNote(session.keyring, "# secret");
+    expect(await decryptNote(restored!.keyring, sealed)).toBe("# secret");
   });
 
   it("never hands the host a passphrase", async () => {
@@ -158,6 +197,27 @@ describe("host session store", () => {
             coordinates: { provider: "bitbucket", owner: "a", repo: "b" },
             keys: {},
           }) as never,
+        clear,
+      },
+    } satisfies HostServices;
+
+    expect(
+      await createHostSessionStore(broken).loadRememberedSession(),
+    ).toBeNull();
+    expect(clear).toHaveBeenCalled();
+  });
+
+  it("discards a host record whose auth key handle is not a string", async () => {
+    const session = await makeSession();
+    await createHostSessionStore(host).start(session, { rememberMe: true });
+    const record = (await host.rememberedSession.load())!;
+    const clear = vi.fn(async () => {});
+    const broken = {
+      ...host,
+      rememberedSession: {
+        save: async () => {},
+        load: async () =>
+          ({ ...record, keys: { ...record.keys, authKey: 7 } }) as never,
         clear,
       },
     } satisfies HostServices;

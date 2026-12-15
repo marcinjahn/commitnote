@@ -54,25 +54,30 @@ class ThrowingIDBFactory {
 }
 
 async function generateKeyring(): Promise<Keyring> {
-  const [contentKey, nameKey, nameIvKey, keyCheckKey] = await Promise.all([
-    crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, [
-      "encrypt",
-      "decrypt",
-    ]),
-    crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, [
-      "encrypt",
-      "decrypt",
-    ]),
-    crypto.subtle.generateKey({ name: "HMAC", hash: "SHA-256" }, false, [
-      "sign",
-      "verify",
-    ]),
-    crypto.subtle.generateKey({ name: "HMAC", hash: "SHA-256" }, false, [
-      "sign",
-      "verify",
-    ]),
-  ]);
-  return { contentKey, nameKey, nameIvKey, keyCheckKey };
+  const [contentKey, nameKey, nameIvKey, keyCheckKey, authKey] =
+    await Promise.all([
+      crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, [
+        "encrypt",
+        "decrypt",
+      ]),
+      crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, [
+        "encrypt",
+        "decrypt",
+      ]),
+      crypto.subtle.generateKey({ name: "HMAC", hash: "SHA-256" }, false, [
+        "sign",
+        "verify",
+      ]),
+      crypto.subtle.generateKey({ name: "HMAC", hash: "SHA-256" }, false, [
+        "sign",
+        "verify",
+      ]),
+      crypto.subtle.generateKey({ name: "HMAC", hash: "SHA-256" }, false, [
+        "sign",
+        "verify",
+      ]),
+    ]);
+  return { contentKey, nameKey, nameIvKey, keyCheckKey, authKey };
 }
 
 const coordinates: RepoCoordinates = {
@@ -251,6 +256,55 @@ describe("createSessionStore", () => {
       owner: "acme/team",
       repo: "notes",
     });
+  });
+
+  it("round-trips the auth key of a new session", async () => {
+    const session = await makeSession();
+    await createSessionStore({ indexedDB, storage }).start(session, {
+      rememberMe: true,
+    });
+
+    const loaded = await createSessionStore({
+      indexedDB,
+      storage,
+    }).loadRememberedSession();
+
+    expect(loaded?.keyring.authKey).toBeInstanceOf(CryptoKey);
+    expect(loaded?.keyring).toEqual(session.keyring);
+  });
+
+  it("loads a record written without an auth key as a keyring with authKey null", async () => {
+    const session = await makeSession();
+    const { authKey: _authKey, ...storedKeys } = session.keyring;
+    await putRawRecord(indexedDB, {
+      version: 1,
+      repoUrl: session.repoUrl,
+      coordinates: session.coordinates,
+      accessToken: session.accessToken,
+      keyring: storedKeys,
+    });
+
+    const loaded = await createSessionStore({
+      indexedDB,
+      storage,
+    }).loadRememberedSession();
+
+    expect(loaded?.keyring).toEqual({ ...storedKeys, authKey: null });
+  });
+
+  it("rejects a record whose auth key is not a CryptoKey like other malformed records", async () => {
+    const session = await makeSession();
+    await putRawRecord(indexedDB, {
+      version: 1,
+      repoUrl: session.repoUrl,
+      coordinates: session.coordinates,
+      accessToken: session.accessToken,
+      keyring: { ...session.keyring, authKey: "not-a-key" },
+    });
+    const store = createSessionStore({ indexedDB, storage });
+
+    expect(await store.loadRememberedSession()).toBeNull();
+    expect(await store.loadRememberedSession()).toBeNull();
   });
 
   it("removes a previously remembered record when starting again without Remember me", async () => {

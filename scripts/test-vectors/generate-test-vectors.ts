@@ -340,6 +340,7 @@ async function importRawKeyring(raw: {
   nameKey: Uint8Array;
   nameIvKey: Uint8Array;
   keyCheckKey: Uint8Array;
+  authKey: Uint8Array;
 }): Promise<Keyring> {
   const subtle = crypto.subtle;
   const aes = (bytes: Uint8Array) =>
@@ -360,7 +361,20 @@ async function importRawKeyring(raw: {
     nameKey: await aes(raw.nameKey),
     nameIvKey: await hmac(raw.nameIvKey),
     keyCheckKey: await hmac(raw.keyCheckKey),
+    authKey: await hmac(raw.authKey),
   };
+}
+
+async function authKeyProbe(authKey: CryptoKey | null): Promise<string> {
+  if (!authKey) {
+    throw new Error("Keyring has no auth key");
+  }
+  const mac = await crypto.subtle.sign(
+    "HMAC",
+    authKey,
+    utf8Encode("auth key probe") as BufferSource,
+  );
+  return toHex(new Uint8Array(mac));
 }
 
 async function keyringVector(
@@ -386,6 +400,7 @@ async function keyringVector(
     nameKey: await derive(HKDF_INFO.nameKey),
     nameIvKey: await derive(HKDF_INFO.nameIvKey),
     keyCheckKey: await derive(HKDF_INFO.keyCheckKey),
+    authKey: await derive(HKDF_INFO.authKey),
   };
 
   const imported = await importRawKeyring(raw);
@@ -394,6 +409,8 @@ async function keyringVector(
   const probeIv = probeRandom(12);
   const matches =
     (await computeKeyCheck(imported)) === keyCheck &&
+    (await authKeyProbe(imported.authKey)) ===
+      (await authKeyProbe(keyring.authKey)) &&
     (await encryptName(imported, probe)) === (await encryptName(keyring, probe)) &&
     (await encryptNote(imported, probe, () => probeIv)) ===
       (await encryptNote(keyring, probe, () => probeIv));
@@ -417,6 +434,7 @@ async function keyringVector(
       nameKeyHex: toHex(raw.nameKey),
       nameIvKeyHex: toHex(raw.nameIvKey),
       keyCheckKeyHex: toHex(raw.keyCheckKey),
+      authKeyHex: toHex(raw.authKey),
       keyCheck,
     },
   };
@@ -920,7 +938,7 @@ function imagePipelineInputs(): ImagePipelineInput[] {
         200,
         40,
         40,
-        (x >> 3) + (y >> 3) & 1 ? 255 : 0,
+        ((x >> 3) + (y >> 3)) & 1 ? 255 : 0,
       ]),
     },
     {

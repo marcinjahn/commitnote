@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { KDF_DEFAULTS } from "../format/v1";
 import { argon2idDirect } from "./argon2";
+import { asBufferSource, toBase64, utf8Encode } from "./base64";
 import {
   computeKeyCheck,
   createRepoConfig,
@@ -58,6 +59,24 @@ describe("deriveKeyring", () => {
       "SHA-256",
     );
     expect([...keyring.keyCheckKey.usages].sort()).toEqual(["sign", "verify"]);
+
+    const authKey = keyring.authKey!;
+    expect(authKey.extractable).toBe(false);
+    expect(authKey.algorithm.name).toBe("HMAC");
+    expect((authKey.algorithm as HmacKeyAlgorithm).hash.name).toBe("SHA-256");
+    expect([...authKey.usages].sort()).toEqual(["sign", "verify"]);
+  });
+
+  it("derives a deterministic auth key distinct from the key check key", async () => {
+    const kdf = kdfParams();
+    const a = await deriveKeyring("passphrase", kdf, argon2idDirect);
+    const b = await deriveKeyring("passphrase", kdf, argon2idDirect);
+    const message = asBufferSource(utf8Encode("auth key probe"));
+    const sign = async (key: CryptoKey | null) =>
+      toBase64(new Uint8Array(await crypto.subtle.sign("HMAC", key!, message)));
+
+    expect(await sign(a.authKey)).toBe(await sign(b.authKey));
+    expect(await sign(a.authKey)).not.toBe(await sign(a.keyCheckKey));
   });
 
   it("derives the same key check for the same passphrase and salt", async () => {

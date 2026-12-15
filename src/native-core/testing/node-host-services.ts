@@ -250,7 +250,7 @@ interface StoredSession {
   readonly repoUrl: string;
   readonly coordinates: RememberedSessionRecord["coordinates"];
   readonly accessToken: string;
-  readonly keys: Record<keyof RememberedSessionRecord["keys"], StoredKey>;
+  readonly keys: { [K in keyof RememberedSessionRecord["keys"]]: StoredKey };
 }
 
 export function createNodeHostServices(
@@ -319,6 +319,9 @@ export function createNodeHostServices(
             nameKey: storedKey(record.keys.nameKey),
             nameIvKey: storedKey(record.keys.nameIvKey),
             keyCheckKey: storedKey(record.keys.keyCheckKey),
+            ...(record.keys.authKey !== undefined && {
+              authKey: storedKey(record.keys.authKey),
+            }),
           },
         };
       },
@@ -337,6 +340,9 @@ export function createNodeHostServices(
             nameKey: reimport(session.keys.nameKey),
             nameIvKey: reimport(session.keys.nameIvKey),
             keyCheckKey: reimport(session.keys.keyCheckKey),
+            ...(session.keys.authKey !== undefined && {
+              authKey: reimport(session.keys.authKey),
+            }),
           },
         };
       },

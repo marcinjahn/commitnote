@@ -14,12 +14,16 @@ export const LEGACY_PROVIDER_ID_STORAGE_KEY = "commitnote.forge";
 
 export type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
+type StoredKeyring = Omit<Keyring, "authKey"> & {
+  readonly authKey?: CryptoKey;
+};
+
 interface StoredRecord {
   readonly version: number;
   readonly repoUrl: string;
   readonly coordinates: RepoCoordinates;
   readonly accessToken: string;
-  readonly keyring: Keyring;
+  readonly keyring: StoredKeyring;
 }
 
 export interface SessionStore {
@@ -102,14 +106,28 @@ function parseRecord(value: unknown): StoredRecord | null {
   if (!keyringFields.every((field) => keyring[field] instanceof CryptoKey)) {
     return null;
   }
+  if (
+    keyring.authKey !== undefined &&
+    !(keyring.authKey instanceof CryptoKey)
+  ) {
+    return null;
+  }
 
   return {
     version: record.version,
     repoUrl: record.repoUrl,
     coordinates,
     accessToken: record.accessToken,
-    keyring: record.keyring as Keyring,
+    keyring: record.keyring as StoredKeyring,
   };
+}
+
+function toStoredKeyring({ authKey, ...keys }: Keyring): StoredKeyring {
+  return authKey === null ? keys : { ...keys, authKey };
+}
+
+function toKeyring(stored: StoredKeyring): Keyring {
+  return { ...stored, authKey: stored.authKey ?? null };
 }
 
 function defaultStorage(): StorageLike | null {
@@ -234,7 +252,7 @@ export function createSessionStore(options?: {
         repoUrl: session.repoUrl,
         coordinates: session.coordinates,
         accessToken: session.accessToken,
-        keyring: session.keyring,
+        keyring: toStoredKeyring(session.keyring),
       };
       const remembered = await putRecord(record);
       return { remembered };
@@ -253,7 +271,7 @@ export function createSessionStore(options?: {
         repoUrl: record.repoUrl,
         coordinates: record.coordinates,
         accessToken: record.accessToken,
-        keyring: record.keyring,
+        keyring: toKeyring(record.keyring),
       };
       return session;
     },

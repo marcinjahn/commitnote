@@ -33,9 +33,12 @@ function isWellFormed(value: unknown): value is RememberedSessionRecord {
   }
   const keys = record.keys as Record<string, unknown> | null;
   if (typeof keys !== "object" || keys === null) return false;
-  return (["contentKey", "nameKey", "nameIvKey", "keyCheckKey"] as const).every(
-    (field) => typeof keys[field] === "string",
-  );
+  if (keys.authKey !== undefined && typeof keys.authKey !== "string") {
+    return false;
+  }
+  return (
+    ["contentKey", "nameKey", "nameIvKey", "keyCheckKey"] as const
+  ).every((field) => typeof keys[field] === "string");
 }
 
 export function createHostSessionStore(host: HostServices): SessionStore {
@@ -86,6 +89,9 @@ export function createHostSessionStore(host: HostServices): SessionStore {
             nameKey: handleOfCryptoKey(session.keyring.nameKey),
             nameIvKey: handleOfCryptoKey(session.keyring.nameIvKey),
             keyCheckKey: handleOfCryptoKey(session.keyring.keyCheckKey),
+            ...(session.keyring.authKey !== null && {
+              authKey: handleOfCryptoKey(session.keyring.authKey),
+            }),
           },
         });
         return { remembered: true };
@@ -131,6 +137,14 @@ export function createHostSessionStore(host: HostServices): SessionStore {
             "HMAC-SHA-256",
             HMAC_USAGES,
           ),
+          authKey:
+            record.keys.authKey === undefined
+              ? null
+              : cryptoKeyFromHandle(
+                  record.keys.authKey,
+                  "HMAC-SHA-256",
+                  HMAC_USAGES,
+                ),
         },
       };
     },

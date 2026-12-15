@@ -78,6 +78,8 @@ export interface RememberedSessionRecord {
     nameKey: KeyHandle;
     nameIvKey: KeyHandle;
     keyCheckKey: KeyHandle;
+    /** Absent in records saved before the auth key existed. */
+    authKey?: KeyHandle;
   };
 }
 

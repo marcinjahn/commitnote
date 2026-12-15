@@ -35,6 +35,7 @@ describe("Node host services", () => {
         nameKey: contentKey,
         nameIvKey: macKey,
         keyCheckKey: macKey,
+        authKey: macKey,
       },
     });
     const loaded = await host.rememberedSession.load();
@@ -44,6 +45,10 @@ describe("Node host services", () => {
       host.crypto.aesGcmDecrypt(loaded!.keys.contentKey, iv, aad, sealed),
     ).toEqual(plaintext);
     expect(host.crypto.hmacSha256(loaded!.keys.keyCheckKey, aad)).toEqual(
+      host.crypto.hmacSha256(macKey, aad),
+    );
+    expect(loaded?.keys.authKey).not.toBe(macKey);
+    expect(host.crypto.hmacSha256(loaded!.keys.authKey!, aad)).toEqual(
       host.crypto.hmacSha256(macKey, aad),
     );
     await host.rememberedSession.clear();

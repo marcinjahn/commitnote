@@ -10,6 +10,7 @@ import { computeKeyCheck, deriveKeyring } from "../../src/crypto/keyring";
 import { decryptName, decryptPath } from "../../src/crypto/name-cipher";
 import { decryptNote } from "../../src/crypto/note-cipher";
 import { padmeLength } from "../../src/crypto/padme";
+import { HKDF_INFO } from "../../src/format/v1";
 import { isImageId } from "../../src/images/image-id";
 import { openShare, openShareImage } from "../../src/share/share-envelope";
 import {
@@ -87,6 +88,42 @@ describe("test vectors", () => {
       "WgUuEkO4WJjQFMU5eGhGmNL9wAuFfycTjIbYTbIYsX0=",
     );
     expect(await computeKeyCheck(await keyringA)).toBe(vectors[0].keyCheck);
+  });
+
+  it("pins the auth key to its own HKDF info and the master secret", async () => {
+    const { vectors } = await committed("keyring.json");
+    for (const vector of vectors) {
+      expect(vector.authKeyHex).toMatch(/^[0-9a-f]{64}$/);
+      const master = fromHex(vector.masterSecretHex);
+      const info = utf8Encode(HKDF_INFO.authKey);
+      const ikm = await crypto.subtle.importKey(
+        "raw",
+        master as BufferSource,
+        "HKDF",
+        false,
+        ["deriveBits"],
+      );
+      const bits = await crypto.subtle.deriveBits(
+        {
+          name: "HKDF",
+          hash: "SHA-256",
+          salt: new Uint8Array(0),
+          info: info as BufferSource,
+        },
+        ikm,
+        256,
+      );
+      expect(toHex(new Uint8Array(bits))).toBe(vector.authKeyHex);
+      for (const other of [
+        vector.contentKeyHex,
+        vector.nameKeyHex,
+        vector.nameIvKeyHex,
+        vector.keyCheckKeyHex,
+      ]) {
+        expect(vector.authKeyHex).not.toBe(other);
+      }
+    }
+    expect(HKDF_INFO.authKey).toBe("commitnote v1 auth key");
   });
 
   it("pins the Argon2id outputs to the keyring master secrets", async () => {

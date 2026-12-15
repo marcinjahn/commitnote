@@ -32,6 +32,7 @@ export const HKDF_INFO = {
   nameKey: "commitnote v1 name key",
   nameIvKey: "commitnote v1 name iv key",
   keyCheckKey: "commitnote v1 key check key",
+  authKey: "commitnote v1 auth key",
 } as const;
 
 export const KDF_DEFAULTS = {

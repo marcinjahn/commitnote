@@ -137,6 +137,18 @@ async function importRaw(
   );
 }
 
+async function authKeyProbe(authKey: CryptoKey | null): Promise<string> {
+  if (!authKey) {
+    throw new Error("Keyring has no auth key");
+  }
+  const mac = await crypto.subtle.sign(
+    "HMAC",
+    authKey,
+    asBufferSource(utf8Encode("auth key probe")),
+  );
+  return toHex(new Uint8Array(mac));
+}
+
 async function hkdf(
   ikm: Uint8Array,
   salt: Uint8Array,
@@ -388,6 +400,7 @@ export async function checkTestVectors(
       [HKDF_INFO.nameKey, vector.nameKeyHex],
       [HKDF_INFO.nameIvKey, vector.nameIvKeyHex],
       [HKDF_INFO.keyCheckKey, vector.keyCheckKeyHex],
+      [HKDF_INFO.authKey, vector.authKeyHex],
     ]) {
       if ((await hkdf(master, empty, utf8Encode(info), 32)) !== hex) {
         return false;
@@ -410,8 +423,13 @@ export async function checkTestVectors(
         "sign",
         "verify",
       ]),
+      authKey: await importRaw(vector.authKeyHex, "HMAC", ["sign", "verify"]),
     };
-    return (await computeKeyCheck(imported)) === vector.keyCheck;
+    return (
+      (await computeKeyCheck(imported)) === vector.keyCheck &&
+      (await authKeyProbe(imported.authKey)) ===
+        (await authKeyProbe(keyring.authKey))
+    );
   });
 
   const keyringOf = (file: string) =>

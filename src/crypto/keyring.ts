@@ -21,6 +21,8 @@ export interface Keyring {
   readonly nameKey: CryptoKey;
   readonly nameIvKey: CryptoKey;
   readonly keyCheckKey: CryptoKey;
+  /** Null only for forge sessions remembered before the auth key existed. */
+  readonly authKey: CryptoKey | null;
 }
 
 async function hkdfDeriveBytes(
@@ -79,44 +81,54 @@ export async function deriveKeyring(
       masterSecret,
       HKDF_INFO.keyCheckKey,
     );
+    const authKeyBytes = await hkdfDeriveBytes(masterSecret, HKDF_INFO.authKey);
 
     try {
-      const [contentKey, nameKey, nameIvKey, keyCheckKey] = await Promise.all([
-        crypto.subtle.importKey(
-          "raw",
-          asBufferSource(contentKeyBytes),
-          "AES-GCM",
-          false,
-          ["encrypt", "decrypt"],
-        ),
-        crypto.subtle.importKey(
-          "raw",
-          asBufferSource(nameKeyBytes),
-          "AES-GCM",
-          false,
-          ["encrypt", "decrypt"],
-        ),
-        crypto.subtle.importKey(
-          "raw",
-          asBufferSource(nameIvKeyBytes),
-          { name: "HMAC", hash: "SHA-256" },
-          false,
-          ["sign", "verify"],
-        ),
-        crypto.subtle.importKey(
-          "raw",
-          asBufferSource(keyCheckKeyBytes),
-          { name: "HMAC", hash: "SHA-256" },
-          false,
-          ["sign", "verify"],
-        ),
-      ]);
-      return { contentKey, nameKey, nameIvKey, keyCheckKey };
+      const [contentKey, nameKey, nameIvKey, keyCheckKey, authKey] =
+        await Promise.all([
+          crypto.subtle.importKey(
+            "raw",
+            asBufferSource(contentKeyBytes),
+            "AES-GCM",
+            false,
+            ["encrypt", "decrypt"],
+          ),
+          crypto.subtle.importKey(
+            "raw",
+            asBufferSource(nameKeyBytes),
+            "AES-GCM",
+            false,
+            ["encrypt", "decrypt"],
+          ),
+          crypto.subtle.importKey(
+            "raw",
+            asBufferSource(nameIvKeyBytes),
+            { name: "HMAC", hash: "SHA-256" },
+            false,
+            ["sign", "verify"],
+          ),
+          crypto.subtle.importKey(
+            "raw",
+            asBufferSource(keyCheckKeyBytes),
+            { name: "HMAC", hash: "SHA-256" },
+            false,
+            ["sign", "verify"],
+          ),
+          crypto.subtle.importKey(
+            "raw",
+            asBufferSource(authKeyBytes),
+            { name: "HMAC", hash: "SHA-256" },
+            false,
+            ["sign", "verify"],
+          ),
+        ]);
+      return { contentKey, nameKey, nameIvKey, keyCheckKey, authKey };
     } finally {
       zero(contentKeyBytes);
       zero(nameKeyBytes);
       zero(nameIvKeyBytes);
       zero(keyCheckKeyBytes);
+      zero(authKeyBytes);
     }
   } finally {
     zero(masterSecret);
