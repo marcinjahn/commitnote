@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { SyncError } from "../../sync/sync-engine";
+import type { SyncEngineState, SyncError } from "../../sync/sync-engine";
 import type { SyncState } from "../../sync/sync-state";
 import type { ProviderWording } from "../provider-wording";
 import {
+  blockedSaveMessage,
   describeKeyChangedUnsaved,
   describeOffline,
   describeSaveShortcutResult,
@@ -361,5 +362,63 @@ describe("describeKeyChangedUnsaved", () => {
     expect(describeKeyChangedUnsaved(3)).toBe(
       "3 notes or folders were not saved and are lost when you log in again. Export your notes first to keep them.",
     );
+  });
+});
+
+describe("blockedSaveMessage", () => {
+  const failed = (error: SyncError | null): SyncEngineState["save"] => ({
+    kind: "waiting",
+    reason: "failed",
+    retryAt: null,
+    error,
+  });
+
+  it("reports a full notes repo as an error", () => {
+    expect(blockedSaveMessage(failed({ kind: "storageFull" }), GITHUB)).toEqual(
+      { tone: "error", text: STORAGE_FULL_MESSAGE },
+    );
+  });
+
+  it("reports a change that is too large as an error", () => {
+    expect(blockedSaveMessage(failed({ kind: "tooLarge" }), NATIVE)).toEqual({
+      tone: "error",
+      text: TOO_LARGE_MESSAGE,
+    });
+  });
+
+  it("reports a reached service limit as a warning", () => {
+    expect(
+      blockedSaveMessage(
+        failed({ kind: "serviceLimitReached", retryAfterMs: 60_000 }),
+        NATIVE,
+      ),
+    ).toEqual({ tone: "warning", text: SERVICE_LIMIT_REACHED_MESSAGE });
+  });
+
+  it("ignores other save errors", () => {
+    expect(blockedSaveMessage(failed({ kind: "network" }), GITHUB)).toBeNull();
+    expect(
+      blockedSaveMessage(
+        failed({ kind: "rateLimited", retryAfterMs: 60_000 }),
+        GITHUB,
+      ),
+    ).toBeNull();
+    expect(blockedSaveMessage(failed(null), GITHUB)).toBeNull();
+  });
+
+  it("ignores saves that are not waiting after a failure", () => {
+    expect(blockedSaveMessage({ kind: "idle" }, GITHUB)).toBeNull();
+    expect(blockedSaveMessage({ kind: "saving" }, GITHUB)).toBeNull();
+    expect(
+      blockedSaveMessage(
+        {
+          kind: "waiting",
+          reason: "offline",
+          retryAt: null,
+          error: { kind: "storageFull" },
+        },
+        GITHUB,
+      ),
+    ).toBeNull();
   });
 });

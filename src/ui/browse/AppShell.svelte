@@ -266,6 +266,7 @@
   import { createTreeExpansion } from "./tree-expansion.svelte";
   import { createNoteNavigation, type NavigationEntry } from "../../app/note-navigation";
   import {
+    blockedSaveMessage,
     describeSaveShortcutResult,
     describeSyncError,
     describeUndecryptableFiles,
@@ -578,6 +579,7 @@
   type ToastChannel =
     | "refresh"
     | "save"
+    | "blocked-save"
     | "image"
     | "export"
     | "trash"
@@ -591,6 +593,7 @@
   const TOAST_ORDER = [
     "refresh",
     "save",
+    "blocked-save",
     "image",
     "export",
     "trash",
@@ -791,6 +794,18 @@
       if (!isRemoteChangeNotice(notice)) continue;
       if (notice.kind === "remote-relocated") followRelocation(notice.from, notice.to);
       engine.dismissNotice(notice.id);
+    }
+  });
+
+  let lastBlockedSaveText: string | null = null;
+  $effect(() => {
+    const blocked = blockedSaveMessage(engineState.save, providerWording);
+    if (blocked === null) {
+      lastBlockedSaveText = null;
+      clearToast("blocked-save");
+    } else if (blocked.text !== lastBlockedSaveText) {
+      lastBlockedSaveText = blocked.text;
+      showToast("blocked-save", blocked.tone, blocked.text);
     }
   });
 

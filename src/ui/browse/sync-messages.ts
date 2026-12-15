@@ -1,4 +1,4 @@
-import type { SyncError } from "../../sync/sync-engine";
+import type { SyncEngineState, SyncError } from "../../sync/sync-engine";
 import type { SyncState } from "../../sync/sync-state";
 import { describeMinutes } from "../plural";
 import type { ProviderWording } from "../provider-wording";
@@ -108,6 +108,23 @@ export function describeSyncError(
       return "This note could not be decrypted.";
     case "keyChanged":
       return KEY_CHANGED_MESSAGE;
+  }
+}
+
+export function blockedSaveMessage(
+  save: SyncEngineState["save"],
+  provider: ProviderWording,
+): { readonly tone: "warning" | "error"; readonly text: string } | null {
+  if (save.kind !== "waiting" || save.reason !== "failed") return null;
+  const { error } = save;
+  switch (error?.kind) {
+    case "storageFull":
+    case "tooLarge":
+      return { tone: "error", text: describeSyncError(error, provider) };
+    case "serviceLimitReached":
+      return { tone: "warning", text: describeSyncError(error, provider) };
+    default:
+      return null;
   }
 }
 
