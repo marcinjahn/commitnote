@@ -1,5 +1,6 @@
 import type { Keyring } from "../crypto/keyring";
 import type { RepoCoordinates } from "../forge/repo-coordinates";
+import { parseNotesRepoId } from "../forge/native/notes-repo-id";
 import { isProviderId } from "../forge/provider-id";
 import type { Session } from "./session";
 
@@ -20,7 +21,7 @@ type StoredKeyring = Omit<Keyring, "authKey"> & {
 
 interface StoredRecord {
   readonly version: number;
-  readonly repoUrl: string;
+  readonly repoUrl: string | null;
   readonly coordinates: RepoCoordinates;
   readonly accessToken: string;
   readonly keyring: StoredKeyring;
@@ -75,13 +76,20 @@ function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
 function parseCoordinates(value: unknown): RepoCoordinates | null {
   if (typeof value !== "object" || value === null) return null;
   const coordinates = value as Record<string, unknown>;
+  if (coordinates.provider === "native") {
+    const notesRepoId =
+      typeof coordinates.notesRepoId === "string"
+        ? parseNotesRepoId(coordinates.notesRepoId)
+        : null;
+    return notesRepoId === null ? null : { provider: "native", notesRepoId };
+  }
   if (typeof coordinates.owner !== "string") return null;
   if (typeof coordinates.repo !== "string") return null;
   // Records written before the provider rename carry the id under `forge`.
   const provider = isProviderId(coordinates.provider)
     ? coordinates.provider
     : coordinates.forge;
-  if (!isProviderId(provider)) return null;
+  if (provider !== "github" && provider !== "gitlab") return null;
   return { provider, owner: coordinates.owner, repo: coordinates.repo };
 }
 
@@ -89,11 +97,14 @@ function parseRecord(value: unknown): StoredRecord | null {
   if (typeof value !== "object" || value === null) return null;
   const record = value as Record<string, unknown>;
   if (record.version !== RECORD_VERSION) return null;
-  if (typeof record.repoUrl !== "string") return null;
   if (typeof record.accessToken !== "string") return null;
 
   const coordinates = parseCoordinates(record.coordinates);
   if (coordinates === null) return null;
+  const hasRepoUrl = coordinates.provider !== "native";
+  if (hasRepoUrl ? typeof record.repoUrl !== "string" : record.repoUrl !== null) {
+    return null;
+  }
 
   const keyring = record.keyring as Record<string, unknown> | null;
   if (typeof keyring !== "object" || keyring === null) return null;
@@ -115,7 +126,7 @@ function parseRecord(value: unknown): StoredRecord | null {
 
   return {
     version: record.version,
-    repoUrl: record.repoUrl,
+    repoUrl: record.repoUrl as string | null,
     coordinates,
     accessToken: record.accessToken,
     keyring: record.keyring as StoredKeyring,
@@ -194,7 +205,11 @@ export function createSessionStore(options?: {
     const storage = getStorage();
     if (!storage) return;
     try {
-      storage.setItem(REPO_URL_STORAGE_KEY, session.repoUrl);
+      if (session.repoUrl === null) {
+        storage.removeItem(REPO_URL_STORAGE_KEY);
+      } else {
+        storage.setItem(REPO_URL_STORAGE_KEY, session.repoUrl);
+      }
       storage.setItem(PROVIDER_ID_STORAGE_KEY, session.coordinates.provider);
     } catch {
       // Treated as an unavailable store: the in-memory session still starts.

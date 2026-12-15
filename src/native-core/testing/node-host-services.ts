@@ -247,7 +247,7 @@ function copyEntry(entry: HostBlobCacheEntry): HostBlobCacheEntry {
 }
 
 interface StoredSession {
-  readonly repoUrl: string;
+  readonly repoUrl: RememberedSessionRecord["repoUrl"];
   readonly coordinates: RememberedSessionRecord["coordinates"];
   readonly accessToken: string;
   readonly keys: { [K in keyof RememberedSessionRecord["keys"]]: StoredKey };

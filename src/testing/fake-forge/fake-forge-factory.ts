@@ -31,6 +31,7 @@ import type {
 } from "../../forge/storage-provider";
 import { accessTokenLoginOf } from "../../forge/testing/login-method-access";
 import type { ProviderId } from "../../forge/provider-id";
+import type { RepoCoordinatesOf } from "../../forge/repo-coordinates";
 import {
   GITHUB_WRITE_LIMITS,
   gitHubCommitCost,
@@ -454,6 +455,9 @@ export async function createFakeForge(options?: {
       capabilities: ProviderCapabilities,
     ): StorageAdapterFactory =>
     (coordinates, factoryOptions) => {
+      if (coordinates.provider === "native") {
+        return notFoundAdapter(capabilities);
+      }
       if (factoryOptions.accessToken === FAKE_FORGE_INVALID_TOKEN) {
         return slowed(
           `${coordinates.owner}/${coordinates.repo}`,
@@ -473,7 +477,7 @@ export async function createFakeForge(options?: {
     };
   const factory = fixtureFactory(fixtures, githubSlot.capabilities);
 
-  function fakeProvider<P extends ProviderId>(options: {
+  function fakeProvider<P extends "github" | "gitlab">(options: {
     readonly base: StorageProvider<P>;
     readonly capabilities: ProviderCapabilities;
     readonly fixtures: ReadonlyMap<string, StorageAdapter>;
@@ -487,7 +491,8 @@ export async function createFakeForge(options?: {
     ].map((key) => {
         const [owner, repo] = key.split("/");
         return {
-          coordinates: { provider, owner, repo },
+          // TypeScript cannot resolve RepoCoordinatesOf for a generic forge id.
+          coordinates: { provider, owner, repo } as RepoCoordinatesOf<P>,
           url: `${options.urlPrefix}${key}`,
           private: options.publicFixtures?.has(key) !== true,
         };

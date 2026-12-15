@@ -1,8 +1,14 @@
 import { createGitHubProvider } from "./github/github-provider";
 import { createGitLabProvider } from "./gitlab/gitlab-provider";
+import { StorageError } from "./errors";
 import type { StorageAdapter, StorageAdapterOptions } from "./storage-adapter";
 import type { StorageProvider } from "./storage-provider";
-import type { ProviderId } from "./provider-id";
+import {
+  PROVIDER_IDS,
+  PROVIDER_NAMES,
+  type BuildConfiguredProviderId,
+  type ProviderId,
+} from "./provider-id";
 import type { RepoCoordinates, RepoCoordinatesOf } from "./repo-coordinates";
 
 export type StorageAdapterFactory = (
@@ -11,7 +17,9 @@ export type StorageAdapterFactory = (
 ) => StorageAdapter;
 
 export type StorageProviderRegistry = {
-  readonly [P in ProviderId]: StorageProvider<P>;
+  readonly [P in Exclude<ProviderId, BuildConfiguredProviderId>]: StorageProvider<P>;
+} & {
+  readonly [P in BuildConfiguredProviderId]?: StorageProvider<P>;
 };
 
 export const storageProviderRegistry: StorageProviderRegistry = {
@@ -19,8 +27,22 @@ export const storageProviderRegistry: StorageProviderRegistry = {
   gitlab: createGitLabProvider(),
 };
 
+export function providerFor<P extends ProviderId>(
+  registry: StorageProviderRegistry,
+  id: P,
+): StorageProvider<P> | undefined {
+  return (registry as { readonly [Q in P]?: StorageProvider<Q> })[id];
+}
+
+export function nameOfProvider(
+  registry: StorageProviderRegistry,
+  id: ProviderId,
+): string {
+  return providerFor(registry, id)?.name ?? PROVIDER_NAMES[id];
+}
+
 export function storageProviders(registry: StorageProviderRegistry): StorageProvider[] {
-  return Object.values(registry);
+  return PROVIDER_IDS.flatMap((id) => providerFor(registry, id) ?? []);
 }
 
 export function adapterFactoryFor(
@@ -35,5 +57,11 @@ function createAdapterFor<P extends ProviderId>(
   coordinates: RepoCoordinatesOf<P>,
   options: StorageAdapterOptions,
 ): StorageAdapter {
-  return registry[coordinates.provider].createAdapter(coordinates, options);
+  const provider = providerFor(registry, coordinates.provider);
+  if (provider === undefined) {
+    throw new StorageError("NotFound", {
+      message: `No storage provider for ${coordinates.provider}`,
+    });
+  }
+  return provider.createAdapter(coordinates, options);
 }

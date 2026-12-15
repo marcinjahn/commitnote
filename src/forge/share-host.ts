@@ -1,8 +1,13 @@
-import type { ProviderId } from "./provider-id";
+import type { BuildConfiguredProviderId, ProviderId } from "./provider-id";
 
 interface ShareLocationOf {
   readonly github: { readonly gistId: string };
   readonly gitlab: { readonly snippetId: string };
+  /** `writeSecret` is never part of a share link, so it is null in a locator parsed from one. */
+  readonly native: {
+    readonly shareId: string;
+    readonly writeSecret: string | null;
+  };
 }
 
 export type ShareLocatorOf<P extends ProviderId> = {
@@ -41,4 +46,13 @@ export interface ShareReader {
   read(locator: ShareLocator): Promise<HostedShare>;
 }
 
-export type ShareReaders = Readonly<Record<ProviderId, ShareReader>>;
+export type ShareReaders = {
+  readonly [P in Exclude<ProviderId, BuildConfiguredProviderId>]: ShareReader;
+} & { readonly [P in BuildConfiguredProviderId]?: ShareReader };
+
+export function shareReaderFor(
+  readers: ShareReaders,
+  provider: ProviderId,
+): ShareReader | undefined {
+  return (readers as { readonly [P in ProviderId]?: ShareReader })[provider];
+}

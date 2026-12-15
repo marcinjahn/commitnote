@@ -1,6 +1,7 @@
 import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Keyring } from "../crypto/keyring";
+import { parseNotesRepoId } from "../forge/native/notes-repo-id";
 import type { RepoCoordinates } from "../forge/repo-coordinates";
 import {
   LEGACY_PROVIDER_ID_STORAGE_KEY,
@@ -137,6 +138,49 @@ describe("createSessionStore", () => {
     }).loadRememberedSession();
 
     expect(loaded?.coordinates).toEqual(session.coordinates);
+  });
+
+  it("remembers a Native storage session, which has no repo URL", async () => {
+    storage.setItem(REPO_URL_STORAGE_KEY, "https://github.com/alice/notes");
+    const session: Session = {
+      ...(await makeSession()),
+      repoUrl: null,
+      coordinates: {
+        provider: "native",
+        notesRepoId: parseNotesRepoId("0123456789abcdefghjkmnpqrstv")!,
+      },
+    };
+    await createSessionStore({ indexedDB, storage }).start(session, {
+      rememberMe: true,
+    });
+
+    const loaded = await createSessionStore({
+      indexedDB,
+      storage,
+    }).loadRememberedSession();
+
+    expect(loaded?.repoUrl).toBeNull();
+    expect(loaded?.coordinates).toEqual(session.coordinates);
+    expect(storage.getItem(REPO_URL_STORAGE_KEY)).toBeNull();
+    expect(storage.getItem(PROVIDER_ID_STORAGE_KEY)).toBe("native");
+  });
+
+  it.each([
+    ["a malformed notes repo ID", { provider: "native", notesRepoId: "not-an-id" }],
+    ["no notes repo ID", { provider: "native", owner: "alice", repo: "notes" }],
+  ])("loads a Native storage record with %s as null", async (_name, coords) => {
+    const session = await makeSession();
+    await putRawRecord(indexedDB, {
+      version: 1,
+      repoUrl: null,
+      coordinates: coords,
+      accessToken: session.accessToken,
+      keyring: session.keyring,
+    });
+
+    expect(
+      await createSessionStore({ indexedDB, storage }).loadRememberedSession(),
+    ).toBeNull();
   });
 
   it("remembers a session across stores when Remember me is on", async () => {

@@ -22,11 +22,11 @@ import type {
   AdapterCapabilities,
   ProviderCapabilities,
 } from "../provider-capabilities";
-import type { ProviderId } from "../provider-id";
 import { fakeForgeCapabilities } from "./fake-forge-capabilities";
 import {
   createFakeShareStore,
   DEFAULT_SHARE_PROVIDER,
+  type FakeShareProviderId,
   type FakeShareStore,
 } from "./fake-share-store";
 import {
@@ -42,7 +42,7 @@ import {
 
 export interface FakeForgeAdapterShares {
   readonly store: FakeShareStore;
-  readonly provider: ProviderId;
+  readonly provider: FakeShareProviderId;
 }
 
 export type FailableOperation =

@@ -26,6 +26,7 @@ import type {
   RepositorySummary,
 } from "../forge/storage-provider";
 import type { StorageAdapterFactory } from "../forge/registry";
+import { formatNotesRepoId } from "../forge/native/notes-repo-id";
 import type { RepoCoordinates } from "../forge/repo-coordinates";
 import type { Session } from "../session/session";
 
@@ -229,7 +230,13 @@ export type RepositoryListResult =
   | { readonly kind: "failed"; readonly error: LoginError };
 
 export function repositoryLabel(coordinates: RepoCoordinates): string {
-  return `${coordinates.owner}/${coordinates.repo}`;
+  switch (coordinates.provider) {
+    case "github":
+    case "gitlab":
+      return `${coordinates.owner}/${coordinates.repo}`;
+    case "native":
+      return formatNotesRepoId(coordinates.notesRepoId);
+  }
 }
 
 export async function listRepositories(

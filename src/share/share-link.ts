@@ -1,5 +1,6 @@
 import { LANDING_URL } from "../app/site-urls";
 import { fromBase64Url } from "../crypto/base64";
+import { NATIVE_SHARE_ID_PATTERN } from "../forge/native/share-id";
 import { PROVIDER_IDS, type ProviderId } from "../forge/provider-id";
 import type { ShareLocator, ShareLocatorOf } from "../forge/share-host";
 
@@ -28,6 +29,12 @@ const SHARE_LINK_CODECS: { readonly [P in ProviderId]: ShareLinkCodec<P> } = {
     idPattern: /^[1-9][0-9]{0,18}$/,
     idOf: (locator) => locator.snippetId,
     locatorOf: (snippetId) => ({ provider: "gitlab", snippetId }),
+  },
+  native: {
+    code: "cn",
+    idPattern: NATIVE_SHARE_ID_PATTERN,
+    idOf: (locator) => locator.shareId,
+    locatorOf: (shareId) => ({ provider: "native", shareId, writeSecret: null }),
   },
 };
 

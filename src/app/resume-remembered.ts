@@ -1,3 +1,4 @@
+import { providerFor, type StorageProviderRegistry } from "../forge/registry";
 import type { StorageAdapter } from "../forge/storage-adapter";
 import {
   isTransient,
@@ -11,6 +12,7 @@ import type { Session } from "../session/session";
 
 export interface ResumeRememberedDeps {
   readonly store: Pick<SessionStore, "loadRememberedSession">;
+  readonly registry: StorageProviderRegistry;
   readonly loginDeps: LoginDependencies;
   readonly onStep?: (step: LoginStep) => void;
   onSessionLoaded?(session: Session): Promise<void>;
@@ -44,6 +46,12 @@ export async function resumeRemembered(
   const session = await deps.store.loadRememberedSession();
   if (session === null) {
     await deps.clearAfterFailure(null);
+    return { kind: "none" };
+  }
+  // A session for a provider this build doesn't offer can't be resumed, just
+  // like an unreadable record.
+  if (providerFor(deps.registry, session.coordinates.provider) === undefined) {
+    await deps.clearAfterFailure(session);
     return { kind: "none" };
   }
   await deps.onSessionLoaded?.(session);

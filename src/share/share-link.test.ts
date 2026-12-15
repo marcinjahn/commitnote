@@ -18,9 +18,12 @@ const gistId = "0123456789abcdef0123456789abcdef";
 const oldRevision = "a".repeat(40);
 const github: ShareLocator = { provider: "github", gistId };
 const gitlab: ShareLocator = { provider: "gitlab", snippetId: "4815162342" };
+const shareId = "0123456789abcdef".repeat(4);
+const native: ShareLocator = { provider: "native", shareId, writeSecret: null };
 
 const validGithub = `#share=1.gh.${gistId}.${secret}`;
 const validGitlab = `#share=1.gl.4815162342.${secret}`;
+const validNative = `#share=1.cn.${shareId}.${secret}`;
 
 describe("shareLinkBase", () => {
   it("is origin plus pathname", () => {
@@ -39,9 +42,19 @@ describe("isShareHash", () => {
 });
 
 describe("formatShareLink", () => {
-  it("formats both providers", () => {
+  it("formats every provider", () => {
     expect(formatShareLink(base, github, secret)).toBe(base + validGithub);
     expect(formatShareLink(base, gitlab, secret)).toBe(base + validGitlab);
+    expect(formatShareLink(base, native, secret)).toBe(base + validNative);
+  });
+
+  it("never puts the write secret of a Native storage share in the link", () => {
+    const link = formatShareLink(
+      base,
+      { provider: "native", shareId, writeSecret: "write-secret" },
+      secret,
+    );
+    expect(link).toBe(base + validNative);
   });
 });
 
@@ -60,6 +73,15 @@ describe("parseShareLink", () => {
     expect(parseShareLink(link.slice(base.length))).toEqual({
       kind: "valid",
       locator: gitlab,
+      linkSecret: secret,
+    });
+  });
+
+  it("round-trips a Native storage share link without its write secret", () => {
+    const link = formatShareLink(base, native, secret);
+    expect(parseShareLink(link.slice(base.length))).toEqual({
+      kind: "valid",
+      locator: native,
       linkSecret: secret,
     });
   });
@@ -92,6 +114,8 @@ describe("parseShareLink", () => {
     ["non-canonical base64url secret", `#share=1.gl.1.${"B".repeat(43)}`],
     ["secret with invalid characters", `#share=1.gl.1.${"+".repeat(43)}`],
     ["trailing whitespace", `${validGitlab} `],
+    ["63-character share id", `#share=1.cn.${shareId.slice(1)}.${secret}`],
+    ["uppercase share id", `#share=1.cn.${shareId.toUpperCase()}.${secret}`],
   ];
 
   it.each(invalid)("rejects %s", (_name, hash) => {

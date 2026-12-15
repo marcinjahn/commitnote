@@ -1,3 +1,4 @@
+import type { NotesRepoId } from "./native/notes-repo-id";
 import type { ProviderId } from "./provider-id";
 
 export interface ForgeRepoLocation {
@@ -8,12 +9,11 @@ export interface ForgeRepoLocation {
 interface RepoLocationOf {
   readonly github: ForgeRepoLocation;
   readonly gitlab: ForgeRepoLocation;
+  readonly native: { readonly notesRepoId: NotesRepoId };
 }
 
-export type RepoCoordinatesOf<P extends ProviderId> = {
-  readonly provider: P;
-} & RepoLocationOf[P];
+export type RepoCoordinatesOf<P extends ProviderId> = P extends ProviderId
+  ? { readonly provider: P } & RepoLocationOf[P]
+  : never;
 
-export type RepoCoordinates = {
-  [P in ProviderId]: RepoCoordinatesOf<P>;
-}[ProviderId];
+export type RepoCoordinates = RepoCoordinatesOf<ProviderId>;

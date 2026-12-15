@@ -15,6 +15,7 @@ const NOTE = { name: "Plan", markdown: "# Plan\n", sharedAt: "2026-01-01T00:00:0
 const LOCATORS: Record<ProviderId, ShareLocator> = {
   github: { provider: "github", gistId: "a".repeat(32) },
   gitlab: { provider: "gitlab", snippetId: "123" },
+  native: { provider: "native", shareId: "c".repeat(64), writeSecret: null },
 };
 
 const stubArgon2: Argon2idFunction = async (input) =>
@@ -125,6 +126,18 @@ describe("viewer controller", () => {
       kind: "error",
       error: "invalid",
       provider: null,
+      retryable: false,
+    });
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("reports not found for a cn link when no Native storage share reader exists", async () => {
+    const { controller, read } = setup({ read: async () => plain.envelope, provider: "native" });
+    await controller.start();
+    expect(controller.getState()).toEqual({
+      kind: "error",
+      error: "notFound",
+      provider: "native",
       retryable: false,
     });
     expect(read).not.toHaveBeenCalled();

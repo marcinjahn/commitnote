@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Keyring } from "../crypto/keyring";
 import { encryptName } from "../crypto/name-cipher";
 import { decryptNote, encryptNote } from "../crypto/note-cipher";
+import { parseNotesRepoId } from "../forge/native/notes-repo-id";
 import type { Session } from "../session/session";
 import { createHostSessionStore } from "./host-session-store";
 import type { HostServices } from "./host-services";
@@ -81,6 +82,49 @@ describe("host session store", () => {
     expect(await encryptName(restored!.keyring, "Projects")).toBe(
       await encryptName(session.keyring, "Projects"),
     );
+  });
+
+  it("round-trips a Native storage session, which has no repo URL", async () => {
+    const session: Session = {
+      ...(await makeSession()),
+      repoUrl: null,
+      coordinates: {
+        provider: "native",
+        notesRepoId: parseNotesRepoId("0123456789abcdefghjkmnpqrstv")!,
+      },
+    };
+    const save = vi.spyOn(host.rememberedSession, "save");
+    await createHostSessionStore(host).start(session, { rememberMe: true });
+
+    expect(save.mock.calls[0][0]).toMatchObject({
+      repoUrl: null,
+      coordinates: {
+        provider: "native",
+        notesRepoId: "0123456789abcdefghjkmnpqrstv",
+      },
+    });
+    const restored = await createHostSessionStore(host).loadRememberedSession();
+    expect(restored).toMatchObject({
+      repoUrl: null,
+      coordinates: session.coordinates,
+    });
+    expect(host.deviceSettings.getItem("commitnote.repoUrl")).toBeNull();
+  });
+
+  it("discards a Native storage record with a malformed notes repo ID", async () => {
+    const session = await makeSession();
+    await createHostSessionStore(host).start(session, { rememberMe: true });
+    const record = (await host.rememberedSession.load())!;
+    await host.rememberedSession.save({
+      ...record,
+      repoUrl: null,
+      coordinates: { provider: "native", notesRepoId: "not-an-id" },
+    });
+
+    expect(
+      await createHostSessionStore(host).loadRememberedSession(),
+    ).toBeNull();
+    expect(await host.rememberedSession.load()).toBeNull();
   });
 
   it("saves the auth key as a fifth handle and restores it", async () => {

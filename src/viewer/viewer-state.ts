@@ -1,6 +1,7 @@
 import type { Argon2idFunction } from "../crypto/argon2";
 import {
   ShareReadError,
+  shareReaderFor,
   type HostedShare,
   type ShareReaders,
 } from "../forge/share-host";
@@ -121,11 +122,16 @@ export function createViewerController(deps: ViewerDeps): ViewerController {
       return;
     }
     const { locator } = link;
+    const reader = shareReaderFor(deps.readers, locator.provider);
+    if (reader === undefined) {
+      fail("notFound", locator.provider);
+      return;
+    }
     set({ kind: "loading" });
 
     let read: HostedShare;
     try {
-      read = await deps.readers[locator.provider].read(locator);
+      read = await reader.read(locator);
     } catch (error) {
       fail(readErrorKind(error), locator.provider);
       return;

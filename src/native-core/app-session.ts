@@ -12,6 +12,7 @@ import { repoKeyOf } from "../blob-cache/blob-cache";
 import type { StorageAdapter } from "../forge/storage-adapter";
 import {
   adapterFactoryFor,
+  nameOfProvider,
   type StorageAdapterFactory,
   type StorageProviderRegistry,
 } from "../forge/registry";
@@ -266,10 +267,12 @@ export function createAppSession(options: {
     deviceName,
     registry,
     async providerName(provider) {
-      return (await registry())[provider].name;
+      return nameOfProvider(await registry(), provider);
     },
     activeProviderName: () =>
-      activeProviderId === null ? "" : (loadedRegistry?.[activeProviderId].name ?? ""),
+      activeProviderId === null || loadedRegistry === null
+        ? ""
+        : nameOfProvider(loadedRegistry, activeProviderId),
     loginDeps,
     clock,
     rateBudgetFor,

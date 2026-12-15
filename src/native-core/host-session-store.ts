@@ -1,4 +1,5 @@
-import { isProviderId } from "../forge/provider-id";
+import { parseNotesRepoId } from "../forge/native/notes-repo-id";
+import type { RepoCoordinates } from "../forge/repo-coordinates";
 import type { Session } from "../session/session";
 import {
   LEGACY_PROVIDER_ID_STORAGE_KEY,
@@ -12,33 +13,68 @@ import { cryptoKeyFromHandle, handleOfCryptoKey } from "./runtime/crypto-shim";
 const AES_USAGES: KeyUsage[] = ["encrypt", "decrypt"];
 const HMAC_USAGES: KeyUsage[] = ["sign", "verify"];
 
-function isWellFormed(value: unknown): value is RememberedSessionRecord {
-  if (typeof value !== "object" || value === null) return false;
-  const record = value as Record<string, unknown>;
-  if (
-    typeof record.repoUrl !== "string" ||
-    typeof record.accessToken !== "string"
-  ) {
-    return false;
+function parseCoordinates(value: unknown): RepoCoordinates | null {
+  if (typeof value !== "object" || value === null) return null;
+  const coordinates = value as Record<string, unknown>;
+  switch (coordinates.provider) {
+    case "github":
+    case "gitlab":
+      return typeof coordinates.owner === "string" &&
+        typeof coordinates.repo === "string"
+        ? {
+            provider: coordinates.provider,
+            owner: coordinates.owner,
+            repo: coordinates.repo,
+          }
+        : null;
+    case "native": {
+      const notesRepoId =
+        typeof coordinates.notesRepoId === "string"
+          ? parseNotesRepoId(coordinates.notesRepoId)
+          : null;
+      return notesRepoId === null ? null : { provider: "native", notesRepoId };
+    }
+    default:
+      return null;
   }
-  const coordinates = record.coordinates as Record<string, unknown> | null;
-  if (
-    typeof coordinates !== "object" ||
-    coordinates === null ||
-    !isProviderId(coordinates.provider) ||
-    typeof coordinates.owner !== "string" ||
-    typeof coordinates.repo !== "string"
-  ) {
-    return false;
+}
+
+function toRecordCoordinates(
+  coordinates: RepoCoordinates,
+): RememberedSessionRecord["coordinates"] {
+  switch (coordinates.provider) {
+    case "github":
+    case "gitlab":
+      return {
+        provider: coordinates.provider,
+        owner: coordinates.owner,
+        repo: coordinates.repo,
+      };
+    case "native":
+      return { provider: "native", notesRepoId: coordinates.notesRepoId };
+  }
+}
+
+/** The coordinates of a well-formed record, null for anything else. */
+function parseRecordCoordinates(value: unknown): RepoCoordinates | null {
+  if (typeof value !== "object" || value === null) return null;
+  const record = value as Record<string, unknown>;
+  if (typeof record.accessToken !== "string") return null;
+  const coordinates = parseCoordinates(record.coordinates);
+  if (coordinates === null) return null;
+  const hasRepoUrl = coordinates.provider !== "native";
+  if (hasRepoUrl ? typeof record.repoUrl !== "string" : record.repoUrl !== null) {
+    return null;
   }
   const keys = record.keys as Record<string, unknown> | null;
-  if (typeof keys !== "object" || keys === null) return false;
+  if (typeof keys !== "object" || keys === null) return null;
   if (keys.authKey !== undefined && typeof keys.authKey !== "string") {
-    return false;
+    return null;
   }
-  return (
+  const hasKeys = (
     ["contentKey", "nameKey", "nameIvKey", "keyCheckKey"] as const
   ).every((field) => typeof keys[field] === "string");
+  return hasKeys ? coordinates : null;
 }
 
 export function createHostSessionStore(host: HostServices): SessionStore {
@@ -52,7 +88,11 @@ export function createHostSessionStore(host: HostServices): SessionStore {
 
   function writeLastLogin(session: Session): void {
     try {
-      host.deviceSettings.setItem(REPO_URL_STORAGE_KEY, session.repoUrl);
+      if (session.repoUrl === null) {
+        host.deviceSettings.removeItem(REPO_URL_STORAGE_KEY);
+      } else {
+        host.deviceSettings.setItem(REPO_URL_STORAGE_KEY, session.repoUrl);
+      }
       host.deviceSettings.setItem(
         PROVIDER_ID_STORAGE_KEY,
         session.coordinates.provider,
@@ -82,7 +122,7 @@ export function createHostSessionStore(host: HostServices): SessionStore {
       try {
         await host.rememberedSession.save({
           repoUrl: session.repoUrl,
-          coordinates: { ...session.coordinates },
+          coordinates: toRecordCoordinates(session.coordinates),
           accessToken: session.accessToken,
           keys: {
             contentKey: handleOfCryptoKey(session.keyring.contentKey),
@@ -108,13 +148,14 @@ export function createHostSessionStore(host: HostServices): SessionStore {
         return null;
       }
       if (record === null) return null;
-      if (!isWellFormed(record)) {
+      const coordinates = parseRecordCoordinates(record);
+      if (coordinates === null) {
         await clearRecord();
         return null;
       }
       return {
         repoUrl: record.repoUrl,
-        coordinates: record.coordinates,
+        coordinates,
         accessToken: record.accessToken,
         keyring: {
           contentKey: cryptoKeyFromHandle(

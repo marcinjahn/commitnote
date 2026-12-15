@@ -47,6 +47,7 @@ export function createSessionCommands(context: {
       const loaded: { providerId: ProviderId | null } = { providerId: null };
       const result = await resumeRemembered({
         store: app.store,
+        registry: await app.registry(),
         loginDeps: await app.loginDeps(),
         onStep: (step) => {
           emit("loadingProgress", { step, message: describeLoginStep(step) });

@@ -7,17 +7,20 @@ import type {
   ShareReader,
   ShareReaders,
 } from "../share-host";
-import type { ProviderId } from "../provider-id";
+import type { BuildConfiguredProviderId, ProviderId } from "../provider-id";
 
 export const FAKE_SHARE_STORE_KEY = "__commitNoteFakeShares";
 
-export const DEFAULT_SHARE_PROVIDER: ProviderId = "github";
+/** Native storage has no fake share host; fake shares live on the forges only. */
+export type FakeShareProviderId = Exclude<ProviderId, BuildConfiguredProviderId>;
+
+export const DEFAULT_SHARE_PROVIDER: FakeShareProviderId = "github";
 
 const FIRST_SNIPPET_ID = 1000;
 
 export interface FakeShareStore {
   create(
-    provider: ProviderId,
+    provider: FakeShareProviderId,
     files: Readonly<Record<string, string>>,
   ): ShareLocator;
   update(locator: ShareLocator, files: Readonly<Record<string, string>>): boolean;
@@ -51,7 +54,7 @@ interface FakeShareProvider<P extends ProviderId> {
 }
 
 const FAKE_SHARE_PROVIDERS: {
-  readonly [P in ProviderId]: FakeShareProvider<P>;
+  readonly [P in FakeShareProviderId]: FakeShareProvider<P>;
 } = {
   github: {
     keyOf: (locator) => `gh:${locator.gistId}`,
@@ -67,7 +70,19 @@ const FAKE_SHARE_PROVIDERS: {
   },
 };
 
-function shareKey<P extends ProviderId>(locator: ShareLocatorOf<P>): string {
+function shareKey(locator: ShareLocator): string | null {
+  switch (locator.provider) {
+    case "github":
+    case "gitlab":
+      return fakeShareKey(locator);
+    case "native":
+      return null;
+  }
+}
+
+function fakeShareKey<P extends FakeShareProviderId>(
+  locator: ShareLocatorOf<P>,
+): string {
   const provider: FakeShareProvider<P> = FAKE_SHARE_PROVIDERS[locator.provider];
   return provider.keyOf(locator);
 }
@@ -96,16 +111,15 @@ export function createFakeShareStore(
   return {
     create(provider, files) {
       const state = load();
-      const locator: ShareLocator =
-        FAKE_SHARE_PROVIDERS[provider].create(state);
-      state.shares[shareKey(locator)] = { ...files };
+      const locator = FAKE_SHARE_PROVIDERS[provider].create(state);
+      state.shares[fakeShareKey(locator)] = { ...files };
       save(state);
       return locator;
     },
     update(locator, files) {
       const state = load();
       const key = shareKey(locator);
-      if (!(key in state.shares)) {
+      if (key === null || !(key in state.shares)) {
         return false;
       }
       state.shares[key] = { ...files };
@@ -115,7 +129,7 @@ export function createFakeShareStore(
     delete(locator) {
       const state = load();
       const key = shareKey(locator);
-      if (!(key in state.shares)) {
+      if (key === null || !(key in state.shares)) {
         return false;
       }
       delete state.shares[key];
@@ -123,7 +137,8 @@ export function createFakeShareStore(
       return true;
     },
     read(locator) {
-      return load().shares[shareKey(locator)] ?? null;
+      const key = shareKey(locator);
+      return key === null ? null : (load().shares[key] ?? null);
     },
   };
 }
@@ -148,9 +163,5 @@ export function createFakeShareReaders(store: FakeShareStore): ShareReaders {
       });
     },
   };
-  const readers: { readonly [P in ProviderId]: ShareReader } = {
-    github: reader,
-    gitlab: reader,
-  };
-  return readers;
+  return { github: reader, gitlab: reader };
 }

@@ -171,6 +171,20 @@ describe("parseShareIndex", () => {
     expect(serializeShareIndex(index)).toBe(stored);
   });
 
+  it("round-trips a Native storage locator with its write secret", () => {
+    const locator = {
+      provider: "native",
+      shareId: "ab".repeat(32),
+      writeSecret: "write-secret",
+    } as const;
+    const text = serializeShareIndex(
+      indexOf(entry("a", active("x"), { locator })),
+    );
+
+    expect(JSON.parse(text).shares.a.locator).toEqual(locator);
+    expect(parseShareIndex(text).entries.get("a")?.locator).toEqual(locator);
+  });
+
   it("writes a label before the link secret", () => {
     const text = serializeShareIndex(
       indexOf(entry("a", active("x"), { label: "Team link" })),
@@ -223,6 +237,26 @@ describe("parseShareIndex", () => {
         badLocator: { ...good, locator: { provider: "github", gistId: 1 } },
         badGitlab: { ...good, locator: { provider: "gitlab", snippetId: 1 } },
         unknownProvider: { ...good, locator: { provider: "x" } },
+        nativeWithoutWriteSecret: {
+          ...good,
+          locator: { provider: "native", shareId: "ab".repeat(32) },
+        },
+        nativeEmptyWriteSecret: {
+          ...good,
+          locator: {
+            provider: "native",
+            shareId: "ab".repeat(32),
+            writeSecret: "",
+          },
+        },
+        nativeShortShareId: {
+          ...good,
+          locator: {
+            provider: "native",
+            shareId: "ab".repeat(31),
+            writeSecret: "write-secret",
+          },
+        },
         badSecret: { ...good, linkSecret: 1 },
         badName: { ...good, name: null },
         badSharedAt: { ...good, sharedAt: 1 },

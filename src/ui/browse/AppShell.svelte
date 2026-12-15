@@ -280,7 +280,7 @@
     launchActions: LaunchActions;
     contentIndexer: ContentIndexer;
     repoLabel: string;
-    repoUrl: string;
+    repoUrl: string | null;
     repositoryLink: boolean;
     providerName: string;
     passphraseChange: PassphraseChange;

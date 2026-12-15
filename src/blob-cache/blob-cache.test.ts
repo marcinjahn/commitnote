@@ -2,6 +2,7 @@ import { IDBFactory, IDBKeyRange as FakeIDBKeyRange } from "fake-indexeddb";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { gitBlobSha, gitBlobShaOfBytes } from "../forge/git-blob-sha";
 import { createTestClock } from "../sync/testing/test-clock";
+import { parseNotesRepoId } from "../forge/native/notes-repo-id";
 import { createBlobCache, repoKeyOf } from "./blob-cache";
 import { createBlobStore } from "./blob-store";
 
@@ -16,6 +17,13 @@ describe("repoKeyOf", () => {
     expect(
       repoKeyOf({ provider: "gitlab", owner: "group/sub", repo: "notes" }),
     ).toBe("gitlab:group/sub/notes");
+  });
+
+  it("keys a Native storage notes repo by its notes repo ID", () => {
+    const notesRepoId = parseNotesRepoId("0123456789abcdefghjkmnpqrstv")!;
+    expect(repoKeyOf({ provider: "native", notesRepoId })).toBe(
+      "native:0123456789abcdefghjkmnpqrstv",
+    );
   });
 });
 

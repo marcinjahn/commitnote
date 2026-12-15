@@ -4,7 +4,7 @@ import type {
   RepositorySummary,
   StorageProvider,
 } from "../../forge/storage-provider";
-import { storageProviders } from "../../forge/registry";
+import { providerFor, storageProviders } from "../../forge/registry";
 import { isProviderId, type ProviderId } from "../../forge/provider-id";
 import {
   initializeNotesRepo,
@@ -110,7 +110,8 @@ export function createLoginCommands(context: {
     readonly provider: StorageProvider;
     readonly login: AccessTokenAndRepositoryLogin;
   }> {
-    const provider = (await app.registry())[providerId];
+    const provider = providerFor(await app.registry(), providerId);
+    if (provider === undefined) throw invalidParams();
     const login = provider.loginMethod;
     if (login.kind !== "access-token-and-repository") throw invalidParams();
     return { provider, login };

@@ -2,6 +2,8 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Keyring } from "../crypto/keyring";
 import { StorageError, type StorageErrorKind } from "../forge/errors";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
+import { parseNotesRepoId } from "../forge/native/notes-repo-id";
+import { storageProviderRegistry } from "../forge/registry";
 import type { StorageAdapter } from "../forge/storage-adapter";
 import type { Session } from "../session/session";
 import { sampleNotesRepoKeyring } from "../testing/sample-notes-repo/sample-notes-repo-keyring";
@@ -38,6 +40,7 @@ function setup(
   const run = () =>
     resumeRemembered({
       store: { loadRememberedSession: () => Promise.resolve(session) },
+      registry: storageProviderRegistry,
       loginDeps: { createAdapter: () => adapter },
       onSessionLoaded,
       startFromCache,
@@ -58,6 +61,23 @@ describe("resumeRemembered", () => {
 
     expect(await h.run()).toEqual({ kind: "none" });
     expect(h.clearAfterFailure).toHaveBeenCalledExactlyOnceWith(null);
+    expect(h.onSessionLoaded).not.toHaveBeenCalled();
+  });
+
+  it("reports none for a session whose provider this build doesn't offer", async () => {
+    const session: Session = {
+      repoUrl: null,
+      coordinates: {
+        provider: "native",
+        notesRepoId: parseNotesRepoId("0123456789abcdefghjkmnpqrstv")!,
+      },
+      accessToken: "token",
+      keyring,
+    };
+    const h = setup(session, await createSampleNotesRepoAdapter());
+
+    expect(await h.run()).toEqual({ kind: "none" });
+    expect(h.clearAfterFailure).toHaveBeenCalledExactlyOnceWith(session);
     expect(h.onSessionLoaded).not.toHaveBeenCalled();
   });
 

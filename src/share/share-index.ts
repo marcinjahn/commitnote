@@ -5,6 +5,7 @@ import type { Keyring } from "../crypto/keyring";
 import { decryptNote, encryptNote } from "../crypto/note-cipher";
 import { secureRandom, type RandomSource } from "../crypto/random";
 import type { TreeEntry } from "../forge/storage-adapter";
+import { NATIVE_SHARE_ID_PATTERN } from "../forge/native/share-id";
 import { isProviderId, type ProviderId } from "../forge/provider-id";
 import type { ShareLocator, ShareLocatorOf } from "../forge/share-host";
 import { SHARES_PATH } from "../format/v1";
@@ -99,6 +100,24 @@ const SHARE_LOCATOR_CODECS: {
     toJson: (locator) => ({
       provider: locator.provider,
       snippetId: locator.snippetId,
+    }),
+  },
+  native: {
+    parse: (value) =>
+      isString(value.shareId) &&
+      NATIVE_SHARE_ID_PATTERN.test(value.shareId) &&
+      isString(value.writeSecret) &&
+      value.writeSecret.length > 0
+        ? {
+            provider: "native",
+            shareId: value.shareId,
+            writeSecret: value.writeSecret,
+          }
+        : null,
+    toJson: (locator) => ({
+      provider: locator.provider,
+      shareId: locator.shareId,
+      writeSecret: locator.writeSecret,
     }),
   },
 };

@@ -23,6 +23,7 @@ export const IMAGE_ENVELOPE_MAGIC = Uint8Array.of(0x43, 0x4e, 0x49, 0x01);
 export const DEVICE_AAD = "commitnote device v1";
 export const NAME_AAD = "commitnote name v1";
 export const KEY_CHECK_MESSAGE = "commitnote key check v1";
+export const AUTH_TOKEN_MESSAGE = "commitnote v1 auth token";
 export const NOTE_PREFIX = "v1:";
 
 export const MAX_NAME_BYTES = 150;

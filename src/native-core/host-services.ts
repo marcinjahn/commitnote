@@ -1,4 +1,3 @@
-import type { ProviderId } from "../forge/provider-id";
 
 export type KeyHandle = string;
 export type HostKeyAlgorithm = "AES-GCM" | "HMAC-SHA-256" | "HKDF";
@@ -70,8 +69,11 @@ export interface HostClock {
 }
 
 export interface RememberedSessionRecord {
-  repoUrl: string;
-  coordinates: { provider: ProviderId; owner: string; repo: string };
+  /** Null exactly for Native storage, which has no repository URL. */
+  repoUrl: string | null;
+  coordinates:
+    | { provider: "github" | "gitlab"; owner: string; repo: string }
+    | { provider: "native"; notesRepoId: string };
   accessToken: string;
   keys: {
     contentKey: KeyHandle;

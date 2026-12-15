@@ -6,7 +6,13 @@ import type { Clock } from "../sync/clock";
 import type { BlobStore } from "./blob-store";
 
 export function repoKeyOf(coordinates: RepoCoordinates): string {
-  return `${coordinates.provider}:${coordinates.owner}/${coordinates.repo}`;
+  switch (coordinates.provider) {
+    case "github":
+    case "gitlab":
+      return `${coordinates.provider}:${coordinates.owner}/${coordinates.repo}`;
+    case "native":
+      return `native:${coordinates.notesRepoId}`;
+  }
 }
 
 export interface BlobCache {

@@ -48,7 +48,12 @@ import { flushBeforeLogOut } from "./app/log-out";
   import type { StorageAdapter } from "./forge/storage-adapter";
   import type { ProviderId } from "./forge/provider-id";
   import type { StorageAdapterFactory, StorageProviderRegistry } from "./forge/registry";
-  import { adapterFactoryFor, storageProviders } from "./forge/registry";
+  import {
+    adapterFactoryFor,
+    nameOfProvider,
+    providerFor,
+    storageProviders,
+  } from "./forge/registry";
   import { createSessionStore } from "./session/session-store";
   import type { Session } from "./session/session";
   import { systemClock } from "./sync/clock";
@@ -184,7 +189,7 @@ import { flushBeforeLogOut } from "./app/log-out";
         readonly noteDatesResolver: NoteDatesResolver;
         readonly initialMessage: Pick<ToastMessage, "tone" | "text"> | null;
         readonly repoLabel: string;
-        readonly repoUrl: string;
+        readonly repoUrl: string | null;
         readonly repositoryLink: boolean;
         readonly providerName: string;
       };
@@ -483,8 +488,9 @@ import { flushBeforeLogOut } from "./app/log-out";
       repoLabel: repositoryLabel(session.coordinates),
       repoUrl: session.repoUrl,
       repositoryLink:
-        registry[session.coordinates.provider].capabilities.repositoryLink,
-      providerName: registry[session.coordinates.provider].name,
+        providerFor(registry, session.coordinates.provider)?.capabilities
+          .repositoryLink ?? false,
+      providerName: nameOfProvider(registry, session.coordinates.provider),
     };
   }
 
@@ -948,7 +954,7 @@ import { flushBeforeLogOut } from "./app/log-out";
       earlyDraftOpen = true;
     }
     earlyDraftOffered = true;
-    resumeProviderName = registry[session.coordinates.provider].name;
+    resumeProviderName = nameOfProvider(registry, session.coordinates.provider);
   }
 
   async function clearRememberedData(session: Session | null): Promise<void> {
@@ -967,6 +973,7 @@ import { flushBeforeLogOut } from "./app/log-out";
     try {
       const result = await resumeRememberedSession({
         store,
+        registry,
         loginDeps: loginDeps(),
         onSessionLoaded: loadEarlyDraftFor,
         startFromCache: startAppFromCache,

@@ -64,6 +64,8 @@ const SHARE_EXPLANATIONS: Readonly<Record<ProviderId, string>> = {
     "Creates an encrypted copy of the saved version of this note as a secret gist on your GitHub account. Anyone with the link can read it. Later edits are included only while the link is kept up to date. Your username is visible on the gist.",
   gitlab:
     "Creates an encrypted copy of the saved version of this note as a public snippet on your GitLab account. Anyone with the link can read it. Later edits are included only while the link is kept up to date. Your username is visible on the snippet.",
+  native:
+    "Creates an encrypted copy of the saved version of this note in Native storage. Anyone with the link can read it. Later edits are included only while the link is kept up to date.",
 };
 
 export function shareExplanation(providerId: ProviderId): string {
@@ -107,6 +109,7 @@ const PERMISSION_MISSING: Readonly<Record<ProviderId, readonly MessagePart[]>> =
       ),
       text(" with the api scope, then log out and log in with it."),
     ],
+    native: [text("Sharing isn't available for this notes repo.")],
   };
 
 export function describeShareError(

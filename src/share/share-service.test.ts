@@ -6,6 +6,7 @@ import { encryptNote } from "../crypto/note-cipher";
 import type { NotePath } from "../changes/change";
 import { StorageError } from "../forge/errors";
 import { SHARE_FILE } from "../forge/share-files";
+import { shareReaderFor } from "../forge/share-host";
 import type { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
 import {
   createFakeShareReaders,
@@ -414,9 +415,9 @@ describe("updateShare", () => {
     const parsed = parseShareLink(hash);
     if (parsed.kind !== "valid") throw new Error("invalid link");
     const readers = createFakeShareReaders(h.store);
-    const hosted = await readers[parsed.locator.provider].read(
-      parsed.locator,
-    );
+    const reader = shareReaderFor(readers, parsed.locator.provider);
+    if (reader === undefined) throw new Error("no share reader");
+    const hosted = await reader.read(parsed.locator);
     return (
       await openShare(
         hosted.envelope,
