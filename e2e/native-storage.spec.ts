@@ -7,11 +7,13 @@ import {
   expectLoginAlert,
   expectTree,
   fakeForge,
+  openNotes,
 } from "./helpers";
 import {
   createNativeNotesRepo,
   openNativeNotesRepo,
 } from "./helpers/native-storage";
+import { openSettings } from "./helpers/settings";
 import { createLink, shareDialog } from "./helpers/sharing";
 import { openRowMenu, openWelcome, treeItem } from "./helpers/tree";
 import { FAKE_NATIVE_SAMPLE_NOTES_REPO_ID } from "../src/testing/fake-forge/fake-native-sample-id";
@@ -180,6 +182,36 @@ test("the sidebar shows the notes repo ID and copies it", async ({
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
     SAMPLE_ID_DISPLAY,
   );
+});
+
+test("Settings shows the notes repo ID and copies it", { tag: "@mobile" }, async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await openSampleNotes(page);
+
+  const dialog = await openSettings(page);
+  const row = dialog.locator(".setting-row", { hasText: "Notes repo ID" });
+  await expect(row).toContainText(SAMPLE_ID_DISPLAY);
+  await expect(row).toContainText("Keep the ID private.");
+  await row.getByRole("button", { name: "Copy notes repo ID" }).click();
+
+  await expect(page.getByText("Notes repo ID copied.")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    SAMPLE_ID_DISPLAY,
+  );
+});
+
+test("Settings of a GitHub session has no notes repo ID", async ({ page }) => {
+  await openNotes(page);
+
+  const dialog = await openSettings(page);
+
+  await expect(dialog.getByText("Notes repo ID")).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "Copy notes repo ID" }),
+  ).toHaveCount(0);
 });
 
 test("a shared note opens in the viewer from its link", async ({ page }) => {

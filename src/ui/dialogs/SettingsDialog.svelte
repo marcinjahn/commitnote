@@ -29,6 +29,8 @@
     saveState: SyncState;
     device: ReopenLastViewOption & DeviceNameOption;
     dataSecurity: DataSecurityActions;
+    notesRepoId: string | null;
+    onCopyNotesRepoId: (id: string) => void;
     onRetry: () => void;
     onClose: () => void;
   }
@@ -41,6 +43,8 @@
     saveState,
     device,
     dataSecurity,
+    notesRepoId,
+    onCopyNotesRepoId,
     onRetry,
     onClose,
   }: Props = $props();
@@ -70,7 +74,7 @@
     </section>
     <section class="settings-group" aria-labelledby="settings-group-data">
       <h3 id="settings-group-data" class="settings-group-title">{DATA_SECURITY_SECTION}</h3>
-      <DataSecuritySection {...dataSecurity} />
+      <DataSecuritySection {...dataSecurity} {notesRepoId} {onCopyNotesRepoId} />
     </section>
   {/snippet}
 </Dialog>

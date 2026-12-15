@@ -2934,6 +2934,8 @@
         changePassphraseOpen = true;
       },
     }}
+    {notesRepoId}
+    onCopyNotesRepoId={(id) => void copyNotesRepoId(id)}
     onRetry={() => engine.retryNow()}
     onClose={() => {
       settingsSaver.flush();

@@ -1,13 +1,22 @@
 <script lang="ts">
   import SettingRow from "./SettingRow.svelte";
+  import { commandIcons } from "../browse/action-icons";
   import { IMPORTING_LABEL } from "../import/import-messages";
+  import { NOTES_REPO_ID_WARNING } from "../login/login-messages";
   import {
     CHANGE_PASSPHRASE_LABEL,
+    COPY_NOTES_REPO_ID_LABEL,
     EXPORT_NOTES_LABEL,
     EXPORTING_LABEL,
     IMPORT_NOTES_LABEL,
+    NOTES_REPO_ID_LABEL,
   } from "./settings-messages";
   import type { DataSecurityActions } from "./data-security-actions";
+
+  interface Props extends DataSecurityActions {
+    notesRepoId: string | null;
+    onCopyNotesRepoId: (id: string) => void;
+  }
 
   const {
     exporting,
@@ -18,7 +27,9 @@
     onImportFiles,
     changePassphraseDisabled,
     onChangePassphrase,
-  }: DataSecurityActions = $props();
+    notesRepoId,
+    onCopyNotesRepoId,
+  }: Props = $props();
 
   let importInput: HTMLInputElement | undefined = $state();
 
@@ -29,6 +40,28 @@
     if (files.length > 0) onImportFiles(files);
   }
 </script>
+
+{#if notesRepoId !== null}
+  <SettingRow hint={NOTES_REPO_ID_WARNING}>
+    {#snippet label()}{NOTES_REPO_ID_LABEL}{/snippet}
+    <span class="notes-repo-id">
+      <span class="notes-repo-id-value">{notesRepoId}</span>
+      <button
+        type="button"
+        class="button button-icon button-ghost"
+        aria-label={COPY_NOTES_REPO_ID_LABEL}
+        title={COPY_NOTES_REPO_ID_LABEL}
+        onclick={() => onCopyNotesRepoId(notesRepoId)}
+      >
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+          {#each commandIcons.copy as d (d)}
+            <path {d} />
+          {/each}
+        </svg>
+      </button>
+    </span>
+  </SettingRow>
+{/if}
 
 <SettingRow stacked>
   {#snippet label()}
@@ -74,6 +107,20 @@
 </SettingRow>
 
 <style>
+  .notes-repo-id {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .notes-repo-id-value {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-family: var(--font-mono);
+    font-size: var(--font-size-sm);
+    user-select: text;
+  }
+
   .data-security {
     display: flex;
     flex-wrap: wrap;
