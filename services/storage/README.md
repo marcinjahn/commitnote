@@ -114,6 +114,22 @@ a workstation.
 - After deploying, the job requests the public parameters of an unknown notes repo on that domain and
   fails unless it answers 404 `{"error":"not_found"}`. The request is read-only.
 
+## Checking a deployment
+
+`just -f services/storage/justfile test-http <base-url>` and `just test-native-contract <base-url>`
+(from the repository root) check a deployed service end to end. Both are safe against production:
+they never fill a notes repo and never run the timing probe. One run of both on the Workers Free
+plan uses and leaves behind the following.
+
+- Daily allowances used: about 850 Worker requests and 850 Durable Object requests (under 1 percent
+  of 100,000 each), about 6,400 rows written (under 7 percent of 100,000) and about 3,800 rows read
+  (under 0.1 percent of 5,000,000).
+- Data left behind: about 115 notes repos and 25 shares, under 7 MB stored in total. The API cannot
+  delete a notes repo, and the suites delete only a few shares, so this data stays. Their IDs are
+  random and never printed, so nobody can reach it.
+- Run them rarely on a free-plan account, and not near the end of a UTC day if the service is in
+  use, because the allowances reset at 00:00 UTC.
+
 ## Putting it in production
 
 These steps are manual and are done once. Follow them in order, in one sitting. Each says who does it
@@ -161,6 +177,6 @@ and what to check.
 
 ## Recovery
 
-Durable Objects keep point-in-time recovery for a limited period where the plan offers it; this is to
-be confirmed on the deployed service. A user's own export is their personal backup. There is no
-off-site backup.
+The service has no restore operation, so it promises no server-side recovery. Cloudflare documents
+point-in-time recovery for SQLite-backed Durable Objects over the last 30 days, but the service does
+not use it. A user's own export is their only backup. There is no off-site backup.
