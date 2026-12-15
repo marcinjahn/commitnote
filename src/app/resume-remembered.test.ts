@@ -3,7 +3,7 @@ import type { Keyring } from "../crypto/keyring";
 import { StorageError, type StorageErrorKind } from "../forge/errors";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
 import { parseNotesRepoId } from "../forge/native/notes-repo-id";
-import { storageProviderRegistry } from "../forge/registry";
+import { createStorageProviderRegistry } from "../forge/registry";
 import type { StorageAdapter } from "../forge/storage-adapter";
 import type { Session } from "../session/session";
 import { sampleNotesRepoKeyring } from "../testing/sample-notes-repo/sample-notes-repo-keyring";
@@ -40,7 +40,7 @@ function setup(
   const run = () =>
     resumeRemembered({
       store: { loadRememberedSession: () => Promise.resolve(session) },
-      registry: storageProviderRegistry,
+      registry: createStorageProviderRegistry({ storageServiceUrl: null }),
       loginDeps: { createAdapter: () => adapter },
       onSessionLoaded,
       startFromCache,

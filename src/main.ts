@@ -2,7 +2,7 @@ const bootHref = location.href;
 
 import { mount } from "svelte";
 import App from "./App.svelte";
-import { storageProviderRegistry } from "./forge/registry";
+import { createStorageProviderRegistry } from "./forge/registry";
 import type { StorageProviderRegistry } from "./forge/registry";
 import { type Argon2idFunction, argon2idInWorker } from "./crypto/argon2";
 import "./app.css";
@@ -74,7 +74,7 @@ async function mountViewer(target: HTMLElement): Promise<void> {
     readers = createFakeShareReaders(createFakeShareStore(localStorage));
     testModeBanner = FAKE_FORGE_BANNER;
   } else {
-    readers = createShareReaders();
+    readers = createShareReaders({ storageServiceUrl: __STORAGE_SERVICE_URL__ });
   }
   const { createViewerController } = await import("./viewer/viewer-state");
   const { default: SharedNoteViewer } =
@@ -127,7 +127,9 @@ if (isShareHash(location.hash)) {
   await mountViewer(target);
   countVisit();
 } else {
-  let registry: StorageProviderRegistry = storageProviderRegistry;
+  let registry: StorageProviderRegistry = createStorageProviderRegistry({
+    storageServiceUrl: __STORAGE_SERVICE_URL__,
+  });
   let testModeBanner: string | null = null;
   let argon2id: Argon2idFunction | undefined;
   if (__FAKE_FORGE__) {

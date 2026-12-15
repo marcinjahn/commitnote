@@ -1,6 +1,7 @@
 import { createGitHubProvider } from "./github/github-provider";
 import { createGitLabProvider } from "./gitlab/gitlab-provider";
 import { StorageError } from "./errors";
+import { createNativeProvider } from "./native/native-provider";
 import type { StorageAdapter, StorageAdapterOptions } from "./storage-adapter";
 import type { StorageProvider } from "./storage-provider";
 import {
@@ -22,10 +23,24 @@ export type StorageProviderRegistry = {
   readonly [P in BuildConfiguredProviderId]?: StorageProvider<P>;
 };
 
-export const storageProviderRegistry: StorageProviderRegistry = {
-  github: createGitHubProvider(),
-  gitlab: createGitLabProvider(),
-};
+export interface StorageProviderRegistryOptions {
+  /** The storage service's origin; null in builds without Native storage. */
+  readonly storageServiceUrl: string | null;
+  readonly fetch?: typeof fetch;
+}
+
+export function createStorageProviderRegistry(
+  options: StorageProviderRegistryOptions,
+): StorageProviderRegistry {
+  const { storageServiceUrl, fetch } = options;
+  return {
+    github: createGitHubProvider({ fetch }),
+    gitlab: createGitLabProvider({ fetch }),
+    ...(storageServiceUrl
+      ? { native: createNativeProvider({ serviceUrl: storageServiceUrl, fetch }) }
+      : {}),
+  };
+}
 
 export function providerFor<P extends ProviderId>(
   registry: StorageProviderRegistry,

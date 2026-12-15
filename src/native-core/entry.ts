@@ -1,6 +1,5 @@
 import { bindHost, getHost } from "./runtime/bootstrap";
-import { createGitHubProvider } from "../forge/github/github-provider";
-import { createGitLabProvider } from "../forge/gitlab/gitlab-provider";
+import { createStorageProviderRegistry } from "../forge/registry";
 import {
   NATIVE_CORE_API_VERSION,
   NATIVE_CORE_MARKER,
@@ -27,10 +26,11 @@ const nativeCore: NativeCoreGlobal = {
       deviceModel: options.deviceModel,
       platform,
       analyticsEndpoint: __ANALYTICS_ENDPOINT__,
-      registry: async () => ({
-        github: createGitHubProvider({ fetch }),
-        gitlab: createGitLabProvider({ fetch }),
-      }),
+      registry: async () =>
+        createStorageProviderRegistry({
+          storageServiceUrl: __STORAGE_SERVICE_URL__,
+          fetch,
+        }),
     });
   },
 };

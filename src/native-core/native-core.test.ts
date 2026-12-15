@@ -210,7 +210,13 @@ describe("login commands", () => {
     function startWithNotesRepoIdProvider(): NativeCoreHandle {
       return startCore({
         ...registry,
-        gitlab: { ...registry.gitlab, loginMethod: { kind: "notes-repo-id" } },
+        gitlab: {
+          ...registry.gitlab,
+          loginMethod: {
+            kind: "notes-repo-id",
+            readPublicParameters: () => Promise.resolve(null),
+          },
+        },
       });
     }
 

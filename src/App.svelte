@@ -216,7 +216,13 @@ import { flushBeforeLogOut } from "./app/log-out";
     return budget;
   }
 
-  const providers = $derived(storageProviders(registry));
+  // Native storage has no login UI yet, so the picker offers only the providers
+  // that log in with an access token.
+  const providers = $derived(
+    storageProviders(registry).filter(
+      (provider) => provider.loginMethod.kind === "access-token-and-repository",
+    ),
+  );
   const budgetedCreateAdapter: StorageAdapterFactory = (coordinates, options) => {
     const adapter = adapterFactoryFor(registry)(coordinates, {
       ...options,

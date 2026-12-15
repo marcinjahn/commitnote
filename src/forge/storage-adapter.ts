@@ -44,6 +44,15 @@ export interface CommitRequest {
    * it picks is gone, instead of landing old-key files on a re-keyed tree.
    */
   readonly keyBoundFiles?: readonly KeyBoundFile[];
+  /**
+   * Replaces the credentials that a storage service checks, in the same
+   * commit; adapters whose credentials do not derive from the passphrase
+   * ignore it.
+   */
+  readonly credentials?: {
+    readonly publicParameters: string;
+    readonly authToken: string;
+  };
 }
 
 export interface KeyBoundFile {

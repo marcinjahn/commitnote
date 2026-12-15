@@ -5,13 +5,17 @@ import {
   adapterFactoryFor,
   nameOfProvider,
   providerFor,
-  storageProviderRegistry,
+  createStorageProviderRegistry,
   storageProviders,
 } from "./registry";
 
 const NOTES_REPO_ID = parseNotesRepoId("0123456789abcdefghjkmnpqrstv")!;
 
 describe("storage provider registry without Native storage", () => {
+  const storageProviderRegistry = createStorageProviderRegistry({
+    storageServiceUrl: null,
+  });
+
   it("lists only the registered providers, in provider id order", () => {
     expect(storageProviders(storageProviderRegistry).map((p) => p.id)).toEqual(
       ["github", "gitlab"],
@@ -38,5 +42,28 @@ describe("storage provider registry without Native storage", () => {
       thrown = error;
     }
     expect(isStorageError(thrown, "NotFound")).toBe(true);
+  });
+});
+
+describe("storage provider registry with Native storage", () => {
+  const registry = createStorageProviderRegistry({
+    storageServiceUrl: "https://api.example.test",
+  });
+
+  it("lists Native storage after the forges", () => {
+    expect(storageProviders(registry).map((p) => p.id)).toEqual([
+      "github",
+      "gitlab",
+      "native",
+    ]);
+    expect(providerFor(registry, "native")?.name).toBe("Native storage");
+  });
+
+  it("creates adapters for Native storage coordinates", () => {
+    const adapter = adapterFactoryFor(registry)(
+      { provider: "native", notesRepoId: NOTES_REPO_ID },
+      { accessToken: "token" },
+    );
+    expect(adapter.capabilities).toBeDefined();
   });
 });

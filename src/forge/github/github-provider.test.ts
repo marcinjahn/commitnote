@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { http, HttpResponse } from "msw";
 import { StorageError } from "../errors";
-import { adapterFactoryFor, storageProviderRegistry } from "../registry";
+import { adapterFactoryFor, createStorageProviderRegistry } from "../registry";
 import { createGitHubProvider } from "./github-provider";
 import { MockGitHubRepo } from "./testing/mock-github-server";
 import { useMswServer } from "../fake/msw-test-server";
@@ -126,7 +126,9 @@ describe("GitHub provider", () => {
     });
     getServer().use(...mock.handlers());
 
-    const adapter = adapterFactoryFor(storageProviderRegistry)(
+    const adapter = adapterFactoryFor(
+      createStorageProviderRegistry({ storageServiceUrl: null }),
+    )(
       { provider: "github", owner: "acme", repo: "notes" },
       { accessToken: TOKEN },
     );

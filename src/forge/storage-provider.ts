@@ -3,6 +3,7 @@ import type {
   StorageAdapterOptions,
 } from "./storage-adapter";
 import type { ProviderCapabilities } from "./provider-capabilities";
+import type { NotesRepoId } from "./native/notes-repo-id";
 import type { ProviderId } from "./provider-id";
 import type { RepoCoordinatesOf } from "./repo-coordinates";
 
@@ -26,6 +27,11 @@ export interface AccessTokenAndRepositoryLogin<
 
 export interface NotesRepoIdLogin {
   readonly kind: "notes-repo-id";
+  /**
+   * Reads a notes repo's public parameters without authenticating. Null when
+   * the notes repo does not exist. Throws StorageError.
+   */
+  readPublicParameters(notesRepoId: NotesRepoId): Promise<string | null>;
 }
 
 export type LoginMethod<P extends ProviderId = ProviderId> =
