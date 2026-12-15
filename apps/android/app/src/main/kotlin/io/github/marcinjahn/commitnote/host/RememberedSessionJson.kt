@@ -18,7 +18,7 @@ import java.util.Base64
 internal object RememberedSessionJson {
     @Serializable
     private class StoredSession(
-        val repoUrl: String,
+        val repoUrl: String?,
         val coordinates: StoredCoordinates,
         val accessToken: String,
         val keys: StoredKeys,
@@ -28,8 +28,9 @@ internal object RememberedSessionJson {
     @Serializable
     private class StoredCoordinates(
         @JsonNames("forge") val provider: ProviderId,
-        val owner: String,
-        val repo: String,
+        val owner: String? = null,
+        val repo: String? = null,
+        val notesRepoId: String? = null,
     )
 
     @Serializable
@@ -46,12 +47,7 @@ internal object RememberedSessionJson {
         val stored =
             StoredSession(
                 repoUrl = session.repoUrl,
-                coordinates =
-                    StoredCoordinates(
-                        provider = session.coordinates.provider,
-                        owner = session.coordinates.owner,
-                        repo = session.coordinates.repo,
-                    ),
+                coordinates = storedCoordinates(session.coordinates),
                 accessToken = session.accessToken.expose(),
                 keys =
                     StoredKeys(
@@ -72,11 +68,7 @@ internal object RememberedSessionJson {
         return RememberedSession(
             repoUrl = stored.repoUrl,
             coordinates =
-                RepositoryCoordinates(
-                    provider = stored.coordinates.provider,
-                    owner = stored.coordinates.owner,
-                    repo = stored.coordinates.repo,
-                ),
+                repositoryCoordinates(stored.coordinates),
             accessToken = Secret(stored.accessToken),
             keys =
                 RememberedKeys(
@@ -87,5 +79,38 @@ internal object RememberedSessionJson {
                     authKey = stored.keys.authKey?.let(base64::decode),
                 ),
         )
+    }
+
+    private fun storedCoordinates(coordinates: RepositoryCoordinates): StoredCoordinates =
+        when (coordinates) {
+            is RepositoryCoordinates.Repository -> {
+                StoredCoordinates(
+                    provider = coordinates.provider,
+                    owner = coordinates.owner,
+                    repo = coordinates.repo,
+                )
+            }
+
+            is RepositoryCoordinates.NotesRepo -> {
+                StoredCoordinates(
+                    provider = coordinates.provider,
+                    notesRepoId = coordinates.notesRepoId,
+                )
+            }
+        }
+
+    /** A record that mixes the shapes, or whose provider does not fit its shape, is unreadable. */
+    private fun repositoryCoordinates(stored: StoredCoordinates): RepositoryCoordinates {
+        val isNative = stored.provider == ProviderId.NATIVE
+        if (stored.notesRepoId != null) {
+            require(isNative && stored.owner == null && stored.repo == null) {
+                "Mixed notes repo coordinates"
+            }
+            return RepositoryCoordinates.NotesRepo(stored.provider, stored.notesRepoId)
+        }
+        require(!isNative && stored.owner != null && stored.repo != null) {
+            "Incomplete repository coordinates"
+        }
+        return RepositoryCoordinates.Repository(stored.provider, stored.owner, stored.repo)
     }
 }

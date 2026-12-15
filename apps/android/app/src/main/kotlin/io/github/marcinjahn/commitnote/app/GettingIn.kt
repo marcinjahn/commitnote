@@ -4,18 +4,21 @@ import io.github.marcinjahn.commitnote.core.api.CoreCommands
 import io.github.marcinjahn.commitnote.core.api.LoginInspectRepositoryParams
 import io.github.marcinjahn.commitnote.core.api.LoginInspectRepositoryResult
 import io.github.marcinjahn.commitnote.core.api.LoginListRepositoriesParams
+import io.github.marcinjahn.commitnote.core.api.LoginOpenNotesRepoParams
 import io.github.marcinjahn.commitnote.core.api.PassphraseParams
 import io.github.marcinjahn.commitnote.core.api.ProviderId
 import io.github.marcinjahn.commitnote.core.api.ProviderView
 import io.github.marcinjahn.commitnote.core.api.Secret
+import io.github.marcinjahn.commitnote.core.runtime.services.RepositoryCoordinates
 import io.github.marcinjahn.commitnote.host.PersistableRememberedSession
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** What it takes to open a repository again without asking for the access token. */
 class Credentials(
-    val provider: ProviderId,
+    val coordinates: RepositoryCoordinates,
     val accessToken: Secret,
-    val repositoryUrl: String,
+    /** Null exactly when [coordinates] is a notes repo. */
+    val repositoryUrl: String?,
 )
 
 /**
@@ -109,9 +112,35 @@ class GettingIn internal constructor(
         passphrase: Secret,
         remember: Boolean,
     ) {
-        provider = credentials.provider
+        when (val coordinates = credentials.coordinates) {
+            is RepositoryCoordinates.Repository -> {
+                openRepository(coordinates, credentials, passphrase, remember)
+            }
+
+            is RepositoryCoordinates.NotesRepo -> {
+                rememberedSession.setPersist(remember)
+                session.send(
+                    CoreCommands.loginOpenNotesRepo,
+                    LoginOpenNotesRepoParams(
+                        coordinates.provider,
+                        coordinates.notesRepoId,
+                        passphrase,
+                    ),
+                )
+                enterUnlocked()
+            }
+        }
+    }
+
+    private suspend fun openRepository(
+        coordinates: RepositoryCoordinates.Repository,
+        credentials: Credentials,
+        passphrase: Secret,
+        remember: Boolean,
+    ) {
+        provider = coordinates.provider
         accessToken = credentials.accessToken
-        val result = inspectResult(credentials.repositoryUrl)
+        val result = inspectResult(checkNotNull(credentials.repositoryUrl))
         if (result !is LoginInspectRepositoryResult.NotesRepo) {
             show(stepFor(result, previous = session.loginStep(error = null)))
             return

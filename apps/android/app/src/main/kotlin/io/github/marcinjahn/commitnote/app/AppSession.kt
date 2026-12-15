@@ -463,7 +463,7 @@ class AppSession(
     private fun rememberedCredentials(): Credentials? =
         try {
             rememberedSession.load()?.let {
-                Credentials(it.coordinates.provider, it.accessToken, it.repoUrl)
+                Credentials(it.coordinates, it.accessToken, it.repoUrl)
             }
         } catch (_: Exception) {
             null

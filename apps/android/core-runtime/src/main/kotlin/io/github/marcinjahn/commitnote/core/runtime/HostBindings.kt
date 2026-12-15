@@ -425,7 +425,6 @@ internal class HostBindings(
         val input = arguments.argument(0).asRecord()
         val coordinates = input.field("coordinates").asRecord()
         val keys = input.field("keys").asRecord()
-        val repoUrl = input.field("repoUrl").asString()
         val provider =
             when (coordinates.field("provider").asString()) {
                 "github" -> ProviderId.GITHUB
@@ -433,8 +432,21 @@ internal class HostBindings(
                 "native" -> ProviderId.NATIVE
                 else -> throw JsHostError("Unknown provider")
             }
-        val owner = coordinates.field("owner").asString()
-        val repo = coordinates.field("repo").asString()
+        val repoUrl = input.field("repoUrl")
+        val repositoryCoordinates =
+            if (provider == ProviderId.NATIVE) {
+                if (!repoUrl.isAbsent) throw JsHostError("A notes repo has no repository URL")
+                RepositoryCoordinates.NotesRepo(
+                    provider,
+                    coordinates.field("notesRepoId").asString(),
+                )
+            } else {
+                RepositoryCoordinates.Repository(
+                    provider,
+                    coordinates.field("owner").asString(),
+                    coordinates.field("repo").asString(),
+                )
+            }
         val accessToken = Secret(input.field("accessToken").asString())
         val handles =
             listOf("contentKey", "nameKey", "nameIvKey", "keyCheckKey").map {
@@ -444,8 +456,8 @@ internal class HostBindings(
         val raw = handles.map(services.crypto::rawKey)
         val session =
             RememberedSession(
-                repoUrl = repoUrl,
-                coordinates = RepositoryCoordinates(provider, owner, repo),
+                repoUrl = if (repoUrl.isAbsent) null else repoUrl.asString(),
+                coordinates = repositoryCoordinates,
                 accessToken = accessToken,
                 keys =
                     RememberedKeys(
@@ -483,16 +495,29 @@ internal class HostBindings(
                     keys.authKey?.let { import("authKey", it, KeyAlgorithm.HMAC_SHA_256) }
                 }
             record(
-                "repoUrl" to text(session.repoUrl),
-                "coordinates" to
-                    record(
-                        "provider" to text(providerName(session.coordinates.provider)),
-                        "owner" to text(session.coordinates.owner),
-                        "repo" to text(session.coordinates.repo),
-                    ),
+                "repoUrl" to (session.repoUrl?.let(::text) ?: JsValue.Null),
+                "coordinates" to coordinatesRecord(session.coordinates),
                 "accessToken" to text(session.accessToken.expose()),
                 "keys" to JsValue.Record(keyHandles),
             )
+        }
+
+    private fun coordinatesRecord(coordinates: RepositoryCoordinates): JsValue =
+        when (coordinates) {
+            is RepositoryCoordinates.Repository -> {
+                record(
+                    "provider" to text(providerName(coordinates.provider)),
+                    "owner" to text(coordinates.owner),
+                    "repo" to text(coordinates.repo),
+                )
+            }
+
+            is RepositoryCoordinates.NotesRepo -> {
+                record(
+                    "provider" to text(providerName(coordinates.provider)),
+                    "notesRepoId" to text(coordinates.notesRepoId),
+                )
+            }
         }
 
     private fun clearRememberedSession(): JsValue =

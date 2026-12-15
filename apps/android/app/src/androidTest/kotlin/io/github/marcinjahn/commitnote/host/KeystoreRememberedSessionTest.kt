@@ -45,6 +45,14 @@ class KeystoreRememberedSessionTest {
     }
 
     @Test
+    fun saveThenLoadReturnsANotesRepoSession() {
+        remembered.save(sampleNotesRepoSession())
+
+        assertSessionEquals(sampleNotesRepoSession(), remembered.load())
+        assertSessionEquals(sampleNotesRepoSession(), KeystoreRememberedSession(context).load())
+    }
+
+    @Test
     fun saveOverwritesThePreviousSession() {
         remembered.save(sampleSession())
         val replacement =
