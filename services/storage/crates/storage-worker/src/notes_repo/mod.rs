@@ -9,7 +9,10 @@ use storage_core::config::Config;
 use storage_core::error::{ErrorKind, STALE_STATUS};
 use worker::{DurableObject, Env, Method, Request, Response, State, durable_object};
 
-use crate::http::{AUTHORIZATION_HEADER, Failure, config, error_response, json, no_content};
+use crate::http::{
+    AUTHORIZATION_HEADER, Failure, config, config_error_response, failure_response, json,
+    no_content,
+};
 use crate::object_tables::ObjectTables;
 use crate::router::NotesRepoPath;
 use crate::sql::{self, CountingSql};
@@ -31,13 +34,14 @@ impl DurableObject for NotesRepo {
     }
 
     async fn fetch(&self, mut req: Request) -> worker::Result<Response> {
-        let Ok(config) = config(&self.env) else {
-            return error_response(ErrorKind::ServerError);
+        let config = match config(&self.env) {
+            Ok(config) => config,
+            Err(error) => return config_error_response(&error),
         };
         let sql = CountingSql::new(self.state.storage().sql());
         let mut response = match self.serve(&mut req, &config, &sql).await {
             Ok(response) => response,
-            Err(failure) => error_response(failure.kind())?,
+            Err(failure) => failure_response(&failure)?,
         };
         sql::report(&mut response, &sql, config.report_rows_written)?;
         Ok(response)

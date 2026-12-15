@@ -5,8 +5,8 @@ use storage_core::ids::{validate_notes_repo_id, validate_share_id};
 use worker::{Env, Headers, Method, ObjectNamespace, Request, RequestInit, Response};
 
 use crate::http::{
-    self, AUTHORIZATION_HEADER, CONTENT_TYPE_HEADER, Failure, JSON_CONTENT_TYPE, error_response,
-    json,
+    self, AUTHORIZATION_HEADER, CONTENT_TYPE_HEADER, Failure, JSON_CONTENT_TYPE,
+    config_error_response, failure_response, json,
 };
 use crate::runtime_interop::{Placement, placed_namespace};
 use crate::share::{CREATE_PATH, parse_create_request};
@@ -101,8 +101,9 @@ fn is_internal(operation: &str) -> bool {
 }
 
 pub async fn handle(req: Request, env: &Env) -> worker::Result<Response> {
-    let Ok(config) = http::config(env) else {
-        return error_response(ErrorKind::ServerError);
+    let config = match http::config(env) {
+        Ok(config) => config,
+        Err(error) => return config_error_response(&error),
     };
     let origin = http::origin(&req)?;
     if req.method() == Method::Options {
@@ -110,7 +111,7 @@ pub async fn handle(req: Request, env: &Env) -> worker::Result<Response> {
     }
     let response = match dispatch(req, env, &config).await {
         Ok(response) => response,
-        Err(failure) => error_response(failure.kind())?,
+        Err(failure) => failure_response(&failure)?,
     };
     http::with_cors(response, origin.as_deref(), &config)
 }

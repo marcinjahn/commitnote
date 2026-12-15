@@ -9,7 +9,7 @@ use storage_core::cors;
 use storage_core::error::{ErrorKind, retry_after_seconds};
 use storage_core::quota::check_body_length;
 use storage_core::runtime_error::classify;
-use worker::{Date, Env, Headers, Request, Response};
+use worker::{Date, Env, Headers, Request, Response, console_error};
 
 pub const AUTHORIZATION_HEADER: &str = "Authorization";
 pub const CONTENT_TYPE_HEADER: &str = "Content-Type";
@@ -78,6 +78,23 @@ pub fn error_response(kind: ErrorKind) -> worker::Result<Response> {
         headers.set(RETRY_AFTER_HEADER, &retry_after.to_string())?;
     }
     Ok(response)
+}
+
+/// The error response for `failure`. Persisted logs are off, so a `server_error` is logged for a
+/// real-time tail only. The log line is the runtime's error message, never anything taken from the
+/// request.
+pub fn failure_response(failure: &Failure) -> worker::Result<Response> {
+    let kind = failure.kind();
+    if let (ErrorKind::ServerError, Failure::Runtime(error)) = (kind, failure) {
+        console_error!("request failed: {error}");
+    }
+    error_response(kind)
+}
+
+/// The `server_error` response for an invalid configuration, logged with the variable's name.
+pub fn config_error_response(error: &ConfigError) -> worker::Result<Response> {
+    console_error!("invalid configuration: {error}");
+    error_response(ErrorKind::ServerError)
 }
 
 pub fn json<T: Serialize>(value: &T, status: u16) -> Result<Response, Failure> {

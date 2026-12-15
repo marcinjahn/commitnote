@@ -10,8 +10,8 @@ use worker::{
 };
 
 use crate::http::{
-    AUTHORIZATION_HEADER, Failure, byte_length, checked_body, config, error_response, json,
-    json_body, no_content,
+    AUTHORIZATION_HEADER, Failure, byte_length, checked_body, config, config_error_response,
+    failure_response, json, json_body, no_content,
 };
 use crate::object_tables::ObjectTables;
 use crate::router::SharePath;
@@ -60,13 +60,14 @@ impl DurableObject for Share {
     }
 
     async fn fetch(&self, mut req: Request) -> worker::Result<Response> {
-        let Ok(config) = config(&self.env) else {
-            return error_response(ErrorKind::ServerError);
+        let config = match config(&self.env) {
+            Ok(config) => config,
+            Err(error) => return config_error_response(&error),
         };
         let sql = CountingSql::new(self.state.storage().sql());
         let mut response = match self.serve(&mut req, &config, &sql).await {
             Ok(response) => response,
-            Err(failure) => error_response(failure.kind())?,
+            Err(failure) => failure_response(&failure)?,
         };
         sql::report(&mut response, &sql, config.report_rows_written)?;
         Ok(response)
