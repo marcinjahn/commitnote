@@ -68,6 +68,9 @@ data object Startup : GettingInRoute
 data object Login : GettingInRoute
 
 @Serializable
+data object NotesRepoCreated : GettingInRoute
+
+@Serializable
 data object RepositoryPicker : GettingInRoute
 
 @Serializable

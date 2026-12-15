@@ -31,6 +31,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,6 +64,7 @@ import io.github.marcinjahn.commitnote.R
 fun FormScaffold(
     title: String,
     onBack: (() -> Unit)?,
+    snackbar: SnackbarHostState? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Scaffold(
@@ -80,6 +83,7 @@ fun FormScaffold(
                 },
             )
         },
+        snackbarHost = { snackbar?.let { SnackbarHost(it) } },
     ) { padding ->
         Box(
             modifier =
@@ -151,6 +155,7 @@ fun SecretField(
     enabled: Boolean,
     imeAction: ImeAction,
     onIme: () -> Unit,
+    contentType: ContentType = ContentType.Password,
 ) {
     var visible by remember { mutableStateOf(false) }
     OutlinedTextField(
@@ -179,7 +184,7 @@ fun SecretField(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .semantics { contentType = ContentType.Password }
+                .semantics { this.contentType = contentType }
                 .testTag(tag),
     )
 }

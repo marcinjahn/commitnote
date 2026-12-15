@@ -34,6 +34,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.marcinjahn.commitnote.R
 import io.github.marcinjahn.commitnote.app.AppSession
 import io.github.marcinjahn.commitnote.app.GettingInStep
+import io.github.marcinjahn.commitnote.core.api.LoginMethodView
 import io.github.marcinjahn.commitnote.core.api.ProviderView
 import io.github.marcinjahn.commitnote.core.api.Secret
 import io.github.marcinjahn.commitnote.ui.FormScaffold
@@ -67,7 +68,10 @@ fun LoginScreen(
 ) {
     val viewModel: LoginViewModel =
         viewModel(factory = viewModelFactory { initializer { LoginViewModel(session) } })
+    val notesRepoViewModel: NotesRepoLoginViewModel =
+        viewModel(factory = viewModelFactory { initializer { NotesRepoLoginViewModel(session) } })
     val form by viewModel.form.collectAsStateWithLifecycle()
+    val notesRepoForm by notesRepoViewModel.form.collectAsStateWithLifecycle()
     val loading by session.loading.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var providerId by rememberSaveable {
@@ -82,14 +86,18 @@ fun LoginScreen(
     val provider =
         step.providers.firstOrNull { it.id.name == providerId } ?: step.providers.firstOrNull()
             ?: return
-    val login = provider.accessTokenLogin ?: return
+    val login = provider.accessTokenLogin
     val error = form.error?.resolve() ?: step.error
     val submit = { viewModel.continueWith(provider, token) }
+    val busy = form.busy || notesRepoForm.busy
 
     FormScaffold(title = stringResource(R.string.login_title), onBack = null) {
         if (step.providers.size > 1) {
+            val storage = step.providers.any { it.loginMethod is LoginMethodView.NotesRepoId }
             Text(
-                stringResource(R.string.login_provider_label),
+                stringResource(
+                    if (storage) R.string.login_storage_label else R.string.login_provider_label,
+                ),
                 style = MaterialTheme.typography.labelLarge,
             )
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -97,7 +105,7 @@ fun LoginScreen(
                     SegmentedButton(
                         selected = option.id == provider.id,
                         onClick = { providerId = option.id.name },
-                        enabled = !form.busy,
+                        enabled = !busy,
                         shape = SegmentedButtonDefaults.itemShape(index, step.providers.size),
                         modifier = Modifier.testTag("provider-${option.id.name.lowercase()}"),
                     ) {
@@ -105,6 +113,16 @@ fun LoginScreen(
                     }
                 }
             }
+        }
+        if (login == null) {
+            NotesRepoLogin(
+                viewModel = notesRepoViewModel,
+                provider = provider,
+                opensExisting = step.preferredProvider == provider.id,
+                initialError = step.error,
+                loading = loading,
+            )
+            return@FormScaffold
         }
         Text(
             stringResource(R.string.login_token_link, provider.name),

@@ -20,6 +20,7 @@ import io.github.marcinjahn.commitnote.testing.SAMPLE_REPOSITORY
 import io.github.marcinjahn.commitnote.testing.awaitEditorText
 import io.github.marcinjahn.commitnote.testing.awaitNoTag
 import io.github.marcinjahn.commitnote.testing.awaitTag
+import io.github.marcinjahn.commitnote.testing.chooseGithub
 import io.github.marcinjahn.commitnote.testing.core
 import io.github.marcinjahn.commitnote.testing.focusEditor
 import io.github.marcinjahn.commitnote.testing.logInToSampleTree
@@ -38,6 +39,11 @@ abstract class ScreenProfileTest {
 
     @Test
     fun theLoginButtonIsReachable() {
+        compose
+            .awaitTag("notes-repo-button")
+            .performScrollTo()
+            .assertIsDisplayed()
+        compose.chooseGithub()
         compose
             .awaitTag("continue-button")
             .performScrollTo()

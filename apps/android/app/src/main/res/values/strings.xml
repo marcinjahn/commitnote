@@ -22,6 +22,7 @@
 
     <string name="login_title">Log In</string>
     <string name="login_provider_label">Git host</string>
+    <string name="login_storage_label">Storage</string>
     <string name="login_token_label">Access token</string>
     <string name="login_token_link">Create a token on %1$s with these settings filled in, then choose the repository there.</string>
     <string name="login_open_token_page">Open token page</string>
@@ -31,6 +32,19 @@
     <string name="login_no_repositories">This access token has no access to any repository. Edit it on %1$s and add your notes repository.</string>
     <string name="login_listing">Loading repositories…</string>
     <string name="login_checking">Checking repository…</string>
+
+    <string name="notes_repo_mode_label">Notes repo</string>
+    <string name="notes_repo_mode_create">Create a notes repo</string>
+    <string name="notes_repo_mode_open">Open a notes repo</string>
+    <string name="notes_repo_create_description">Your notes are encrypted on this device with this passphrase. Nobody can reset it for you.</string>
+    <string name="notes_repo_create_action">Create notes repo</string>
+    <string name="notes_repo_open_action">Open notes repo</string>
+    <string name="notes_repo_id_label">Notes repo ID</string>
+    <string name="notes_repo_id_hint">The ID shown when the notes repo was created.</string>
+    <string name="notes_repo_created_title">Your notes repo ID</string>
+    <string name="notes_repo_copy">Copy</string>
+    <string name="notes_repo_copied">Copied.</string>
+    <string name="notes_repo_warning">Keep this ID and your passphrase somewhere safe, such as a password manager. You need both to open your notes on another device. Keep the ID private. If you lose the ID or the passphrase, your notes cannot be recovered.</string>
 
     <string name="picker_title">Choose Repository</string>
     <string name="picker_description">Repositories this access token can open. Pick your notes repo, or an empty one to start a new notes repo.</string>

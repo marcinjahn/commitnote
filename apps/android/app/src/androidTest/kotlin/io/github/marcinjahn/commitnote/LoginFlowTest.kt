@@ -32,6 +32,7 @@ class LoginFlowTest {
 
     @Test
     fun loginReachesTheTree() {
+        compose.chooseGithub()
         compose.awaitTag("token-field")
         compose.onNodeWithTag("token-field").performTextInput(FAKE_ACCESS_TOKEN)
         compose.tap("continue-button")

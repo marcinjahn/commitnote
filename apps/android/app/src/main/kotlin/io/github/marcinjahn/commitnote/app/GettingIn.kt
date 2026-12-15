@@ -1,6 +1,8 @@
 package io.github.marcinjahn.commitnote.app
 
 import io.github.marcinjahn.commitnote.core.api.CoreCommands
+import io.github.marcinjahn.commitnote.core.api.LoginCreateNotesRepoParams
+import io.github.marcinjahn.commitnote.core.api.LoginCreateNotesRepoResult
 import io.github.marcinjahn.commitnote.core.api.LoginInspectRepositoryParams
 import io.github.marcinjahn.commitnote.core.api.LoginInspectRepositoryResult
 import io.github.marcinjahn.commitnote.core.api.LoginListRepositoriesParams
@@ -91,6 +93,41 @@ class GettingIn internal constructor(
         enterUnlocked()
     }
 
+    /** Creates a notes repo; its session is running, so the ID is shown before the notes are. */
+    suspend fun createNotesRepo(
+        provider: ProviderView,
+        passphrase: Secret,
+        remember: Boolean,
+    ) {
+        if (step !is GettingInStep.Login) return
+        rememberedSession.setPersist(remember)
+        val created =
+            session.send(
+                CoreCommands.loginCreateNotesRepo,
+                LoginCreateNotesRepoParams(provider.id, passphrase),
+            )
+        when (created) {
+            is LoginCreateNotesRepoResult.Done -> {
+                show(GettingInStep.NotesRepoCreated(created.notesRepoId))
+            }
+        }
+    }
+
+    suspend fun openNotesRepo(
+        provider: ProviderView,
+        notesRepoId: String,
+        passphrase: Secret,
+        remember: Boolean,
+    ) {
+        if (step !is GettingInStep.Login) return
+        signInToNotesRepo(provider.id, notesRepoId, passphrase, remember)
+    }
+
+    suspend fun finishNotesRepoCreation() {
+        if (step !is GettingInStep.NotesRepoCreated) return
+        enterUnlocked()
+    }
+
     /** Returns false when there is no earlier step. */
     fun back(): Boolean {
         val previous = step?.previous ?: return false
@@ -118,18 +155,28 @@ class GettingIn internal constructor(
             }
 
             is RepositoryCoordinates.NotesRepo -> {
-                rememberedSession.setPersist(remember)
-                session.send(
-                    CoreCommands.loginOpenNotesRepo,
-                    LoginOpenNotesRepoParams(
-                        coordinates.provider,
-                        coordinates.notesRepoId,
-                        passphrase,
-                    ),
+                signInToNotesRepo(
+                    coordinates.provider,
+                    coordinates.notesRepoId,
+                    passphrase,
+                    remember,
                 )
-                enterUnlocked()
             }
         }
+    }
+
+    private suspend fun signInToNotesRepo(
+        provider: ProviderId,
+        notesRepoId: String,
+        passphrase: Secret,
+        remember: Boolean,
+    ) {
+        rememberedSession.setPersist(remember)
+        session.send(
+            CoreCommands.loginOpenNotesRepo,
+            LoginOpenNotesRepoParams(provider, notesRepoId, passphrase),
+        )
+        enterUnlocked()
     }
 
     private suspend fun openRepository(

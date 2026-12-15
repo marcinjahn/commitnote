@@ -228,10 +228,10 @@ class AppSession(
     }
 
     internal suspend fun loginStep(error: String?): GettingInStep.Login {
-        val providers =
-            send(CoreCommands.providersList, Empty).providers.filter { it.accessTokenLogin != null }
+        val providers = send(CoreCommands.providersList, Empty).providers
         val last = send(CoreCommands.loginLastRepository, Empty)
-        return GettingInStep.Login(providers, last.provider, error)
+        val preferred = last.provider?.takeIf { id -> providers.any { it.id == id } }
+        return GettingInStep.Login(providers, preferred, error)
     }
 
     internal suspend fun enterUnlocked() {

@@ -6,6 +6,7 @@ import androidx.compose.ui.test.performScrollTo
 import io.github.marcinjahn.commitnote.MainActivity
 import io.github.marcinjahn.commitnote.testing.TestApp
 import io.github.marcinjahn.commitnote.testing.awaitTag
+import io.github.marcinjahn.commitnote.testing.chooseGithub
 import io.github.marcinjahn.commitnote.testing.logInToSampleTree
 import org.junit.Rule
 import org.junit.Test
@@ -39,6 +40,7 @@ class LoginToTreeFlowTest {
     }
 
     private fun logInAndCheckKeyNodes() {
+        compose.chooseGithub()
         compose.awaitTag("continue-button").performScrollTo().assertIsDisplayed()
         compose.logInToSampleTree()
         compose.awaitTag("tree-node-Welcome").assertIsDisplayed()

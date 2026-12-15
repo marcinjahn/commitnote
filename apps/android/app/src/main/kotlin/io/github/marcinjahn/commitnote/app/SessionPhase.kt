@@ -54,6 +54,13 @@ sealed interface GettingInStep {
         override val previous: GettingInStep? get() = null
     }
 
+    /** The notes repo's session is already running; its ID is shown before the notes are. */
+    data class NotesRepoCreated(
+        val notesRepoId: String,
+    ) : GettingInStep {
+        override val previous: GettingInStep? get() = null
+    }
+
     data class RepositoryPicker(
         val provider: ProviderView,
         val repositories: List<RepositoryListing>,

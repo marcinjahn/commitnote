@@ -146,7 +146,13 @@ private fun ComposeTestRule.awaitTagInView(tag: String): SemanticsNodeInteractio
     return node
 }
 
+/** Native storage is preselected; a forge login picks the fake GitHub first. */
+fun ComposeTestRule.chooseGithub() {
+    tap("provider-github")
+}
+
 fun ComposeTestRule.logInToRepository(repository: String) {
+    chooseGithub()
     awaitTag("token-field").performTextInput(FAKE_ACCESS_TOKEN)
     tap("continue-button")
     tap("repo-$repository")

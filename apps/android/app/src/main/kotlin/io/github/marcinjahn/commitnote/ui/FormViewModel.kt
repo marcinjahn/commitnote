@@ -18,6 +18,10 @@ abstract class FormViewModel : ViewModel() {
     private val mutableForm = MutableStateFlow(FormState())
     val form: StateFlow<FormState> = mutableForm.asStateFlow()
 
+    fun clearError() {
+        if (!form.value.busy) mutableForm.value = FormState()
+    }
+
     /**
      * Runs [action] unless one is running or [invalid] is set. The action returns the error to
      * show, or null when it succeeded; a [CoreException] shows the core's message.

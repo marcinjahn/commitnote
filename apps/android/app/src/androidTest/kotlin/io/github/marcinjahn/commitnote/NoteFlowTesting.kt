@@ -32,11 +32,15 @@ fun ComposeTestRule.tap(tag: String) {
 
 fun ComposeTestRule.logInToSampleTree() = logInTo(SAMPLE_REPOSITORY, firstNode = "Welcome")
 
+/** Native storage is preselected; a forge login picks the fake GitHub first. */
+fun ComposeTestRule.chooseGithub() = tap("provider-github")
+
 /** Logs in to a fake-forge [repository] and waits until its tree shows [firstNode]. */
 fun ComposeTestRule.logInTo(
     repository: String,
     firstNode: String,
 ) {
+    chooseGithub()
     awaitTag("token-field")
     onNodeWithTag("token-field").performTextInput(FAKE_ACCESS_TOKEN)
     tap("continue-button")
