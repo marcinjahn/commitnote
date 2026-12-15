@@ -31,6 +31,7 @@ class InMemoryRememberedSessionService : RememberedSessionService {
                 keys.nameKey.copyOf(),
                 keys.nameIvKey.copyOf(),
                 keys.keyCheckKey.copyOf(),
+                keys.authKey?.copyOf(),
             ),
         )
 }

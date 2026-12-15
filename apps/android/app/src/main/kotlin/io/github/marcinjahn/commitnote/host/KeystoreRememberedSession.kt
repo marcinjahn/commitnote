@@ -201,6 +201,7 @@ class KeystoreRememberedSession internal constructor(
                     nameKey = keys.nameKey.copyOf(),
                     nameIvKey = keys.nameIvKey.copyOf(),
                     keyCheckKey = keys.keyCheckKey.copyOf(),
+                    authKey = keys.authKey?.copyOf(),
                 ),
         )
 

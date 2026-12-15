@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 object NativeCoreApi {
-    const val VERSION = 13
+    const val VERSION = 14
     const val MARKER = "commitnote-native-core"
 }
 

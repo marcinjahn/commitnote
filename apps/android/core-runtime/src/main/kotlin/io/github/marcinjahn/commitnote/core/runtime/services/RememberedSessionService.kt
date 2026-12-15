@@ -14,6 +14,8 @@ class RememberedKeys(
     val nameKey: ByteArray,
     val nameIvKey: ByteArray,
     val keyCheckKey: ByteArray,
+    /** Absent in sessions remembered before the core began deriving it. */
+    val authKey: ByteArray? = null,
 )
 
 class RememberedSession(

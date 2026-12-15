@@ -20,6 +20,7 @@ fun sampleSession(): RememberedSession =
                 nameKey = ByteArray(32) { (it + 32).toByte() },
                 nameIvKey = ByteArray(32) { (it + 64).toByte() },
                 keyCheckKey = ByteArray(32) { (it + 96).toByte() },
+                authKey = ByteArray(32) { (it + 128).toByte() },
             ),
     )
 
@@ -36,4 +37,5 @@ fun assertSessionEquals(
     assertArrayEquals(expected.keys.nameKey, actual.keys.nameKey)
     assertArrayEquals(expected.keys.nameIvKey, actual.keys.nameIvKey)
     assertArrayEquals(expected.keys.keyCheckKey, actual.keys.keyCheckKey)
+    assertArrayEquals(expected.keys.authKey, actual.keys.authKey)
 }

@@ -1,15 +1,63 @@
 package io.github.marcinjahn.commitnote.core.api
 
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonClassDiscriminator
+
+@Serializable
+enum class AtomicCommits {
+    @SerialName("native")
+    NATIVE,
+
+    @SerialName("afterSetup")
+    AFTER_SETUP,
+}
+
+@Serializable
+data class SharingCapability(
+    val maxImages: Int,
+    val needsExtraTokenPermissions: Boolean,
+)
+
+@Serializable
+data class ProviderCapabilities(
+    val atomicCommits: AtomicCommits,
+    val historyRemoval: Boolean,
+    val blobPreUpload: Boolean,
+    val observedRateLimit: Boolean,
+    val sharing: SharingCapability,
+    val repositoryLink: Boolean,
+)
+
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+@JsonClassDiscriminator("kind")
+sealed interface LoginMethodView {
+    @Serializable
+    @SerialName("access-token-and-repository")
+    data class AccessTokenAndRepository(
+        val accessTokenHint: String,
+        val accessTokenCreationUrl: String,
+        val repositoryCreationUrl: String,
+    ) : LoginMethodView
+
+    @Serializable
+    @SerialName("notes-repo-id")
+    data object NotesRepoId : LoginMethodView
+}
 
 @Serializable
 data class ProviderView(
     val id: ProviderId,
     val name: String,
-    val accessTokenHint: String,
-    val accessTokenCreationUrl: String,
-    val repositoryCreationUrl: String,
-)
+    val capabilities: ProviderCapabilities,
+    val loginMethod: LoginMethodView,
+) {
+    /** The login method of the existing token-based flow, or null for a provider that signs in otherwise. */
+    val accessTokenLogin: LoginMethodView.AccessTokenAndRepository?
+        get() = loginMethod as? LoginMethodView.AccessTokenAndRepository
+}
 
 @Serializable
 data class ProvidersListResult(

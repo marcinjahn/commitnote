@@ -82,6 +82,7 @@ fun LoginScreen(
     val provider =
         step.providers.firstOrNull { it.id.name == providerId } ?: step.providers.firstOrNull()
             ?: return
+    val login = provider.accessTokenLogin ?: return
     val error = form.error?.resolve() ?: step.error
     val submit = { viewModel.continueWith(provider, token) }
 
@@ -109,14 +110,14 @@ fun LoginScreen(
             stringResource(R.string.login_token_link, provider.name),
             style = MaterialTheme.typography.bodyMedium,
         )
-        OutlinedButton(onClick = { context.openUrl(provider.accessTokenCreationUrl) }) {
+        OutlinedButton(onClick = { context.openUrl(login.accessTokenCreationUrl) }) {
             Text(stringResource(R.string.login_open_token_page))
         }
         OutlinedTextField(
             value = token,
             onValueChange = { token = it },
             label = { Text(stringResource(R.string.login_token_label)) },
-            placeholder = { Text(provider.accessTokenHint) },
+            placeholder = { Text(login.accessTokenHint) },
             singleLine = true,
             enabled = !form.busy,
             isError = error != null,
@@ -146,7 +147,7 @@ fun LoginScreen(
             stringResource(R.string.login_new_repository_note),
             style = MaterialTheme.typography.bodyMedium,
         )
-        TextButton(onClick = { context.openUrl(provider.repositoryCreationUrl) }) {
+        TextButton(onClick = { context.openUrl(login.repositoryCreationUrl) }) {
             Text(stringResource(R.string.login_create_repository))
         }
         if (form.busy) {

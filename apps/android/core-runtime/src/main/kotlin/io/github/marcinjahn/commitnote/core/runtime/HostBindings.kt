@@ -439,13 +439,21 @@ internal class HostBindings(
             listOf("contentKey", "nameKey", "nameIvKey", "keyCheckKey").map {
                 KeyHandle(keys.field(it).asString())
             }
+        val authKeyHandle = keys.field("authKey").takeUnless { it.isAbsent }
         val raw = handles.map(services.crypto::rawKey)
         val session =
             RememberedSession(
                 repoUrl = repoUrl,
                 coordinates = RepositoryCoordinates(provider, owner, repo),
                 accessToken = accessToken,
-                keys = RememberedKeys(raw[0], raw[1], raw[2], raw[3]),
+                keys =
+                    RememberedKeys(
+                        raw[0],
+                        raw[1],
+                        raw[2],
+                        raw[3],
+                        authKeyHandle?.let { services.crypto.rawKey(KeyHandle(it.asString())) },
+                    ),
             )
         return storageOperation(
             SAVE_SESSION_FAILED,
@@ -457,13 +465,22 @@ internal class HostBindings(
         storageOperation(LOAD_SESSION_FAILED, { services.rememberedSession.load() }) { session ->
             if (session == null) return@storageOperation JsValue.Null
             val crypto = services.crypto
-            val handles =
-                listOf(
-                    crypto.importKey(session.keys.contentKey, KeyAlgorithm.AES_GCM),
-                    crypto.importKey(session.keys.nameKey, KeyAlgorithm.AES_GCM),
-                    crypto.importKey(session.keys.nameIvKey, KeyAlgorithm.HMAC_SHA_256),
-                    crypto.importKey(session.keys.keyCheckKey, KeyAlgorithm.HMAC_SHA_256),
-                ).map { text(it.id) }
+            val keys = session.keys
+            val keyHandles =
+                buildMap {
+                    fun import(
+                        name: String,
+                        raw: ByteArray,
+                        algorithm: KeyAlgorithm,
+                    ) {
+                        put(name, text(crypto.importKey(raw, algorithm).id))
+                    }
+                    import("contentKey", keys.contentKey, KeyAlgorithm.AES_GCM)
+                    import("nameKey", keys.nameKey, KeyAlgorithm.AES_GCM)
+                    import("nameIvKey", keys.nameIvKey, KeyAlgorithm.HMAC_SHA_256)
+                    import("keyCheckKey", keys.keyCheckKey, KeyAlgorithm.HMAC_SHA_256)
+                    keys.authKey?.let { import("authKey", it, KeyAlgorithm.HMAC_SHA_256) }
+                }
             record(
                 "repoUrl" to text(session.repoUrl),
                 "coordinates" to
@@ -473,13 +490,7 @@ internal class HostBindings(
                         "repo" to text(session.coordinates.repo),
                     ),
                 "accessToken" to text(session.accessToken.expose()),
-                "keys" to
-                    record(
-                        "contentKey" to handles[0],
-                        "nameKey" to handles[1],
-                        "nameIvKey" to handles[2],
-                        "keyCheckKey" to handles[3],
-                    ),
+                "keys" to JsValue.Record(keyHandles),
             )
         }
 

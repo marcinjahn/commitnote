@@ -48,6 +48,44 @@ class CommandShapesTest {
     }
 
     @Test
+    fun `providers list decodes capabilities and both login methods`() {
+        val result =
+            CoreCommands.providersList
+                .result(
+                    """{"providers":[
+                {"id":"github","name":"GitHub",
+                "capabilities":{"atomicCommits":"native","historyRemoval":true,"blobPreUpload":true,
+                "observedRateLimit":true,"sharing":{"maxImages":20,"needsExtraTokenPermissions":true},
+                "repositoryLink":true},
+                "loginMethod":{"kind":"access-token-and-repository","accessTokenHint":"ghp_...",
+                "accessTokenCreationUrl":"https://github.com/settings/tokens",
+                "repositoryCreationUrl":"https://github.com/new"}},
+                {"id":"gitlab","name":"GitLab",
+                "capabilities":{"atomicCommits":"afterSetup","historyRemoval":false,"blobPreUpload":false,
+                "observedRateLimit":true,"sharing":{"maxImages":9,"needsExtraTokenPermissions":false},
+                "repositoryLink":true},
+                "loginMethod":{"kind":"notes-repo-id"}}]}""",
+                ).providers
+
+        val github = result[0]
+        assertEquals(AtomicCommits.NATIVE, github.capabilities.atomicCommits)
+        assertEquals(SharingCapability(20, true), github.capabilities.sharing)
+        assertEquals(
+            LoginMethodView.AccessTokenAndRepository(
+                "ghp_...",
+                "https://github.com/settings/tokens",
+                "https://github.com/new",
+            ),
+            github.accessTokenLogin,
+        )
+        val gitlab = result[1]
+        assertEquals(AtomicCommits.AFTER_SETUP, gitlab.capabilities.atomicCommits)
+        assertFalse(gitlab.capabilities.historyRemoval)
+        assertEquals(LoginMethodView.NotesRepoId, gitlab.loginMethod)
+        assertNull(gitlab.accessTokenLogin)
+    }
+
+    @Test
     fun `listRepositories decodes the listings`() {
         val result =
             CoreCommands.loginListRepositories.result(

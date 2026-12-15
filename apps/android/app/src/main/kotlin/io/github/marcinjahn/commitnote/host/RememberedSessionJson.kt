@@ -38,6 +38,7 @@ internal object RememberedSessionJson {
         val nameKey: String,
         val nameIvKey: String,
         val keyCheckKey: String,
+        val authKey: String? = null,
     )
 
     fun encode(session: RememberedSession): ByteArray {
@@ -58,6 +59,7 @@ internal object RememberedSessionJson {
                         nameKey = base64.encodeToString(session.keys.nameKey),
                         nameIvKey = base64.encodeToString(session.keys.nameIvKey),
                         keyCheckKey = base64.encodeToString(session.keys.keyCheckKey),
+                        authKey = session.keys.authKey?.let(base64::encodeToString),
                     ),
             )
         return Json.encodeToString(StoredSession.serializer(), stored).toByteArray(Charsets.UTF_8)
@@ -82,6 +84,7 @@ internal object RememberedSessionJson {
                     nameKey = base64.decode(stored.keys.nameKey),
                     nameIvKey = base64.decode(stored.keys.nameIvKey),
                     keyCheckKey = base64.decode(stored.keys.keyCheckKey),
+                    authKey = stored.keys.authKey?.let(base64::decode),
                 ),
         )
     }
