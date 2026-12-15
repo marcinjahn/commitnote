@@ -110,6 +110,16 @@ pub struct KeyChangedPayload {
 #[serde(rename_all = "camelCase")]
 pub struct SessionEndedPayload {
     pub reason: SessionEndReason,
+    pub notice: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NotesRepoGonePayload {
+    pub title: String,
+    pub message: String,
+    pub export_label: String,
+    pub remove_label: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -181,6 +191,13 @@ pub enum CoreEvent {
     },
     SessionEnded {
         reason: SessionEndReason,
+        notice: Option<String>,
+    },
+    NotesRepoGone {
+        title: String,
+        message: String,
+        export_label: String,
+        remove_label: String,
     },
     SettingsChanged {
         view: SettingsView,
@@ -230,8 +247,22 @@ impl CoreEvent {
                 }
             }
             "sessionEnded" => {
-                let SessionEndedPayload { reason } = decode_value(payload)?;
-                Self::SessionEnded { reason }
+                let SessionEndedPayload { reason, notice } = decode_value(payload)?;
+                Self::SessionEnded { reason, notice }
+            }
+            "notesRepoGone" => {
+                let NotesRepoGonePayload {
+                    title,
+                    message,
+                    export_label,
+                    remove_label,
+                } = decode_value(payload)?;
+                Self::NotesRepoGone {
+                    title,
+                    message,
+                    export_label,
+                    remove_label,
+                }
             }
             "settingsChanged" => {
                 let SettingsChangedPayload { view } = decode_value(payload)?;
@@ -269,6 +300,7 @@ impl CoreEvent {
             Self::NoticeCleared(_) => "noticeCleared",
             Self::KeyChanged { .. } => "keyChanged",
             Self::SessionEnded { .. } => "sessionEnded",
+            Self::NotesRepoGone { .. } => "notesRepoGone",
             Self::SettingsChanged { .. } => "settingsChanged",
             Self::SettingsSaveChanged { .. } => "settingsSaveChanged",
             Self::ImportStatusChanged(_) => "importStatusChanged",
@@ -856,17 +888,61 @@ mod tests {
             }
         );
         assert_eq!(
-            event(r#"{"kind":"event","event":"sessionEnded","payload":{"reason":"loggedOut"}}"#),
+            event(
+                r#"{"kind":"event","event":"sessionEnded","payload":{"reason":"loggedOut","notice":null}}"#
+            ),
             CoreEvent::SessionEnded {
-                reason: SessionEndReason::LoggedOut
+                reason: SessionEndReason::LoggedOut,
+                notice: None,
+            }
+        );
+        assert_eq!(
+            event(
+                r#"{"kind":"event","event":"sessionEnded","payload":{"reason":"dataDeleted","notice":"Deleted."}}"#
+            ),
+            CoreEvent::SessionEnded {
+                reason: SessionEndReason::DataDeleted,
+                notice: Some("Deleted.".into()),
+            }
+        );
+        assert_eq!(
+            event(
+                r#"{"kind":"event","event":"sessionEnded","payload":{"reason":"removedFromDevice","notice":null}}"#
+            ),
+            CoreEvent::SessionEnded {
+                reason: SessionEndReason::RemovedFromDevice,
+                notice: None,
             }
         );
     }
 
     #[test]
+    fn notes_repo_gone_carries_its_screen_texts() {
+        let payload = json!({"title":"t","message":"m","exportLabel":"Export notes","removeLabel":"Remove from this device"});
+        let decoded = CoreEvent::from_parts("notesRepoGone", payload.clone()).unwrap();
+        assert_eq!(
+            decoded,
+            CoreEvent::NotesRepoGone {
+                title: "t".into(),
+                message: "m".into(),
+                export_label: "Export notes".into(),
+                remove_label: "Remove from this device".into(),
+            }
+        );
+        assert_eq!(decoded.name(), "notesRepoGone");
+        payload_round_trip(&NotesRepoGonePayload {
+            title: "t".into(),
+            message: "m".into(),
+            export_label: "Export notes".into(),
+            remove_label: "Remove from this device".into(),
+        });
+        assert!(CoreEvent::from_parts("notesRepoGone", json!({"title":"t"})).is_err());
+    }
+
+    #[test]
     fn settings_changed() {
         let CoreEvent::SettingsChanged { view } = event(
-            r#"{"kind":"event","event":"settingsChanged","payload":{"view":{"values":{"colorMode":"system","accentColor":"system","noteFont":"sans","newNotePlacement":"top","newFolderPlacement":"bottom","typeToStart":true,"vimMode":false},"scopes":{"colorMode":"synced","accentColor":"device","noteFont":"synced","typeToStart":"device"},"deviceName":"","automaticDeviceName":"Laptop","reopenLastView":true,"canExport":true,"canImport":true,"canChangePassphrase":false}}}"#,
+            r#"{"kind":"event","event":"settingsChanged","payload":{"view":{"values":{"colorMode":"system","accentColor":"system","noteFont":"sans","newNotePlacement":"top","newFolderPlacement":"bottom","typeToStart":true,"vimMode":false},"scopes":{"colorMode":"synced","accentColor":"device","noteFont":"synced","typeToStart":"device"},"deviceName":"","automaticDeviceName":"Laptop","reopenLastView":true,"canExport":true,"canImport":true,"canChangePassphrase":false,"canDeleteAllData":false}}}"#,
         ) else {
             panic!("settingsChanged");
         };
@@ -941,7 +1017,11 @@ mod tests {
                 ))
                 .unwrap(),
             ),
-            ("sessionEnded", json!({"reason":"loggedOut"})),
+            ("sessionEnded", json!({"reason":"loggedOut","notice":null})),
+            (
+                "notesRepoGone",
+                json!({"title":"t","message":"m","exportLabel":"e","removeLabel":"r"}),
+            ),
             (
                 "keyChanged",
                 json!({"unsavedCount":0,"message":"m","detail":"d","exportLabel":"e"}),

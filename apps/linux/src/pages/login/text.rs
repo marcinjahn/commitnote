@@ -180,7 +180,9 @@ fn escape(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use commitnote_core_api::shapes::{AtomicCommits, ProviderCapabilities, SharingCapability};
+    use commitnote_core_api::shapes::{
+        AtomicCommits, DataDeletion, ProviderCapabilities, SharingCapability,
+    };
 
     const URL: &str = "https://github.com/new";
 
@@ -336,6 +338,7 @@ mod tests {
                     needs_extra_token_permissions: false,
                 },
                 repository_link: false,
+                data_deletion: DataDeletion::App,
             },
             login_method,
         }

@@ -128,7 +128,17 @@ pub struct SharingCapability {
     pub needs_extra_token_permissions: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "by", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum DataDeletion {
+    App,
+    User {
+        share_noun: String,
+        repository_delete_hint: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProviderCapabilities {
     pub atomic_commits: AtomicCommits,
@@ -137,6 +147,7 @@ pub struct ProviderCapabilities {
     pub observed_rate_limit: bool,
     pub sharing: SharingCapability,
     pub repository_link: bool,
+    pub data_deletion: DataDeletion,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -278,6 +289,8 @@ pub enum NoticeAction {
 #[serde(rename_all = "camelCase")]
 pub enum SessionEndReason {
     LoggedOut,
+    DataDeleted,
+    RemovedFromDevice,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

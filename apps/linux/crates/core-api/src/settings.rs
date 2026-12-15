@@ -122,6 +122,7 @@ pub struct DataCopy {
     pub notes_repo_id_copy_label: String,
     pub notes_repo_id_copied: String,
     pub notes_repo_id_hint: String,
+    pub delete_all_data_label: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -179,6 +180,7 @@ pub struct SettingsView {
     pub can_export: bool,
     pub can_import: bool,
     pub can_change_passphrase: bool,
+    pub can_delete_all_data: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

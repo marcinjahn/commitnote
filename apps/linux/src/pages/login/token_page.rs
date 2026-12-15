@@ -37,6 +37,8 @@ mod imp {
         #[template_child]
         pub(super) tagline_label: TemplateChild<gtk::Label>,
         #[template_child]
+        pub(super) notice_label: TemplateChild<gtk::Label>,
+        #[template_child]
         pub(super) provider_group: TemplateChild<adw::PreferencesGroup>,
         #[template_child]
         pub(super) provider_toggle: TemplateChild<adw::ToggleGroup>,
@@ -127,6 +129,9 @@ impl TokenPage {
         page.connect_signals();
         if let Some(message) = model.token_page_error() {
             page.show_error(&message);
+        }
+        if let Some(notice) = model.login_notice() {
+            page.show_notice(&notice);
         }
         page
     }
@@ -301,6 +306,14 @@ impl TokenPage {
         imp.loading_handler.replace(Some(handler));
         self.connect_shown(|page| {
             page.focus_first_field();
+            let notice = page.imp().notice_label.get();
+            if notice.is_visible() {
+                a11y::announce(
+                    &notice,
+                    &notice.label(),
+                    gtk::AccessibleAnnouncementPriority::Medium,
+                );
+            }
             let label = page.active_error_label();
             if label.is_visible() {
                 a11y::announce(
@@ -463,6 +476,19 @@ impl TokenPage {
         }
     }
 
+    fn show_notice(&self, notice: &str) {
+        let label = &self.imp().notice_label;
+        label.set_label(notice);
+        label.set_visible(true);
+    }
+
+    fn clear_notice(&self) {
+        let label = &self.imp().notice_label;
+        label.set_visible(false);
+        label.set_label("");
+        self.model().clear_login_notice();
+    }
+
     fn clear_error(&self) {
         let imp = self.imp();
         for label in [&*imp.error_label, &*imp.notes_repo_error_label] {
@@ -521,6 +547,7 @@ impl TokenPage {
             return;
         };
         self.clear_error();
+        self.clear_notice();
         self.set_busy(true);
         let model = self.model();
         let page = self.downgrade();
@@ -583,6 +610,7 @@ impl TokenPage {
 
     fn log_in_to_notes_repo(&self, login: impl Future<Output = Result<(), UnlockError>> + 'static) {
         self.clear_error();
+        self.clear_notice();
         self.set_busy(true);
         let page = self.downgrade();
         glib::spawn_future_local(async move {

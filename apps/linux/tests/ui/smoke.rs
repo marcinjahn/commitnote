@@ -30,6 +30,9 @@ fn launch(h: &mut Harness) -> Result<(), String> {
     println!("org.freedesktop.secrets has no owner on the session bus");
     h.launch()?;
     h.wait_page("token")?;
+    ensure(!h.shown("login-notice-label"), || {
+        "a first launch shows a login notice".to_owned()
+    })?;
     let windows = h.application().windows();
     ensure(windows.len() == 1, || {
         format!("expected one app window, found {}", windows.len())

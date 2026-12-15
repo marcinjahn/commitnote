@@ -10,6 +10,7 @@ pub(super) struct Data {
     export: adw::ButtonRow,
     import: adw::ButtonRow,
     change_passphrase: adw::ButtonRow,
+    delete_all_data: adw::ButtonRow,
     copy: DataCopy,
 }
 
@@ -24,11 +25,14 @@ impl Data {
         group.add(&import);
         let change_passphrase = change_passphrase_row(copy);
         group.add(&change_passphrase);
+        let delete_all_data = delete_all_data_row(copy);
+        group.add(&delete_all_data);
         Self {
             group,
             export,
             import,
             change_passphrase,
+            delete_all_data,
             copy: copy.data.clone(),
         }
     }
@@ -37,8 +41,10 @@ impl Data {
     /// with a toast in `dialog`.
     pub(super) fn show_notes_repo_id(&self, id: &str, dialog: &adw::PreferencesDialog) {
         self.group.remove(&self.change_passphrase);
+        self.group.remove(&self.delete_all_data);
         self.group.add(&notes_repo_id_row(&self.copy, id, dialog));
         self.group.add(&self.change_passphrase);
+        self.group.add(&self.delete_all_data);
     }
 
     pub(super) fn show_export(&self, exporting: bool) {
@@ -79,6 +85,15 @@ fn change_passphrase_row(copy: &SettingsCopy) -> adw::ButtonRow {
         .name("settings-change-passphrase")
         .title(&copy.data.change_passphrase_label)
         .action_name("win.change-passphrase")
+        .build()
+}
+
+fn delete_all_data_row(copy: &SettingsCopy) -> adw::ButtonRow {
+    adw::ButtonRow::builder()
+        .name("settings-delete-all-data")
+        .title(&copy.data.delete_all_data_label)
+        .action_name("win.delete-all-data")
+        .css_classes(["destructive-action"])
         .build()
 }
 

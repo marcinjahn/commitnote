@@ -27,7 +27,9 @@ use crate::pages::login::{
     NotesRepoCreatedPage, RepositoryListPage, TokenPage, UnusableRepositoryPage,
 };
 use crate::pages::notes::NotesPage;
-use crate::pages::unlock::{InitializePage, KeyChangedPage, LoadingPage, UnlockPage};
+use crate::pages::unlock::{
+    InitializePage, KeyChangedPage, LoadingPage, NotesRepoGonePage, UnlockPage,
+};
 use crate::preferences;
 
 const SPINNER_DELAY: Duration = Duration::from_millis(300);
@@ -52,6 +54,7 @@ mod imp {
         pub(super) toast_hosts: RefCell<Vec<WeakToastHost>>,
         pub(super) preferences: glib::WeakRef<adw::PreferencesDialog>,
         pub(super) change_passphrase: glib::WeakRef<adw::Dialog>,
+        pub(super) delete_all_data: glib::WeakRef<adw::Dialog>,
         pub(super) applying_route: Cell<bool>,
         pub(super) early_draft_focus_pending: Cell<bool>,
         pub(super) lifecycle: RefCell<Option<Lifecycle>>,
@@ -210,7 +213,10 @@ impl CommitnoteWindow {
                 let model = window.model().clone();
                 window.run_reporting(async move {
                     let result = model.refresh().await;
-                    if matches!(model.route(), Route::KeyChanged { .. }) {
+                    if matches!(
+                        model.route(),
+                        Route::KeyChanged { .. } | Route::NotesRepoGone { .. }
+                    ) {
                         return Ok(());
                     }
                     result
@@ -241,6 +247,9 @@ impl CommitnoteWindow {
         let change_passphrase = gio::ActionEntry::builder("change-passphrase")
             .activate(|window: &Self, _, _| window.change_passphrase())
             .build();
+        let delete_all_data = gio::ActionEntry::builder("delete-all-data")
+            .activate(|window: &Self, _, _| window.delete_all_data())
+            .build();
         self.add_action_entries([
             log_out,
             quit,
@@ -252,6 +261,7 @@ impl CommitnoteWindow {
             export_notes,
             import_notes,
             change_passphrase,
+            delete_all_data,
         ]);
         #[cfg(feature = "testing")]
         self.setup_testing_actions();
@@ -364,6 +374,7 @@ impl CommitnoteWindow {
                     window.update_export_action();
                     window.update_import_action();
                     window.update_change_passphrase_action();
+                    window.update_delete_all_data_action();
                 }
             }
         });
@@ -372,6 +383,14 @@ impl CommitnoteWindow {
             move |_| {
                 if let Some(window) = window.upgrade() {
                     window.update_change_passphrase_action();
+                }
+            }
+        });
+        model.connect_data_deletion_changed({
+            let window = self.downgrade();
+            move |_| {
+                if let Some(window) = window.upgrade() {
+                    window.update_delete_all_data_action();
                 }
             }
         });
@@ -638,6 +657,9 @@ impl CommitnoteWindow {
             Route::KeyChanged { .. } => {
                 self.replace_unless::<KeyChangedPage>(|| KeyChangedPage::new(model).upcast());
             }
+            Route::NotesRepoGone { .. } => {
+                self.replace_unless::<NotesRepoGonePage>(|| NotesRepoGonePage::new(model).upcast());
+            }
         }
         if let Some(action) = self
             .lookup_action("new-note")
@@ -652,6 +674,7 @@ impl CommitnoteWindow {
         self.update_export_action();
         self.update_import_action();
         self.update_change_passphrase_action();
+        self.update_delete_all_data_action();
         self.settle_pending_early_draft_focus();
         imp.applying_route.set(false);
     }
@@ -769,6 +792,62 @@ impl CommitnoteWindow {
             }
         });
         imp.change_passphrase.set(Some(&dialog));
+    }
+
+    fn update_delete_all_data_action(&self) {
+        let model = self.model();
+        if let Some(action) = self
+            .lookup_action("delete-all-data")
+            .and_downcast::<gio::SimpleAction>()
+        {
+            action.set_enabled(
+                model.route() == Route::Notes
+                    && model.settings_copy().is_some()
+                    && model
+                        .settings_view()
+                        .is_some_and(|view| view.can_delete_all_data)
+                    && model.data_deletion().is_none(),
+            );
+        }
+    }
+
+    fn delete_all_data(&self) {
+        let model = self.model().clone();
+        let window = self.downgrade();
+        glib::spawn_future_local(async move {
+            if let Err(error) = model.open_data_deletion().await {
+                model.report_error(&error);
+                return;
+            }
+            if let Some(window) = window.upgrade() {
+                window.show_delete_all_data();
+            }
+        });
+    }
+
+    /// Opens over Preferences when they are showing, as the deletion is started from there.
+    fn show_delete_all_data(&self) {
+        let imp = self.imp();
+        let anchor = imp
+            .preferences
+            .upgrade()
+            .map_or_else(|| self.clone().upcast::<gtk::Widget>(), Cast::upcast);
+        if let Some(open) = imp.delete_all_data.upgrade() {
+            open.present(Some(&anchor));
+            return;
+        }
+        let Some(dialog) = preferences::present_delete_all_data(self.model(), &anchor) else {
+            return;
+        };
+        dialog.connect_closed({
+            let window = self.downgrade();
+            move |_| {
+                if let Some(window) = window.upgrade() {
+                    window.imp().delete_all_data.set(None);
+                }
+            }
+        });
+        imp.delete_all_data.set(Some(&dialog));
     }
 
     fn show_preferences(&self) {

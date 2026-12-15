@@ -1421,6 +1421,7 @@ pub fn route_name(route: &Route) -> &'static str {
         Route::Loading { failure: Some(_) } => "loading failed",
         Route::Notes => "notes",
         Route::KeyChanged { .. } => "key changed",
+        Route::NotesRepoGone { .. } => "notes repo gone",
     }
 }
 

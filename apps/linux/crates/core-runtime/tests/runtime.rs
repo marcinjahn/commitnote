@@ -239,7 +239,7 @@ fn dropping_the_runtime_tears_down_the_core_thread() {
 fn next_session_end(events: &async_channel::Receiver<CoreEvent>) -> SessionEndReason {
     loop {
         match block_on(events.recv()).expect("the event stream stays open") {
-            CoreEvent::SessionEnded { reason } => return reason,
+            CoreEvent::SessionEnded { reason, .. } => return reason,
             _ => continue,
         }
     }

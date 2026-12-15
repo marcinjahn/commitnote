@@ -32,6 +32,8 @@ const NOTE_MIME_TYPE: &str = "text/markdown";
 pub struct ExportedFile {
     pub file_name: String,
     pub bytes: Vec<u8>,
+    /// The core's notice that notes were left out of the archive.
+    pub notice: Option<String>,
 }
 
 impl fmt::Debug for ExportedFile {
@@ -381,7 +383,11 @@ impl AppModel {
             .map_or(archive.file_name.clone(), |name| {
                 name.to_string_lossy().into_owned()
             });
-        Ok(ExportedFile { file_name, bytes })
+        Ok(ExportedFile {
+            file_name,
+            bytes,
+            notice: archive.notice,
+        })
     }
 
     /// Reads a picked zip into the import form, or imports picked notes straight away.
@@ -1393,6 +1399,7 @@ mod tests {
         let exported = ExportedFile {
             file_name: "secret-name.zip".to_owned(),
             bytes: vec![1, 2, 3],
+            notice: None,
         };
         let setup = ImportSetup {
             can_configure: true,

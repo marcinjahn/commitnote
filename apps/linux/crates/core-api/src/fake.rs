@@ -25,6 +25,7 @@ empty_shape!(
     FakeExpectedSampleNotesParams,
     FakeSaveNoteResult,
     FakeImportArchiveParams,
+    FakeDeleteNotesRepoResult,
 );
 
 pub type FakeImportArchiveResult = ImportArchiveOutcome;
@@ -48,6 +49,12 @@ pub struct FakeHasCachedTreeParams {
 #[serde(rename_all = "camelCase")]
 pub struct FakeHasCachedTreeResult {
     pub cached: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FakeDeleteNotesRepoParams {
+    pub notes_repo_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -335,6 +342,12 @@ command!(
     FakeImportArchiveParams,
     FakeImportArchiveResult
 );
+command!(
+    FakeDeleteNotesRepo,
+    "fake.deleteNotesRepo",
+    FakeDeleteNotesRepoParams,
+    FakeDeleteNotesRepoResult
+);
 
 #[cfg(test)]
 mod tests {
@@ -384,6 +397,7 @@ mod tests {
             FakeSaveNote::NAME,
             FakeProcessImage::NAME,
             FakeImportArchive::NAME,
+            FakeDeleteNotesRepo::NAME,
         ];
         for name in typed {
             assert!(FAKE_CORE_COMMAND_NAMES.contains(&name), "{name}");
@@ -450,6 +464,12 @@ mod tests {
                 repo_key: "k".into()
             }),
             json!({"repoKey":"k"})
+        );
+        assert_eq!(
+            round_trip(&FakeDeleteNotesRepoParams {
+                notes_repo_id: "r".into()
+            }),
+            json!({"notesRepoId":"r"})
         );
         assert_eq!(
             round_trip(&FakeSaveNoteParams {
@@ -560,6 +580,7 @@ mod tests {
         serde_json::from_value::<FakeClearFailuresResult>(empty.clone()).unwrap();
         serde_json::from_value::<FakeHoldLoadingResult>(empty.clone()).unwrap();
         serde_json::from_value::<FakeReleaseLoadingResult>(empty.clone()).unwrap();
-        serde_json::from_value::<FakeSaveNoteResult>(empty).unwrap();
+        serde_json::from_value::<FakeSaveNoteResult>(empty.clone()).unwrap();
+        serde_json::from_value::<FakeDeleteNotesRepoResult>(empty).unwrap();
     }
 }

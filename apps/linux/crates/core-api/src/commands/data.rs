@@ -28,6 +28,8 @@ pub struct ExportedArchive {
     pub file_name: String,
     pub mime_type: ArchiveMimeType,
     pub base64: String,
+    /// Says that notes this device does not hold were left out; `None` when it is complete.
+    pub notice: Option<String>,
 }
 
 impl fmt::Debug for ExportedArchive {
@@ -35,6 +37,7 @@ impl fmt::Debug for ExportedArchive {
         f.debug_struct("ExportedArchive")
             .field("mime_type", &self.mime_type)
             .field("base64_len", &self.base64.len())
+            .field("notice", &self.notice)
             .finish_non_exhaustive()
     }
 }
@@ -486,14 +489,32 @@ mod tests {
             file_name: "notes.zip".into(),
             mime_type: ArchiveMimeType::Zip,
             base64: "UEsDBHNlY3JldC1ub3RlLXRleHQ=".into(),
+            notice: None,
         };
         let debug = format!("{archive:?}");
         assert!(!debug.contains("UEsDB"), "{debug}");
         assert!(!debug.contains("notes.zip"), "{debug}");
         assert_eq!(
             round_trip(&archive),
-            json!({"fileName":"notes.zip","mimeType":"application/zip","base64":"UEsDBHNlY3JldC1ub3RlLXRleHQ="})
+            json!({"fileName":"notes.zip","mimeType":"application/zip","base64":"UEsDBHNlY3JldC1ub3RlLXRleHQ=","notice":null})
         );
+    }
+
+    #[test]
+    fn archive_notice_decodes_and_defaults_to_none() {
+        let archive: ExportedArchive = serde_json::from_value(json!({
+            "fileName": "notes.zip",
+            "mimeType": "application/zip",
+            "base64": "UEs=",
+            "notice": "2 notes left out"
+        }))
+        .unwrap();
+        assert_eq!(archive.notice.as_deref(), Some("2 notes left out"));
+        let without: ExportedArchive = serde_json::from_value(
+            json!({"fileName":"notes.zip","mimeType":"application/zip","base64":"UEs="}),
+        )
+        .unwrap();
+        assert_eq!(without.notice, None);
     }
 
     #[test]

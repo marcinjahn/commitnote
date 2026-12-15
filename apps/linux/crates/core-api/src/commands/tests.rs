@@ -57,6 +57,22 @@ fn empty_params_encode_as_empty_objects() {
         params_json::<SessionNotesRepoId>(&SessionNotesRepoIdParams {}),
         empty
     );
+    assert_eq!(
+        params_json::<SessionRemoveLocalData>(&SessionRemoveLocalDataParams {}),
+        empty
+    );
+    assert_eq!(
+        params_json::<DataDeletionForm>(&DataDeletionFormParams {}),
+        empty
+    );
+    assert_eq!(
+        params_json::<DataDeletionContinue>(&DataDeletionContinueParams {}),
+        empty
+    );
+    assert_eq!(
+        params_json::<DataDeletionCancel>(&DataDeletionCancelParams {}),
+        empty
+    );
     assert_eq!(params_json::<TreeGet>(&TreeGetParams {}), empty);
     assert_eq!(params_json::<SyncRefresh>(&SyncRefreshParams {}), empty);
     assert_eq!(params_json::<DeviceName>(&DeviceNameParams {}), empty);
@@ -87,6 +103,11 @@ fn every_command_has_a_distinct_name() {
         SessionResume::NAME,
         SessionLogout::NAME,
         SessionNotesRepoId::NAME,
+        SessionRemoveLocalData::NAME,
+        DataDeletionForm::NAME,
+        DataDeletionStart::NAME,
+        DataDeletionContinue::NAME,
+        DataDeletionCancel::NAME,
         TreeGet::NAME,
         NoteOpen::NAME,
         SyncRefresh::NAME,
@@ -288,13 +309,15 @@ fn providers_and_repository_results() {
         r#"{"providers":[{"id":"github","name":"GitHub",
         "capabilities":{"atomicCommits":"native","historyRemoval":true,"blobPreUpload":true,
         "observedRateLimit":true,"sharing":{"maxImages":20,"needsExtraTokenPermissions":true},
-        "repositoryLink":true},
+        "repositoryLink":true,
+        "dataDeletion":{"by":"user","shareNoun":"secret gists","repositoryDeleteHint":"open Settings"}},
         "loginMethod":{"kind":"access-token-and-repository","accessTokenHint":"hint",
         "accessTokenCreationUrl":"https://a.test/token","repositoryCreationUrl":"https://a.test/new"}},
         {"id":"native","name":"Native storage",
         "capabilities":{"atomicCommits":"afterSetup","historyRemoval":false,"blobPreUpload":false,
         "observedRateLimit":true,"sharing":{"maxImages":9,"needsExtraTokenPermissions":false},
-        "repositoryLink":false},
+        "repositoryLink":false,
+        "dataDeletion":{"by":"app"}},
         "loginMethod":{"kind":"notes-repo-id"}}]}"#,
     );
     assert_eq!(providers.providers.len(), 2);
@@ -307,6 +330,13 @@ fn providers_and_repository_results() {
     assert_eq!(github.capabilities.sharing.max_images, 20);
     assert!(github.capabilities.sharing.needs_extra_token_permissions);
     assert!(github.capabilities.repository_link);
+    assert_eq!(
+        github.capabilities.data_deletion,
+        DataDeletion::User {
+            share_noun: "secret gists".into(),
+            repository_delete_hint: "open Settings".into(),
+        }
+    );
     let login = github
         .access_token_login()
         .expect("github signs in with an access token");
@@ -319,6 +349,7 @@ fn providers_and_repository_results() {
         notes_repo_id.capabilities.atomic_commits,
         AtomicCommits::AfterSetup
     );
+    assert_eq!(notes_repo_id.capabilities.data_deletion, DataDeletion::App);
     assert_eq!(notes_repo_id.id, ProviderId::Native);
     assert_eq!(notes_repo_id.login_method, LoginMethodView::NotesRepoId);
     assert!(notes_repo_id.access_token_login().is_none());
@@ -481,6 +512,20 @@ fn session_results() {
         decode::<SessionNotesRepoId>(r#"{"notesRepoId":null}"#).notes_repo_id,
         None
     );
+    decode::<SessionRemoveLocalData>("{}");
+}
+
+#[test]
+fn data_deletion_capability_is_tagged_by_who_deletes() {
+    assert_eq!(round_trip(&DataDeletion::App), json!({"by":"app"}));
+    assert_eq!(
+        round_trip(&DataDeletion::User {
+            share_noun: "snippets".into(),
+            repository_delete_hint: "open Settings".into(),
+        }),
+        json!({"by":"user","shareNoun":"snippets","repositoryDeleteHint":"open Settings"})
+    );
+    assert!(serde_json::from_value::<DataDeletion>(json!({"by":"user"})).is_err());
 }
 
 #[test]
@@ -681,8 +726,8 @@ fn tree_nodes_round_trip() {
     assert_eq!(encoded["children"][0]["kind"], "note");
 }
 
-const SETTINGS_VIEW: &str = r#"{"values":{"colorMode":"system","accentColor":"system","noteFont":"sans","newNotePlacement":"top","newFolderPlacement":"bottom","typeToStart":true},"scopes":{"colorMode":"synced","accentColor":"device","noteFont":"synced","typeToStart":"device"},"deviceName":"","automaticDeviceName":"Laptop","reopenLastView":true,"canExport":true,"canImport":true,"canChangePassphrase":false}"#;
-const SETTINGS_VIEW_WITH_VIM: &str = r#"{"values":{"colorMode":"dark","accentColor":"blue","noteFont":"mono","newNotePlacement":"bottom","newFolderPlacement":"top","typeToStart":false,"vimMode":true},"scopes":{"colorMode":"synced","accentColor":"device","noteFont":"synced","typeToStart":"device"},"deviceName":"Desk","automaticDeviceName":"Laptop","reopenLastView":false,"canExport":false,"canImport":false,"canChangePassphrase":true}"#;
+const SETTINGS_VIEW: &str = r#"{"values":{"colorMode":"system","accentColor":"system","noteFont":"sans","newNotePlacement":"top","newFolderPlacement":"bottom","typeToStart":true},"scopes":{"colorMode":"synced","accentColor":"device","noteFont":"synced","typeToStart":"device"},"deviceName":"","automaticDeviceName":"Laptop","reopenLastView":true,"canExport":true,"canImport":true,"canChangePassphrase":false,"canDeleteAllData":false}"#;
+const SETTINGS_VIEW_WITH_VIM: &str = r#"{"values":{"colorMode":"dark","accentColor":"blue","noteFont":"mono","newNotePlacement":"bottom","newFolderPlacement":"top","typeToStart":false,"vimMode":true},"scopes":{"colorMode":"synced","accentColor":"device","noteFont":"synced","typeToStart":"device"},"deviceName":"Desk","automaticDeviceName":"Laptop","reopenLastView":false,"canExport":false,"canImport":false,"canChangePassphrase":true,"canDeleteAllData":true}"#;
 const SAVE_VIEW: &str =
     r#"{"state":"failed","label":"Not saved","detail":"Settings not saved","canRetry":true}"#;
 const CHOICE: &str = r#"{"label":"Mode","options":[{"id":"a","label":"A","description":null},{"id":"b","label":"B","description":"d"}]}"#;
@@ -694,7 +739,7 @@ fn settings_copy_json(vim: bool) -> String {
         ""
     };
     format!(
-        r##"{{"title":"Settings","intro":"i","sections":{{"appearance":"a","editor":"e","notes":"n","thisDevice":"t","dataSecurity":"d"}},"scopeLabels":{{"synced":"All devices","device":"This device"}},"colorMode":{CHOICE},"accentColor":{{"label":"Accent","options":[{{"id":"system","label":"System","light":null,"dark":null}},{{"id":"blue","label":"Blue","light":"#0000ff","dark":"#8888ff"}}]}},"noteFont":{{"label":"Font","options":[{{"id":"sans","label":"Sans","description":null}}],"previewHeading":"h","previewBody":"b","previewCode":"c"}},"editorUnavailable":"u","typeToStart":{{"label":"Type to start","hint":"th"}},{vim}"newNotePlacement":{CHOICE},"newFolderPlacement":{CHOICE},"deviceName":{{"label":"l","hint":"h","maxLength":40}},"reopenLastView":{{"label":"r"}},"data":{{"exportLabel":"1","exportingLabel":"2","exportShareLabel":"3","exportFilesLabel":"4","exportFailed":"5","importLabel":"6","importingLabel":"7","changePassphraseLabel":"8","notesRepoIdLabel":"9","notesRepoIdCopyLabel":"10","notesRepoIdCopied":"11","notesRepoIdHint":"12"}},"retryLabel":"Retry"}}"##
+        r##"{{"title":"Settings","intro":"i","sections":{{"appearance":"a","editor":"e","notes":"n","thisDevice":"t","dataSecurity":"d"}},"scopeLabels":{{"synced":"All devices","device":"This device"}},"colorMode":{CHOICE},"accentColor":{{"label":"Accent","options":[{{"id":"system","label":"System","light":null,"dark":null}},{{"id":"blue","label":"Blue","light":"#0000ff","dark":"#8888ff"}}]}},"noteFont":{{"label":"Font","options":[{{"id":"sans","label":"Sans","description":null}}],"previewHeading":"h","previewBody":"b","previewCode":"c"}},"editorUnavailable":"u","typeToStart":{{"label":"Type to start","hint":"th"}},{vim}"newNotePlacement":{CHOICE},"newFolderPlacement":{CHOICE},"deviceName":{{"label":"l","hint":"h","maxLength":40}},"reopenLastView":{{"label":"r"}},"data":{{"exportLabel":"1","exportingLabel":"2","exportShareLabel":"3","exportFilesLabel":"4","exportFailed":"5","importLabel":"6","importingLabel":"7","changePassphraseLabel":"8","notesRepoIdLabel":"9","notesRepoIdCopyLabel":"10","notesRepoIdCopied":"11","notesRepoIdHint":"12","deleteAllDataLabel":"13"}},"retryLabel":"Retry"}}"##
     )
 }
 
@@ -723,6 +768,7 @@ fn settings_open_result_without_vim_mode() {
     assert_eq!(value.copy.data.notes_repo_id_copy_label, "10");
     assert_eq!(value.copy.data.notes_repo_id_copied, "11");
     assert_eq!(value.copy.data.notes_repo_id_hint, "12");
+    assert_eq!(value.copy.data.delete_all_data_label, "13");
     assert_eq!(value.copy.type_to_start.hint, "th");
     assert_eq!(value.copy.vim_mode, None);
     assert_eq!(value.view.values.vim_mode, None);
@@ -731,6 +777,7 @@ fn settings_open_result_without_vim_mode() {
     assert!(value.view.values.type_to_start);
     assert_eq!(value.view.automatic_device_name, "Laptop");
     assert!(!value.view.can_change_passphrase);
+    assert!(!value.view.can_delete_all_data);
     assert_eq!(value.save.state, SettingsSaveState::Failed);
     assert!(value.save.can_retry);
 

@@ -18,7 +18,10 @@ use commitnote_core_api::shapes::TreeNode;
 use gtk4::{self as gtk, gdk, gio, glib};
 use libadwaita as adw;
 
-use crate::flows::{PASSPHRASE, ensure, launch_and_log_in, log_in, wait_tree};
+use crate::flows::{
+    PASSPHRASE, SEEDED_NOTES_REPO_ID, ensure, launch_and_log_in, log_in, open_seeded_notes_repo,
+    submit_open_notes_repo, wait_tree,
+};
 use crate::p2::{
     EDITOR, answer, fail_commits, focus_within, submit_title, tree_notes, type_at_end, wait_draft,
     wait_for_font,
@@ -69,6 +72,18 @@ pub const CASES: &[Case] = &[
     (
         "p5-change-passphrase-screenshots",
         change_passphrase_screenshots,
+    ),
+    ("p5-delete-all-data-order", delete_all_data_order),
+    ("p5-delete-all-data-message", delete_all_data_message),
+    ("p5-delete-all-data-log-out", delete_all_data_log_out),
+    (
+        "p5-delete-all-data-wrong-passphrase",
+        delete_all_data_wrong_passphrase,
+    ),
+    ("p5-delete-all-data", delete_all_data),
+    (
+        "p5-delete-all-data-screenshots",
+        delete_all_data_screenshots,
     ),
     ("p5-print-loads", print_loads),
     ("p5-print-dialog", print_dialog),
@@ -827,13 +842,13 @@ fn button_label(h: &Harness, name: &str) -> Result<String, String> {
         .ok_or_else(|| format!("{name} has no label"))
 }
 
-fn zip_target(h: &Harness) -> Result<(PathBuf, gio::File), String> {
+pub(crate) fn zip_target(h: &Harness) -> Result<(PathBuf, gio::File), String> {
     let path = files_dir(h)?.join("export.zip");
     let file = gio::File::for_path(&path);
     Ok((path, file))
 }
 
-fn ensure_zip(path: &std::path::Path) -> Result<(), String> {
+pub(crate) fn ensure_zip(path: &std::path::Path) -> Result<(), String> {
     let bytes =
         std::fs::read(path).map_err(|error| format!("the export was not written: {error}"))?;
     ensure(bytes.starts_with(ZIP_SIGNATURE), || {
@@ -1589,6 +1604,220 @@ fn change_passphrase_screenshots(h: &mut Harness) -> Result<(), String> {
         h.show_variant(width, theme)?;
         repeat.set_position(-1);
         h.capture_variant("change-passphrase", width, theme)?;
+    }
+    Ok(())
+}
+
+const DELETE_ALL_DATA_ROW: &str = "settings-delete-all-data";
+const DELETE_ALL_DATA_DIALOG: &str = "delete-all-data-dialog";
+const DELETE_ALL_DATA_EXPORT: &str = "delete-all-data-export";
+const DELETE_ALL_DATA_PASSPHRASE: &str = "delete-all-data-passphrase";
+const DELETE_ALL_DATA_CONFIRM: &str = "delete-all-data-confirm";
+const DELETE_ALL_DATA_CANCEL: &str = "delete-all-data-cancel";
+const DELETE_ALL_DATA_CLOSE: &str = "delete-all-data-close";
+const DELETE_ALL_DATA_LOG_OUT: &str = "delete-all-data-log-out";
+const DELETE_ALL_DATA_ERROR: &str = "delete-all-data-error";
+const NOTES_REPO_ID_ROW: &str = "preferences-notes-repo-id-row";
+const LOGIN_NOTICE: &str = "login-notice-label";
+const DELETED_NOTICE: &str =
+    "Your notes repo and its shared links were deleted, and removed from this device.";
+
+fn launch_native_notes(h: &Harness) -> Result<Rc<SettingsCopy>, String> {
+    h.launch()?;
+    open_seeded_notes_repo(h, false)?;
+    let model = h.model()?;
+    h.wait("the settings and the Preferences action", || {
+        model.settings_view().is_some() && preferences_enabled(h)
+    })?;
+    model
+        .settings_copy()
+        .ok_or_else(|| "the settings copy did not load".to_owned())
+}
+
+fn delete_all_data_enabled(h: &Harness) -> bool {
+    h.window()
+        .ok()
+        .and_then(|window| window.lookup_action("delete-all-data"))
+        .is_some_and(|action| action.is_enabled())
+}
+
+/// The data and security rows in the order they appear in the open Preferences.
+fn data_rows(h: &Harness) -> Result<Vec<String>, String> {
+    let dialog = h.widget(DIALOG)?;
+    let known = [
+        EXPORT_ROW,
+        IMPORT_ROW,
+        NOTES_REPO_ID_ROW,
+        CHANGE_PASSPHRASE_ROW,
+        DELETE_ALL_DATA_ROW,
+    ];
+    Ok(descendants(&dialog)
+        .into_iter()
+        .map(|widget| widget.widget_name().to_string())
+        .filter(|name| known.contains(&name.as_str()))
+        .collect())
+}
+
+fn open_delete_all_data(h: &Harness) -> Result<adw::Dialog, String> {
+    h.wait("the Delete all data action", || delete_all_data_enabled(h))?;
+    h.activate_row(DELETE_ALL_DATA_ROW)?;
+    h.wait_shown(DELETE_ALL_DATA_DIALOG)?;
+    h.widget_as::<adw::Dialog>(DELETE_ALL_DATA_DIALOG)
+}
+
+fn wait_delete_all_data_closed(h: &Harness) -> Result<(), String> {
+    let model = h.model()?;
+    h.wait("the Delete all data dialog to close", || {
+        !h.shown(DELETE_ALL_DATA_DIALOG) && model.data_deletion().is_none()
+    })
+}
+
+fn delete_all_data_order(h: &mut Harness) -> Result<(), String> {
+    let copy = launch_native_notes(h)?;
+    open_preferences(h)?;
+    h.wait_shown(NOTES_REPO_ID_ROW)?;
+    let rows = data_rows(h)?;
+    ensure(
+        rows == [
+            EXPORT_ROW,
+            IMPORT_ROW,
+            NOTES_REPO_ID_ROW,
+            CHANGE_PASSPHRASE_ROW,
+            DELETE_ALL_DATA_ROW,
+        ],
+        || format!("the data rows are {rows:?}"),
+    )?;
+    let row = h.widget_as::<adw::ButtonRow>(DELETE_ALL_DATA_ROW)?;
+    ensure(row.has_css_class("destructive-action"), || {
+        "the Delete all data row is not destructive".to_owned()
+    })?;
+    ensure(
+        row_title(h, DELETE_ALL_DATA_ROW)? == copy.data.delete_all_data_label,
+        || "the row does not show the core's label".to_owned(),
+    )
+}
+
+fn delete_all_data_message(h: &mut Harness) -> Result<(), String> {
+    launch_notes(h)?;
+    open_preferences(h)?;
+    let rows = data_rows(h)?;
+    ensure(
+        rows == [
+            EXPORT_ROW,
+            IMPORT_ROW,
+            CHANGE_PASSPHRASE_ROW,
+            DELETE_ALL_DATA_ROW,
+        ],
+        || format!("the data rows are {rows:?}"),
+    )?;
+
+    open_delete_all_data(h)?;
+    h.wait_shown(DELETE_ALL_DATA_CLOSE)?;
+    ensure(
+        h.shown(DELETE_ALL_DATA_CLOSE)
+            && h.shown(DELETE_ALL_DATA_LOG_OUT)
+            && !h.shown(DELETE_ALL_DATA_PASSPHRASE)
+            && !h.shown(DELETE_ALL_DATA_CONFIRM),
+        || "the message dialog does not hold just Close and Log out".to_owned(),
+    )?;
+    ensure(!delete_all_data_enabled(h), || {
+        "Delete all data can be opened twice".to_owned()
+    })?;
+    for &(width, theme) in WIDE_LIGHT {
+        h.show_variant(width, theme)?;
+        h.capture_variant("delete-all-data-message", width, theme)?;
+    }
+    h.click(DELETE_ALL_DATA_CLOSE)?;
+    wait_delete_all_data_closed(h)?;
+    ensure(h.shown(DIALOG) && h.route()? == Route::Notes, || {
+        "closing the message left Preferences".to_owned()
+    })?;
+    h.wait("the Delete all data action", || delete_all_data_enabled(h))
+}
+
+fn delete_all_data_log_out(h: &mut Harness) -> Result<(), String> {
+    launch_notes(h)?;
+    open_preferences(h)?;
+    open_delete_all_data(h)?;
+    h.wait_shown(DELETE_ALL_DATA_LOG_OUT)?;
+    h.click(DELETE_ALL_DATA_LOG_OUT)?;
+    h.wait_page("token")?;
+    wait_delete_all_data_closed(h)?;
+    ensure(!h.shown(LOGIN_NOTICE), || {
+        "logging out left a notice on the login page".to_owned()
+    })
+}
+
+fn delete_all_data_wrong_passphrase(h: &mut Harness) -> Result<(), String> {
+    launch_native_notes(h)?;
+    open_preferences(h)?;
+    open_delete_all_data(h)?;
+    h.wait_shown(DELETE_ALL_DATA_PASSPHRASE)?;
+    let entry = h.widget(DELETE_ALL_DATA_PASSPHRASE)?;
+    h.wait("the focus in the passphrase", || focus_within(h, &entry))?;
+    ensure(
+        h.shown(DELETE_ALL_DATA_EXPORT) && !h.widget(DELETE_ALL_DATA_CONFIRM)?.is_sensitive(),
+        || "the confirmation is enabled without a passphrase or has no export".to_owned(),
+    )?;
+
+    type_passphrase(h, DELETE_ALL_DATA_PASSPHRASE, "not the passphrase")?;
+    ensure(h.widget(DELETE_ALL_DATA_CONFIRM)?.is_sensitive(), || {
+        "the confirmation stays disabled with a passphrase".to_owned()
+    })?;
+    h.type_keys("\n")?;
+    h.wait("the error and the emptied passphrase", || {
+        h.shown(DELETE_ALL_DATA_ERROR)
+            && h.label(DELETE_ALL_DATA_ERROR)
+                .is_ok_and(|error| !error.is_empty())
+            && h.text(DELETE_ALL_DATA_PASSPHRASE)
+                .is_ok_and(|text| text.is_empty())
+            && focus_within(h, &entry)
+    })?;
+    ensure(h.route()? == Route::Notes, || {
+        "a wrong passphrase left the notes".to_owned()
+    })?;
+
+    h.click(DELETE_ALL_DATA_CANCEL)?;
+    wait_delete_all_data_closed(h)?;
+    ensure(h.shown(DIALOG) && h.route()? == Route::Notes, || {
+        "cancelling left Preferences".to_owned()
+    })
+}
+
+fn delete_all_data(h: &mut Harness) -> Result<(), String> {
+    launch_native_notes(h)?;
+    open_preferences(h)?;
+    open_delete_all_data(h)?;
+    type_passphrase(h, DELETE_ALL_DATA_PASSPHRASE, PASSPHRASE)?;
+    h.click(DELETE_ALL_DATA_CONFIRM)?;
+    h.wait_page("token")?;
+    wait_delete_all_data_closed(h)?;
+    h.wait("the notice on the login page", || h.shown(LOGIN_NOTICE))?;
+    ensure(h.label(LOGIN_NOTICE)? == DELETED_NOTICE, || {
+        "the login page does not show the deletion notice".to_owned()
+    })?;
+    ensure(!h.shown(DIALOG), || {
+        "Preferences stayed open after the deletion".to_owned()
+    })?;
+    ensure(!h.shown("login-error-label"), || {
+        "the deletion notice is shown as an error".to_owned()
+    })?;
+
+    submit_open_notes_repo(h, SEEDED_NOTES_REPO_ID, "not the passphrase", false)?;
+    h.wait("the notice to go once a login starts", || {
+        !h.shown(LOGIN_NOTICE)
+    })
+}
+
+fn delete_all_data_screenshots(h: &mut Harness) -> Result<(), String> {
+    launch_native_notes(h)?;
+    open_note_at(h, WELCOME)?;
+    open_preferences(h)?;
+    open_delete_all_data(h)?;
+    h.wait_shown(DELETE_ALL_DATA_PASSPHRASE)?;
+    for &(width, theme) in WIDE_LIGHT {
+        h.show_variant(width, theme)?;
+        h.capture_variant("delete-all-data", width, theme)?;
     }
     Ok(())
 }

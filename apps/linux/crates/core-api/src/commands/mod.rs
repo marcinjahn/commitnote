@@ -3,6 +3,7 @@ use serde::de::DeserializeOwned;
 
 mod app;
 mod data;
+mod data_deletion;
 mod details;
 mod editing;
 mod history;
@@ -20,6 +21,7 @@ mod structure;
 
 pub use app::*;
 pub use data::*;
+pub use data_deletion::*;
 pub use details::*;
 pub use editing::*;
 pub use history::*;

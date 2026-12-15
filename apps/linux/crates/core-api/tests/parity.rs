@@ -55,6 +55,11 @@ fn typed_commands_are_declared_in_typescript() {
         SessionResume::NAME,
         SessionLogout::NAME,
         SessionNotesRepoId::NAME,
+        SessionRemoveLocalData::NAME,
+        DataDeletionForm::NAME,
+        DataDeletionStart::NAME,
+        DataDeletionContinue::NAME,
+        DataDeletionCancel::NAME,
         TreeGet::NAME,
         NoteOpen::NAME,
         SyncRefresh::NAME,
@@ -173,6 +178,7 @@ fn fake_names_and_typed_fake_commands_match_typescript() {
         FakeHttpRequest::NAME,
         FakeSaveNote::NAME,
         FakeImportArchive::NAME,
+        FakeDeleteNotesRepo::NAME,
     ] {
         assert!(names.iter().any(|d| d == name), "{name}");
     }

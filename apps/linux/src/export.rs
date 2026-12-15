@@ -7,19 +7,20 @@ use crate::model::{AppModel, UserError};
 const SAVE_TITLE: &str = "Export Notes";
 
 /// Exports the notes and saves the zip where the user chooses; a cancelled dialog writes
-/// nothing and is not an error. Does nothing while another export runs.
+/// nothing and is not an error. Does nothing while another export runs. Resolves the core's
+/// notice when the saved archive left notes out.
 pub async fn export_notes(
     model: &AppModel,
     parent: Option<&gtk::Window>,
     include_images: bool,
-) -> Result<(), UserError> {
+) -> Result<Option<String>, UserError> {
     let Some(_running) = model.begin_export() else {
-        return Ok(());
+        return Ok(None);
     };
     model.flush_edits().await;
     let exported = model.export_notes(include_images).await?;
     let Some(file) = file_dialogs::save_file(parent, SAVE_TITLE, &exported.file_name).await else {
-        return Ok(());
+        return Ok(None);
     };
     write(&file, exported.bytes).await.map_err(|error| {
         glib::g_warning!(
@@ -28,7 +29,8 @@ pub async fn export_notes(
             error.kind::<gio::IOErrorEnum>()
         );
         write_failure(model)
-    })
+    })?;
+    Ok(exported.notice)
 }
 
 async fn write(file: &gio::File, bytes: Vec<u8>) -> Result<(), glib::Error> {

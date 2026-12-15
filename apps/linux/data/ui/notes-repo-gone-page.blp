@@ -1,0 +1,52 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $CommitnoteNotesRepoGonePage: Adw.NavigationPage {
+  title: "Notes Repo";
+  tag: "notes-repo-gone";
+  can-pop: false;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.StatusPage status_page {
+      icon-name: "dialog-warning-symbolic";
+
+      child: Gtk.Box {
+        orientation: vertical;
+        spacing: 12;
+        halign: center;
+
+        Gtk.Button export_button {
+          name: "notes-repo-gone-export";
+          visible: false;
+          halign: center;
+          css-classes: ["pill"];
+        }
+
+        Gtk.Button remove_button {
+          name: "notes-repo-gone-remove";
+          halign: center;
+          css-classes: ["suggested-action", "pill"];
+        }
+
+        Gtk.Label notice_label {
+          name: "notes-repo-gone-notice";
+          visible: false;
+          wrap: true;
+          justify: center;
+          accessible-role: status;
+        }
+
+        Gtk.Label error_label {
+          visible: false;
+          wrap: true;
+          justify: center;
+          css-classes: ["error"];
+          accessible-role: alert;
+        }
+      };
+    };
+  };
+}

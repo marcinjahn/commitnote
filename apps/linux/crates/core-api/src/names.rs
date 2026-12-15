@@ -1,4 +1,4 @@
-pub const NATIVE_CORE_API_VERSION: u32 = 16;
+pub const NATIVE_CORE_API_VERSION: u32 = 17;
 pub const NATIVE_CORE_MARKER: &str = "commitnote-native-core";
 
 pub const CORE_COMMAND_NAMES: &[&str] = &[
@@ -14,6 +14,11 @@ pub const CORE_COMMAND_NAMES: &[&str] = &[
     "session.resume",
     "session.logout",
     "session.notesRepoId",
+    "session.removeLocalData",
+    "dataDeletion.form",
+    "dataDeletion.start",
+    "dataDeletion.continue",
+    "dataDeletion.cancel",
     "tree.get",
     "note.open",
     "sync.refresh",
@@ -109,6 +114,7 @@ pub const CORE_EVENT_NAMES: &[&str] = &[
     "noticeCleared",
     "keyChanged",
     "sessionEnded",
+    "notesRepoGone",
     "historyChanged",
     "sharesChanged",
     "settingsChanged",
@@ -138,4 +144,5 @@ pub const FAKE_CORE_COMMAND_NAMES: &[&str] = &[
     "fake.hasCachedTree",
     "fake.processImage",
     "fake.importArchive",
+    "fake.deleteNotesRepo",
 ];

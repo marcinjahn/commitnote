@@ -1,5 +1,7 @@
 use adw::prelude::*;
+use commitnote::file_dialogs;
 use commitnote::model::Route;
+use commitnote_core_api::Secret;
 use gtk4 as gtk;
 use libadwaita as adw;
 
@@ -11,7 +13,7 @@ use crate::flows::{
 };
 use crate::p2::focus_within;
 use crate::p4::clipboard_text;
-use crate::p5::{close_preferences, open_preferences};
+use crate::p5::{close_preferences, ensure_zip, open_preferences, zip_target};
 use crate::support::{
     ALL_VARIANTS, Case, Harness, NARROW_VARIANTS, Theme, WIDE_VARIANTS, Width, descendants,
 };
@@ -25,6 +27,8 @@ pub const CASES: &[Case] = &[
     ("read_note", read_note),
     ("narrow_navigation", narrow_navigation),
     ("key_changed", key_changed),
+    ("notes_repo_gone", notes_repo_gone),
+    ("local_data_removed", local_data_removed),
     (
         "native_storage_create_and_open",
         native_storage_create_and_open,
@@ -295,6 +299,123 @@ fn key_changed(h: &mut Harness) -> Result<(), String> {
 
     h.click("key-changed-log-in-again-button")?;
     h.wait_page("token")
+}
+
+fn vanish_notes_repo(h: &Harness) -> Result<(), String> {
+    let model = h.model()?;
+    h.run(
+        "the notes repo to vanish",
+        model.testing_send(
+            "fake.deleteNotesRepo",
+            serde_json::json!({ "notesRepoId": SEEDED_NOTES_REPO_ID }),
+        ),
+    )?
+    .map_err(|error| error.message)?;
+    h.refresh_until("the vanished notes repo to be noticed", || {
+        h.route()
+            .is_ok_and(|route| matches!(route, Route::NotesRepoGone { .. }))
+    })?;
+    h.wait_page("notes-repo-gone")
+}
+
+fn notes_repo_gone(h: &mut Harness) -> Result<(), String> {
+    h.launch()?;
+    open_seeded_notes_repo(h, false)?;
+    vanish_notes_repo(h)?;
+    let view = h
+        .model()?
+        .notes_repo_gone()
+        .ok_or("the notes repo gone view is missing")?;
+    for (name, label) in [
+        ("notes-repo-gone-remove", &view.remove_label),
+        ("notes-repo-gone-export", &view.export_label),
+    ] {
+        let shown = h.widget_as::<gtk::Button>(name)?.label();
+        ensure(shown.as_deref() == Some(label.as_str()), || {
+            format!("{name} does not show the core's label")
+        })?;
+    }
+    h.session_screenshots("notes-repo-gone", ALL_VARIANTS)?;
+
+    let (path, file) = zip_target(h)?;
+    file_dialogs::testing_queue_save(file);
+    h.click("notes-repo-gone-export")?;
+    h.wait("the notice that notes were left out", || {
+        h.shown("notes-repo-gone-notice")
+    })?;
+    ensure_zip(&path)?;
+    let notice = h.widget_as::<gtk::Label>("notes-repo-gone-notice")?.text();
+    ensure(!notice.is_empty(), || "the notice is empty".to_owned())?;
+
+    h.click("notes-repo-gone-remove")?;
+    h.wait_page("token")?;
+    ensure(!h.shown("login-notice-label"), || {
+        "removing the local data left a login notice".to_owned()
+    })?;
+    open_seeded_notes_repo(h, false)
+}
+
+/// The compact form of the seeded notes repo ID, as the host's per-device keys spell it.
+const SEEDED_COMPACT_ID: &str = "7k3m9q2x5b8d4f6h1j0n3p5r7t9v";
+
+fn has_cached_blobs(h: &Harness) -> bool {
+    std::fs::read_dir(h.case_dir().join("cache/blobs"))
+        .is_ok_and(|mut entries| entries.next().is_some())
+}
+
+fn has_device_settings(h: &Harness) -> bool {
+    std::fs::read_to_string(h.case_dir().join("config/device-settings.json"))
+        .is_ok_and(|json| json.contains(SEEDED_COMPACT_ID))
+}
+
+fn open_with_local_data(h: &Harness) -> Result<(), String> {
+    open_seeded_notes_repo(h, true)?;
+    h.wait("the notes repo's local data", || {
+        has_cached_blobs(h) && has_device_settings(h)
+    })
+}
+
+/// The session ended: nothing of the notes repo is left on disk, and a new start does not
+/// resume it.
+fn ensure_local_data_gone(h: &Harness, how: &str) -> Result<(), String> {
+    h.wait_page("token")?;
+    h.wait(&format!("the local data to be gone after {how}"), || {
+        !has_cached_blobs(h) && !has_device_settings(h)
+    })?;
+    h.close();
+    h.launch()?;
+    h.wait_page("token")?;
+    ensure(
+        !h.routes_seen()
+            .iter()
+            .any(|route| matches!(route, Route::Notes)),
+        || format!("a session was resumed after {how}"),
+    )
+}
+
+fn local_data_removed(h: &mut Harness) -> Result<(), String> {
+    h.launch()?;
+    open_with_local_data(h)?;
+    h.window_action("log-out")?;
+    ensure_local_data_gone(h, "logging out")?;
+
+    open_with_local_data(h)?;
+    let model = h.model()?;
+    h.run("the data deletion form", {
+        let model = model.clone();
+        async move { model.open_data_deletion().await }
+    })?
+    .map_err(|error| error.message)?;
+    h.run("the data deletion", {
+        let model = model.clone();
+        async move { model.start_data_deletion(Secret::new(PASSPHRASE)).await }
+    })?;
+    ensure_local_data_gone(h, "deleting all data")?;
+
+    open_with_local_data(h)?;
+    vanish_notes_repo(h)?;
+    h.click("notes-repo-gone-remove")?;
+    ensure_local_data_gone(h, "removing it from the device")
 }
 
 fn error_text(h: &Harness, label: &str) -> Option<String> {

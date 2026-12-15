@@ -46,6 +46,15 @@ template $CommitnoteTokenPage: Adw.NavigationPage {
             }
           }
 
+          Gtk.Label notice_label {
+            name: "login-notice-label";
+            visible: false;
+            focusable: false;
+            wrap: true;
+            justify: center;
+            accessible-role: status;
+          }
+
           Adw.PreferencesGroup provider_group {
             Adw.ToggleGroup provider_toggle {
               name: "login-provider-toggle";

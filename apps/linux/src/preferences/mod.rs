@@ -2,7 +2,9 @@ mod appearance;
 mod binding;
 mod change_passphrase;
 mod data;
+mod delete_all_data;
 mod device;
+mod dialog_parts;
 mod editor;
 mod notes;
 mod rows;
@@ -29,6 +31,7 @@ use crate::model::{AppModel, Route};
 use crate::window::host_dialog_toasts;
 
 pub use self::change_passphrase::present as present_change_passphrase;
+pub use self::delete_all_data::present as present_delete_all_data;
 
 const NARROW_WIDTH_SP: f64 = 500.0;
 

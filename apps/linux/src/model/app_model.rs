@@ -19,9 +19,10 @@ use commitnote_core_api::commands::{
     NameCommitOutcome, NoteDraft, NoteDraftOutcome, NoteEdit, NoteEditParams, NoteOpen,
     NoteOpenParams, NoteRename, NoteRenameParams, NoticeIdParams, NoticesDismiss, NoticesPerform,
     PassphraseParams, PassphraseStrengthCheck, PassphraseStrengthParams, ProvidersList,
-    ProvidersListParams, SessionLogout, SessionLogoutParams, SessionLogoutResult, SessionResume,
-    SessionResumeParams, SessionResumeResult, SyncFlush, SyncFlushParams, SyncRefresh,
-    SyncRefreshParams, SyncRetry, SyncRetryParams, TreeGet, TreeGetParams, TreeGetResult,
+    ProvidersListParams, SessionLogout, SessionLogoutParams, SessionLogoutResult,
+    SessionRemoveLocalData, SessionRemoveLocalDataParams, SessionResume, SessionResumeParams,
+    SessionResumeResult, SyncFlush, SyncFlushParams, SyncRefresh, SyncRefreshParams, SyncRetry,
+    SyncRetryParams, TreeGet, TreeGetParams, TreeGetResult,
 };
 use commitnote_core_api::events::{
     NoteChanged, Notice, SharesChanged, SyncStateChanged, TreeChanged,
@@ -45,6 +46,7 @@ use super::editor_settings::EditorSettings;
 use crate::fonts::NoteFont;
 
 mod data;
+mod data_deletion;
 mod file_input;
 mod history;
 mod images;
@@ -59,6 +61,7 @@ mod shares;
 mod visit;
 
 pub use data::{DropSetup, ExportGuard, ExportedFile, ImportSetup};
+pub use data_deletion::{DataDeletionStage, DataDeletionState};
 pub use history::RestoreResult;
 pub use images::{ImageInput, ImageState, LoadedImage};
 pub use last_view::NoteDetails;
@@ -113,6 +116,14 @@ pub struct KeyChangedView {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotesRepoGoneView {
+    pub title: String,
+    pub message: String,
+    pub export_label: String,
+    pub remove_label: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LogOutResult {
     LoggedOut,
     Unsaved { message: String },
@@ -146,6 +157,9 @@ pub enum Route {
     Notes,
     KeyChanged {
         view: KeyChangedView,
+    },
+    NotesRepoGone {
+        view: NotesRepoGoneView,
     },
 }
 
@@ -308,6 +322,7 @@ struct State {
     repository_url: Option<String>,
     repository: Option<RepositoryView>,
     token_page_error: Option<String>,
+    login_notice: Option<String>,
     loading_message: Option<String>,
     tree: Option<Vec<TreeNode>>,
     tag_options: Vec<TagOptionView>,
@@ -342,9 +357,11 @@ struct State {
     note_update_serial: u64,
     sync: Option<SyncStateChanged>,
     key_changed: Option<KeyChangedView>,
+    notes_repo_gone: Option<NotesRepoGoneView>,
     settings: settings::SettingsState,
     import: data::ImportState,
     passphrase: Option<passphrase::PassphraseChangeState>,
+    data_deletion: Option<data_deletion::DataDeletionState>,
     appearance: Appearance,
     editor_settings: EditorSettings,
     visible: bool,
@@ -403,6 +420,7 @@ mod imp {
                     Signal::builder("import-changed").build(),
                     Signal::builder("export-changed").build(),
                     Signal::builder("passphrase-change-changed").build(),
+                    Signal::builder("data-deletion-changed").build(),
                     Signal::builder("import-expand")
                         .param_types([glib::StrV::static_type()])
                         .build(),
@@ -527,6 +545,15 @@ impl AppModel {
 
     pub fn token_page_error(&self) -> Option<String> {
         self.state_mut().token_page_error.take()
+    }
+
+    /// What the login page says about how the last session ended, until a login starts.
+    pub fn login_notice(&self) -> Option<String> {
+        self.state().login_notice.clone()
+    }
+
+    pub fn clear_login_notice(&self) {
+        self.state_mut().login_notice = None;
     }
 
     pub fn keyring_available(&self) -> bool {
@@ -667,6 +694,10 @@ impl AppModel {
 
     pub fn key_changed(&self) -> Option<KeyChangedView> {
         self.state().key_changed.clone()
+    }
+
+    pub fn notes_repo_gone(&self) -> Option<NotesRepoGoneView> {
+        self.state().notes_repo_gone.clone()
     }
 
     pub fn appearance(&self) -> Appearance {
@@ -1538,13 +1569,13 @@ impl AppModel {
     }
 
     fn begin_session(&self) {
-        let key_changed = {
+        let stopped = {
             let mut state = self.state_mut();
             state.session_active = true;
-            state.awaiting_tree = state.key_changed.is_none();
+            state.awaiting_tree = state.key_changed.is_none() && state.notes_repo_gone.is_none();
             !state.awaiting_tree
         };
-        if !key_changed {
+        if !stopped {
             self.set_route(Route::Loading { failure: None });
         }
         let model = self.clone();
@@ -1898,6 +1929,14 @@ impl AppModel {
         )
     }
 
+    /// Removes everything this device keeps for the notes repo and ends the session.
+    pub async fn remove_from_device(&self) -> Result<(), UserError> {
+        logout_result(
+            self.request::<SessionRemoveLocalData>(SessionRemoveLocalDataParams {})
+                .await,
+        )
+    }
+
     fn listed_repository(&self, url: &str) -> RepositoryView {
         let state = self.state();
         let listed = state.repositories.iter().find(|choice| choice.url == url);
@@ -1973,7 +2012,18 @@ impl AppModel {
                 }
                 self.set_route(Route::KeyChanged { view });
             }
-            CoreEvent::SessionEnded { .. } => self.session_ended(),
+            CoreEvent::NotesRepoGone {
+                title,
+                message,
+                export_label,
+                remove_label,
+            } => self.notes_repo_gone_reported(NotesRepoGoneView {
+                title,
+                message,
+                export_label,
+                remove_label,
+            }),
+            CoreEvent::SessionEnded { notice, .. } => self.session_ended(notice),
             CoreEvent::SettingsChanged { view } => self.apply_settings_view(view),
             CoreEvent::SettingsSaveChanged { save } => self.settings_save_changed(save),
             CoreEvent::NoteContentChangedRemotely(changed) => self.show_toast(&changed.message),
@@ -1986,6 +2036,19 @@ impl AppModel {
             CoreEvent::LaunchAction { action } => self.launch_action_received(action),
             CoreEvent::Other { .. } => {}
         }
+    }
+
+    fn notes_repo_gone_reported(&self, view: NotesRepoGoneView) {
+        let deletion_ended = {
+            let mut state = self.state_mut();
+            state.notes_repo_gone = Some(view.clone());
+            state.awaiting_tree = false;
+            state.data_deletion.take().is_some()
+        };
+        if deletion_ended {
+            self.emit_data_deletion_cleared();
+        }
+        self.set_route(Route::NotesRepoGone { view });
     }
 
     fn tree_changed(&self, changed: TreeChanged) {
@@ -2120,7 +2183,7 @@ impl AppModel {
         );
     }
 
-    fn session_ended(&self) {
+    fn session_ended(&self, notice: Option<String>) {
         let Some(client) = self.client() else {
             return;
         };
@@ -2130,6 +2193,7 @@ impl AppModel {
         let settings_ended = self.state().settings.is_loaded();
         let import_ended = self.state().import.is_active();
         let passphrase_ended = self.state().passphrase.is_some();
+        let data_deletion_ended = self.state().data_deletion.is_some();
         let last_view = self.end_last_view();
         {
             let mut state = self.state_mut();
@@ -2155,6 +2219,7 @@ impl AppModel {
                 image_cache: previous.image_cache.next_generation(),
                 last_view,
                 launch: previous.launch,
+                login_notice: notice,
                 ..State::default()
             };
         }
@@ -2180,6 +2245,9 @@ impl AppModel {
         }
         if passphrase_ended {
             self.emit_passphrase_change_cleared();
+        }
+        if data_deletion_ended {
+            self.emit_data_deletion_cleared();
         }
         self.bump_generation();
         self.imp().editor_lane.supersede();
@@ -2558,7 +2626,8 @@ fn unusable(repository: RepositoryView, error: CoreError) -> UnusableOutcome {
     }
 }
 
-fn logout_result(result: Result<SessionLogoutResult, RequestError>) -> Result<(), UserError> {
+/// A request that ends the session may be answered by the core stopping; that is success.
+fn logout_result<T>(result: Result<T, RequestError>) -> Result<(), UserError> {
     match result {
         Ok(_) | Err(RequestError::Stopped) => Ok(()),
         Err(error) => Err(error.into()),
@@ -2737,6 +2806,23 @@ mod tests {
                 .unlock(Secret::new(PASSPHRASE), false)
                 .await
                 .expect("the sample passphrase unlocks");
+            self.wait_until("the notes page", |model| model.route() == Route::Notes)
+                .await;
+        }
+
+        /// Opens the notes repo the fake Native storage seeds.
+        pub(super) async fn log_in_native(&self) {
+            self.wait_until("the token page", |model| model.route() == Route::Token)
+                .await;
+            self.model
+                .open_notes_repo(
+                    "native",
+                    SEEDED_NOTES_REPO_ID,
+                    Secret::new(PASSPHRASE),
+                    false,
+                )
+                .await
+                .expect("the seeded notes repo opens");
             self.wait_until("the notes page", |model| model.route() == Route::Notes)
                 .await;
         }
@@ -4147,6 +4233,42 @@ mod tests {
                 .await
                 .expect("logging out succeeds");
             session.log_in().await;
+        });
+    }
+
+    #[test]
+    fn a_vanished_notes_repo_routes_to_notes_repo_gone() {
+        run(|| async {
+            let session = Session::start(fake_bundle());
+            session.log_in_native().await;
+
+            session
+                .model
+                .testing_send(
+                    "fake.deleteNotesRepo",
+                    serde_json::json!({ "notesRepoId": SEEDED_NOTES_REPO_ID }),
+                )
+                .await
+                .expect("the fake core removes the notes repo");
+            let _ = session.model.refresh().await;
+            session
+                .wait_until("the notes repo gone page", |model| {
+                    matches!(model.route(), Route::NotesRepoGone { .. })
+                })
+                .await;
+            let view = session.model.notes_repo_gone().expect("the view is kept");
+            assert!(!view.remove_label.is_empty());
+
+            session
+                .model
+                .remove_from_device()
+                .await
+                .expect("removing the local data succeeds");
+            session
+                .wait_until("the token page", |model| model.route() == Route::Token)
+                .await;
+            assert!(session.model.notes_repo_gone().is_none());
+            assert_eq!(session.model.login_notice(), None);
         });
     }
 

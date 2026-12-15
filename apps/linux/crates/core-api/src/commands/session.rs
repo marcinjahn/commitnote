@@ -33,7 +33,11 @@ pub struct SessionLogoutResult {
     pub outcome: LogoutOutcome,
 }
 
-empty_shape!(SessionNotesRepoIdParams);
+empty_shape!(
+    SessionNotesRepoIdParams,
+    SessionRemoveLocalDataParams,
+    SessionRemoveLocalDataResult,
+);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -58,4 +62,10 @@ command!(
     "session.notesRepoId",
     SessionNotesRepoIdParams,
     SessionNotesRepoIdResult
+);
+command!(
+    SessionRemoveLocalData,
+    "session.removeLocalData",
+    SessionRemoveLocalDataParams,
+    SessionRemoveLocalDataResult
 );

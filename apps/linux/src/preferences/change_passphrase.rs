@@ -7,6 +7,7 @@ use commitnote_core_api::commands::PassphraseChangeCopy;
 use gtk4::{self as gtk, glib};
 use libadwaita as adw;
 
+use super::dialog_parts::{action_button, group, passphrase_entry, stage_box, text_label};
 use crate::a11y::{label_progress, show_fraction, show_pulse};
 use crate::model::{AppModel, PassphraseChangeState, PassphraseStage};
 use crate::pages::secret_text;
@@ -212,58 +213,10 @@ pub fn present(model: &AppModel, anchor: &impl IsA<gtk::Widget>) -> Option<adw::
     Some(dialog)
 }
 
-fn group(title: Option<&str>, description: Option<&str>) -> adw::PreferencesGroup {
-    let group = adw::PreferencesGroup::new();
-    if let Some(title) = title {
-        group.set_title(&glib::markup_escape_text(title));
-    }
-    if let Some(description) = description {
-        group.set_description(Some(&glib::markup_escape_text(description)));
-    }
-    group
-}
-
-fn text_label(name: Option<&str>, text: &str) -> gtk::Label {
-    let label = gtk::Label::builder()
-        .label(text)
-        .xalign(0.0)
-        .wrap(true)
-        .build();
-    if let Some(name) = name {
-        label.set_widget_name(name);
-    }
-    label
-}
-
 fn notice_label(text: &str) -> gtk::Label {
     let label = text_label(None, text);
     label.add_css_class("dim-label");
     label
-}
-
-fn passphrase_entry(name: &str, label: &str) -> gtk::PasswordEntry {
-    let entry = gtk::PasswordEntry::builder()
-        .name(name)
-        .show_peek_icon(true)
-        .build();
-    entry.update_property(&[gtk::accessible::Property::Label(label)]);
-    entry
-}
-
-fn action_button(name: &str, label: &str, style: &str) -> gtk::Button {
-    gtk::Button::builder()
-        .name(name)
-        .label(label)
-        .css_classes(["pill", style])
-        .visible(false)
-        .build()
-}
-
-fn stage_box() -> gtk::Box {
-    gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .spacing(24)
-        .build()
 }
 
 fn notices_group(copy: &PassphraseChangeCopy, lead: Option<&gtk::Label>) -> adw::PreferencesGroup {

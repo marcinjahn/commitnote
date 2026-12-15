@@ -73,7 +73,9 @@ impl KeyChangedPage {
             move |_| {
                 let parent = page.root().and_downcast::<gtk::Window>();
                 page.run(|model| async move {
-                    export::export_notes(&model, parent.as_ref(), false).await
+                    export::export_notes(&model, parent.as_ref(), false)
+                        .await
+                        .map(|_| ())
                 });
             }
         ));
