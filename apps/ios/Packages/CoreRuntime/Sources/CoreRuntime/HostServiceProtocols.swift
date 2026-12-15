@@ -4,37 +4,50 @@ import NativeCoreAPI
 import Synchronization
 
 public struct RememberedSessionMaterial: Codable, Equatable, Sendable {
-    public struct Coordinates: Codable, Equatable, Sendable {
-        public var provider: ProviderId
-        public var owner: String
-        public var repo: String
+    public enum Coordinates: Codable, Equatable, Sendable {
+        case repository(provider: ProviderId, owner: String, repo: String)
+        case notesRepo(notesRepoId: String)
 
-        public init(provider: ProviderId, owner: String, repo: String) {
-            self.provider = provider
-            self.owner = owner
-            self.repo = repo
+        public var provider: ProviderId {
+            switch self {
+            case .repository(let provider, _, _): provider
+            case .notesRepo: .native
+            }
         }
 
         // Sessions saved before the provider rename stored the provider under `forge`.
         private enum CodingKeys: String, CodingKey {
-            case provider, owner, repo
+            case provider, owner, repo, notesRepoId
             case legacyProvider = "forge"
         }
 
         public init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
-            provider =
+            let provider =
                 try container.decodeIfPresent(ProviderId.self, forKey: .provider)
                 ?? container.decode(ProviderId.self, forKey: .legacyProvider)
-            owner = try container.decode(String.self, forKey: .owner)
-            repo = try container.decode(String.self, forKey: .repo)
+            switch provider {
+            case .native:
+                self = .notesRepo(
+                    notesRepoId: try container.decode(String.self, forKey: .notesRepoId))
+            case .github, .gitlab:
+                self = .repository(
+                    provider: provider,
+                    owner: try container.decode(String.self, forKey: .owner),
+                    repo: try container.decode(String.self, forKey: .repo))
+            }
         }
 
         public func encode(to encoder: Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(provider, forKey: .provider)
-            try container.encode(owner, forKey: .owner)
-            try container.encode(repo, forKey: .repo)
+            switch self {
+            case .repository(_, let owner, let repo):
+                try container.encode(owner, forKey: .owner)
+                try container.encode(repo, forKey: .repo)
+            case .notesRepo(let notesRepoId):
+                try container.encode(notesRepoId, forKey: .notesRepoId)
+            }
         }
     }
 
@@ -57,16 +70,38 @@ public struct RememberedSessionMaterial: Codable, Equatable, Sendable {
         }
     }
 
-    public var repoUrl: String
+    /// Nil exactly for a notes repo session.
+    public var repoUrl: String?
     public var coordinates: Coordinates
     public var accessToken: String
     public var keys: Keys
 
-    public init(repoUrl: String, coordinates: Coordinates, accessToken: String, keys: Keys) {
+    public init(repoUrl: String?, coordinates: Coordinates, accessToken: String, keys: Keys) {
         self.repoUrl = repoUrl
         self.coordinates = coordinates
         self.accessToken = accessToken
         self.keys = keys
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        repoUrl = try container.decodeIfPresent(String.self, forKey: .repoUrl)
+        coordinates = try container.decode(Coordinates.self, forKey: .coordinates)
+        accessToken = try container.decode(String.self, forKey: .accessToken)
+        keys = try container.decode(Keys.self, forKey: .keys)
+        guard isConsistent else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .repoUrl, in: container,
+                debugDescription: "The repository URL does not match the coordinates")
+        }
+    }
+
+    /// A forge session has a repository URL and a notes repo session has none.
+    public var isConsistent: Bool {
+        switch coordinates {
+        case .repository: repoUrl != nil
+        case .notesRepo: repoUrl == nil
+        }
     }
 }
 

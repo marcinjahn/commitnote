@@ -11,7 +11,7 @@ final class KeychainTests: RuntimeTestCase {
 
         let record = RememberedSessionMaterial(
             repoUrl: "https://github.com/test/notes",
-            coordinates: .init(provider: .github, owner: "test", repo: "notes"),
+            coordinates: .repository(provider: .github, owner: "test", repo: "notes"),
             accessToken: "token",
             keys: .init(
                 contentKey: Data(repeating: 1, count: 32),
@@ -24,7 +24,7 @@ final class KeychainTests: RuntimeTestCase {
 
         let replacement = RememberedSessionMaterial(
             repoUrl: "https://github.com/test/other",
-            coordinates: .init(provider: .github, owner: "test", repo: "other"),
+            coordinates: .repository(provider: .github, owner: "test", repo: "other"),
             accessToken: "other-token",
             keys: record.keys)
         try storage.save(replacement)
@@ -32,6 +32,50 @@ final class KeychainTests: RuntimeTestCase {
 
         try storage.clear()
         XCTAssertNil(try storage.load())
+    }
+
+    func testNotesRepoRoundTripHasNoRepoUrl() throws {
+        let services = newServices()
+        let storage = services.rememberedSession
+        let record = RememberedSessionMaterial(
+            repoUrl: nil,
+            coordinates: .notesRepo(notesRepoId: "7k3m9q2x5b8d4f6h1j0n3p5r7t9v"),
+            accessToken: "auth-token",
+            keys: .init(
+                contentKey: Data(repeating: 1, count: 32),
+                nameKey: Data(repeating: 2, count: 32),
+                nameIvKey: Data(repeating: 3, count: 32),
+                keyCheckKey: Data(repeating: 4, count: 32),
+                authKey: Data(repeating: 5, count: 32)))
+        try storage.save(record)
+        XCTAssertEqual(try storage.load(), record)
+        try storage.clear()
+
+        let encoded = try JSONEncoder().encode(record)
+        let object = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        XCTAssertNil(object["repoUrl"])
+        let coordinates = try XCTUnwrap(object["coordinates"] as? [String: Any])
+        XCTAssertEqual(coordinates["provider"] as? String, "native")
+        XCTAssertEqual(coordinates["notesRepoId"] as? String, "7k3m9q2x5b8d4f6h1j0n3p5r7t9v")
+        XCTAssertNil(coordinates["owner"])
+    }
+
+    func testRecordWhoseRepoUrlAndCoordinatesDisagreeFailsToDecode() {
+        let tail = #""accessToken":"t","keys":{"contentKey":"AQ==","nameKey":"Ag==","nameIvKey":"Aw==","keyCheckKey":"BA=="}"#
+        let forge = #""coordinates":{"provider":"github","owner":"test","repo":"notes"}"#
+        let notesRepo = #""coordinates":{"provider":"native","notesRepoId":"abc"}"#
+        let records = [
+            #"{"repoUrl":"https://github.com/test/notes",\#(notesRepo),\#(tail)}"#,
+            #"{\#(forge),\#(tail)}"#,
+            #"{"repoUrl":null,\#(forge),\#(tail)}"#,
+            #"{"coordinates":{"provider":"native","owner":"test","repo":"notes"},\#(tail)}"#,
+        ]
+        for record in records {
+            XCTAssertThrowsError(
+                try JSONDecoder().decode(RememberedSessionMaterial.self, from: Data(record.utf8)),
+                record)
+        }
     }
 
     func testLegacyForgeKeyDecodesAsProviderAndIsNotWrittenBack() throws {
@@ -44,7 +88,8 @@ final class KeychainTests: RuntimeTestCase {
             """#.utf8)
 
         let material = try JSONDecoder().decode(RememberedSessionMaterial.self, from: legacy)
-        XCTAssertEqual(material.coordinates, .init(provider: .github, owner: "test", repo: "notes"))
+        XCTAssertEqual(
+            material.coordinates, .repository(provider: .github, owner: "test", repo: "notes"))
 
         let encoded = try JSONEncoder().encode(material)
         let object = try XCTUnwrap(
@@ -73,7 +118,7 @@ final class KeychainTests: RuntimeTestCase {
     func testAuthKeyRoundTripsThroughJSON() throws {
         let material = RememberedSessionMaterial(
             repoUrl: "https://github.com/test/notes",
-            coordinates: .init(provider: .github, owner: "test", repo: "notes"),
+            coordinates: .repository(provider: .github, owner: "test", repo: "notes"),
             accessToken: "token",
             keys: .init(
                 contentKey: Data([1]), nameKey: Data([2]), nameIvKey: Data([3]),

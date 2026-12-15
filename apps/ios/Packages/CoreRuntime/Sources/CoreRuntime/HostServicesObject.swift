@@ -440,12 +440,11 @@ final class HostServicesObject {
             if isAbsent(handle) { return nil }
             return try keyStore.raw(JSBridge.string(handle), for: algorithm)
         }
+        let repoUrlHandle = record.forProperty("repoUrl")
+        let repoUrl = isAbsent(repoUrlHandle) ? nil : try JSBridge.string(repoUrlHandle)
         let material = RememberedSessionMaterial(
-            repoUrl: try JSBridge.string(record.forProperty("repoUrl")),
-            coordinates: .init(
-                provider: provider,
-                owner: try JSBridge.string(coordinates.forProperty("owner")),
-                repo: try JSBridge.string(coordinates.forProperty("repo"))),
+            repoUrl: repoUrl,
+            coordinates: try rememberedCoordinates(provider, coordinates),
             accessToken: try JSBridge.string(record.forProperty("accessToken")),
             keys: .init(
                 contentKey: try raw("contentKey", .aesGcm),
@@ -453,11 +452,29 @@ final class HostServicesObject {
                 nameIvKey: try raw("nameIvKey", .hmacSha256),
                 keyCheckKey: try raw("keyCheckKey", .hmacSha256),
                 authKey: try optionalRaw("authKey", .hmacSha256)))
+        guard material.isConsistent else {
+            throw HostCallError("The repository URL does not match the coordinates")
+        }
         let storage = configuration.rememberedSession
         return try onStorageQueue(
             failure: "Could not save the remembered session",
             { try storage.save(material) },
             resolve: { host, _ in host.undefined() })
+    }
+
+    private func rememberedCoordinates(
+        _ provider: ProviderId, _ coordinates: JSValue
+    ) throws -> RememberedSessionMaterial.Coordinates {
+        switch provider {
+        case .native:
+            return .notesRepo(
+                notesRepoId: try JSBridge.string(coordinates.forProperty("notesRepoId")))
+        case .github, .gitlab:
+            return .repository(
+                provider: provider,
+                owner: try JSBridge.string(coordinates.forProperty("owner")),
+                repo: try JSBridge.string(coordinates.forProperty("repo")))
+        }
     }
 
     private func loadRememberedSession() throws -> JSValue {
@@ -479,17 +496,20 @@ final class HostServicesObject {
                     keyEntries.append(("authKey", store.importKey(authKey, algorithm: .hmacSha256)))
                 }
                 let keys = JSBridge.newObject(in: context, keyEntries)
-                let coordinates = JSBridge.newObject(
-                    in: context,
-                    [
-                        ("provider", material.coordinates.provider.rawValue),
-                        ("owner", material.coordinates.owner),
-                        ("repo", material.coordinates.repo),
-                    ])
+                var coordinateEntries: [(String, Any)] = [
+                    ("provider", material.coordinates.provider.rawValue)
+                ]
+                switch material.coordinates {
+                case .repository(_, let owner, let repo):
+                    coordinateEntries += [("owner", owner), ("repo", repo)]
+                case .notesRepo(let notesRepoId):
+                    coordinateEntries.append(("notesRepoId", notesRepoId))
+                }
+                let coordinates = JSBridge.newObject(in: context, coordinateEntries)
                 return JSBridge.newObject(
                     in: context,
                     [
-                        ("repoUrl", material.repoUrl),
+                        ("repoUrl", material.repoUrl.map { $0 as Any } ?? host.null()),
                         ("coordinates", coordinates),
                         ("accessToken", material.accessToken),
                         ("keys", keys),
