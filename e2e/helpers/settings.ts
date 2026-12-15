@@ -19,7 +19,11 @@ export async function openSettings(page: Page): Promise<Locator> {
 
 export async function openDataSecurityAction(
   page: Page,
-  label: "Export notes" | "Import notes" | "Change passphrase",
+  label:
+    | "Export notes"
+    | "Import notes"
+    | "Change passphrase"
+    | "Delete all data",
 ): Promise<void> {
   const dialog = settingsDialog(page);
   if ((await dialog.count()) === 0) await openSettings(page);

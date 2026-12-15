@@ -157,6 +157,7 @@ interface FakeForgeControls {
   exportRepo(repoKey: string): string;
   adoptRepo(repoKey: string, exported: string): void;
   changeRepoKey(repoKey: string): Promise<void>;
+  deleteNotesRepo(notesRepoId: string): void;
   blobReads(repoKey: string): readonly string[];
   getHeadCount(repoKey: string): number;
   listTreeCount(repoKey: string): number;
@@ -305,25 +306,44 @@ export function fakeForge(page: Page, repoKey: string = SAMPLE.key) {
           ).__commitNoteFakeForge.changeRepoKey(key),
         repoKey,
       ),
+    deleteNotesRepo: async () => {
+      await controlsReady(page);
+      await page.evaluate(
+        (key) =>
+          (
+            window as unknown as FakeForgeWindow
+          ).__commitNoteFakeForge.deleteNotesRepo(key),
+        repoKey,
+      );
+    },
   };
 }
 
 export async function blobCacheEntryCount(page: Page): Promise<number> {
+  return indexedDbEntryCount(page, "commitnote-blobs", "blobs");
+}
+
+/** Counts the entries of `store`; `0` when the database or the store does not exist. */
+export async function indexedDbEntryCount(
+  page: Page,
+  database: string,
+  store: string,
+): Promise<number> {
   return page.evaluate(
-    () =>
+    ([databaseName, storeName]) =>
       new Promise<number>((resolve, reject) => {
-        const open = indexedDB.open("commitnote-blobs");
+        const open = indexedDB.open(databaseName);
         open.onerror = () => reject(open.error);
         open.onsuccess = () => {
           const db = open.result;
-          if (!db.objectStoreNames.contains("blobs")) {
+          if (!db.objectStoreNames.contains(storeName)) {
             db.close();
             resolve(0);
             return;
           }
           const count = db
-            .transaction("blobs", "readonly")
-            .objectStore("blobs")
+            .transaction(storeName, "readonly")
+            .objectStore(storeName)
             .count();
           count.onerror = () => {
             db.close();
@@ -335,6 +355,7 @@ export async function blobCacheEntryCount(page: Page): Promise<number> {
           };
         };
       }),
+    [database, store] as const,
   );
 }
 

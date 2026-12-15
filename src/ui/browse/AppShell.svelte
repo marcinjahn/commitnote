@@ -116,6 +116,7 @@
   } from "../import/import-messages";
   import type { ImportOutcome } from "../import/import-outcome";
   import type { Keyring } from "../../crypto/keyring";
+  import type { DataDeletion } from "../../data-deletion/data-deletion";
   import type { ReadImagePayload } from "../../images/image-resolver";
   import type { ImageSource } from "../../images/image-source";
   import type {
@@ -124,6 +125,7 @@
     PassphraseChange,
   } from "../../rekey/change-passphrase";
   import ChangePassphraseDialog from "../passphrase/ChangePassphraseDialog.svelte";
+  import DeleteAllDataDialog from "../data-deletion/DeleteAllDataDialog.svelte";
   import DeleteDialog from "../dialogs/DeleteDialog.svelte";
   import { actionIcons, commandIcons, noteIcons } from "./action-icons";
   import type { ContentIndexer } from "../../search/content-indexer";
@@ -292,6 +294,7 @@
     providerName: string;
     providerWording: ProviderWording;
     passphraseChange: PassphraseChange;
+    dataDeletion: DataDeletion;
     noteHistory: NoteHistory;
     imageSource: ImageSource;
     readImage: ReadImagePayload;
@@ -312,6 +315,7 @@
       check: LandedCheck,
       history: HistoryOutcome,
     ) => void;
+    onDataDeleted: (notice: string) => void;
     onLogOut: () => void;
     onAccentColor: (id: AccentColorId) => void;
     onColorMode: (id: ColorModeId) => void;
@@ -335,6 +339,7 @@
     providerName,
     providerWording,
     passphraseChange,
+    dataDeletion,
     noteHistory,
     imageSource,
     readImage,
@@ -351,6 +356,7 @@
     earlyDraftImages,
     onEarlyDraftHandedOff,
     onPassphraseChanged,
+    onDataDeleted,
     onLogOut,
     onAccentColor,
     onColorMode,
@@ -627,6 +633,7 @@
   let importStarted = $state<(StartedImport & { retryingShown: boolean }) | null>(null);
   let atomicBlockedOpen = $state(false);
   let changePassphraseOpen = $state(false);
+  let deleteAllDataOpen = $state(false);
   let settingsOpen = $state(false);
   let searchOpen = $state(false);
 
@@ -2933,6 +2940,13 @@
         leaveDraft();
         changePassphraseOpen = true;
       },
+      deleteAllDataDisabled:
+        tree === null || engineState.stopped !== null || importing,
+      onDeleteAllData: () => {
+        settingsSaver.flush();
+        leaveDraft();
+        deleteAllDataOpen = true;
+      },
     }}
     {notesRepoId}
     onCopyNotesRepoId={(id) => void copyNotesRepoId(id)}
@@ -2953,6 +2967,24 @@
     onLogOut={handleLogOut}
     onClose={() => {
       changePassphraseOpen = false;
+    }}
+  />
+{/if}
+
+{#if deleteAllDataOpen}
+  <DeleteAllDataDialog
+    {providerWording}
+    {dataDeletion}
+    exportDisabled={tree === null || exporting}
+    onExport={() => void handleExport()}
+    onDeleted={onDataDeleted}
+    onLogOut={() => {
+      deleteAllDataOpen = false;
+      settingsOpen = false;
+      handleLogOut();
+    }}
+    onClose={() => {
+      deleteAllDataOpen = false;
     }}
   />
 {/if}

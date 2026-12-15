@@ -6,6 +6,7 @@
   import {
     CHANGE_PASSPHRASE_LABEL,
     COPY_NOTES_REPO_ID_LABEL,
+    DELETE_ALL_DATA_LABEL,
     EXPORT_NOTES_LABEL,
     EXPORTING_LABEL,
     IMPORT_NOTES_LABEL,
@@ -27,6 +28,8 @@
     onImportFiles,
     changePassphraseDisabled,
     onChangePassphrase,
+    deleteAllDataDisabled,
+    onDeleteAllData,
     notesRepoId,
     onCopyNotesRepoId,
   }: Props = $props();
@@ -91,6 +94,14 @@
       onclick={onChangePassphrase}
     >
       {CHANGE_PASSPHRASE_LABEL}
+    </button>
+    <button
+      type="button"
+      class="button button-danger"
+      disabled={deleteAllDataDisabled}
+      onclick={onDeleteAllData}
+    >
+      {DELETE_ALL_DATA_LABEL}
     </button>
     <input
       bind:this={importInput}

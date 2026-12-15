@@ -68,6 +68,10 @@ import { flushBeforeLogOut } from "./app/log-out";
     type ShareAutoUpdater,
   } from "./share/share-auto-updater";
   import { argon2idInWorker } from "./crypto/argon2";
+  import {
+    createDataDeletion,
+    type DataDeletion,
+  } from "./data-deletion/data-deletion";
   import type { ContentIndexer } from "./search/content-indexer";
   import type { SettingsSaver } from "./settings/settings-saver";
   import { createDeviceSettingsStore } from "./settings/device-settings-store";
@@ -119,6 +123,7 @@ import { flushBeforeLogOut } from "./app/log-out";
   } from "./ui/color-mode-applier";
   import { noteFontFamily, type NoteFont } from "./settings/note-font";
   import KeyChangedScreen from "./ui/session/KeyChangedScreen.svelte";
+  import NotesRepoGoneScreen from "./ui/session/NotesRepoGoneScreen.svelte";
   import LogoutDialog from "./ui/session/LogoutDialog.svelte";
   import LoginScreen from "./ui/login/LoginScreen.svelte";
   import AppShell from "./ui/browse/AppShell.svelte";
@@ -180,6 +185,7 @@ import { flushBeforeLogOut } from "./app/log-out";
         readonly initialRepoUrl: string;
         readonly initialProviderId: string | null;
         readonly initialError: LoginError | null;
+        readonly notice: string | null;
       }
     | {
         readonly kind: "app";
@@ -191,6 +197,7 @@ import { flushBeforeLogOut } from "./app/log-out";
         readonly session: Session;
         readonly remembered: boolean;
         readonly passphraseChange: PassphraseChange;
+        readonly dataDeletion: DataDeletion;
         readonly noteHistory: NoteHistory;
         readonly imageResolver: ImageResolver;
         readonly shareService: ShareService;
@@ -206,6 +213,7 @@ import { flushBeforeLogOut } from "./app/log-out";
 
   interface WebServices {
     readonly passphraseChange: PassphraseChange;
+    readonly dataDeletion: DataDeletion;
     readonly noteHistory: NoteHistory;
     readonly imageResolver: ImageResolver;
     readonly shareService: ShareService;
@@ -246,6 +254,9 @@ import { flushBeforeLogOut } from "./app/log-out";
   let autoUpdate: AutoUpdate | null = null;
   let updateView: UpdateView | null = null;
   let keyChanged = $state<{ readonly unsavedCount: number } | null>(null);
+  let notesRepoGone = $state(false);
+  // Either of these replaces the notes screen until the user leaves the session.
+  const stoppedScreen = $derived(keyChanged !== null || notesRepoGone);
   let appRefreshError = $state.raw<SyncError | null>(null);
   let appTreeLoaded = $state(false);
 
@@ -254,7 +265,7 @@ import { flushBeforeLogOut } from "./app/log-out";
 
   let reportedAccentColor = $state<AccentColorId>("system");
   const appliedAccentColor = $derived<AccentColorId>(
-    keyChanged !== null ? "system" : reportedAccentColor,
+    stoppedScreen ? "system" : reportedAccentColor,
   );
 
   $effect(() => untrack(() => watchSystemAccent(window)));
@@ -309,7 +320,7 @@ import { flushBeforeLogOut } from "./app/log-out";
   let reportedNoteFont = $state<NoteFont>("inter");
   let reportedPrintNote = $state.raw<PrintNote | null>(null);
   const appliedNoteFont = $derived<NoteFont>(
-    keyChanged !== null ? "inter" : reportedNoteFont,
+    stoppedScreen ? "inter" : reportedNoteFont,
   );
 
   $effect(() => {
@@ -347,7 +358,10 @@ import { flushBeforeLogOut } from "./app/log-out";
     reportedPrintNote = null;
   }
 
-  function showLogin(initialError: LoginError | null): void {
+  function showLogin(
+    initialError: LoginError | null,
+    notice: string | null = null,
+  ): void {
     loginKey++;
     resetReported();
     phase = {
@@ -355,6 +369,7 @@ import { flushBeforeLogOut } from "./app/log-out";
       initialRepoUrl: store.lastRepoUrl() ?? "",
       initialProviderId: store.lastProviderId(),
       initialError,
+      notice,
     };
   }
 
@@ -397,6 +412,13 @@ import { flushBeforeLogOut } from "./app/log-out";
         argon2id,
         deviceName: currentDeviceName,
       }),
+      dataDeletion: createDataDeletion({
+        engine,
+        adapter: sourceAdapter,
+        provider: providerWordingFor(registry, session.coordinates.provider),
+        repository: repositoryLabel(session.coordinates),
+        argon2id: argon2id ?? argon2idInWorker,
+      }),
       noteHistory,
       imageResolver,
       shareService,
@@ -432,6 +454,10 @@ import { flushBeforeLogOut } from "./app/log-out";
     onKeyChanged: (state) => {
       keyChanged = state;
       if (state !== null) resetReported();
+    },
+    onNotesRepoGone: (gone) => {
+      notesRepoGone = gone;
+      if (gone) resetReported();
     },
     confirmKeyChangeFor: (session) =>
       keyChangeConfirmation(session, loginMethodOf(session.coordinates.provider)),
@@ -548,7 +574,10 @@ import { flushBeforeLogOut } from "./app/log-out";
     );
   }
 
-  async function finishLogOut(clearStore = true): Promise<void> {
+  async function finishLogOut(
+    clearStore = true,
+    notice: string | null = null,
+  ): Promise<void> {
     if (phase.kind !== "app") return;
     const { running, session } = phase;
     await stopRunningApp(running, { clearBlobCache: true });
@@ -559,7 +588,11 @@ import { flushBeforeLogOut } from "./app/log-out";
     );
     logout = null;
     platformPorts.navigation.clearNoteFragment();
-    showLogin(null);
+    showLogin(null, notice);
+  }
+
+  async function finishDataDeletion(notice: string): Promise<void> {
+    await finishLogOut(true, notice);
   }
 
   // Another tab of this browser profile may have changed the passphrase and
@@ -893,7 +926,7 @@ import { flushBeforeLogOut } from "./app/log-out";
   }
 
   function updateCanReload(): boolean {
-    if (phase.kind !== "app" || !phase.remembered || keyChanged !== null) {
+    if (phase.kind !== "app" || !phase.remembered || stoppedScreen) {
       return false;
     }
     const state = phase.engine.getState();
@@ -986,6 +1019,7 @@ import { flushBeforeLogOut } from "./app/log-out";
       refreshError: appRefreshError,
       treeLoaded: appTreeLoaded,
       keyChanged: keyChanged !== null,
+      notesRepoGone,
       sessionRemembered: phase.kind === "app" ? phase.remembered : true,
       provider: phase.kind === "app" ? phase.provider : resumeProvider,
     }),
@@ -1094,6 +1128,11 @@ import { flushBeforeLogOut } from "./app/log-out";
       if (phase.kind === "login") earlyDraftOpen = false;
       return;
     }
+    if (notesRepoGone) {
+      await finishLogOut();
+      if (phase.kind === "login") earlyDraftOpen = false;
+      return;
+    }
     const error = resumeError;
     resumeError = null;
     closeEarlyDraft();
@@ -1165,6 +1204,7 @@ import { flushBeforeLogOut } from "./app/log-out";
       initialRepoUrl={phase.initialRepoUrl}
       initialProviderId={phase.initialProviderId}
       initialError={phase.initialError}
+      notice={phase.notice}
       inspect={boundInspect}
       unlock={boundUnlock}
       initialize={boundInitialize}
@@ -1187,8 +1227,14 @@ import { flushBeforeLogOut } from "./app/log-out";
     unsavedCount={keyChanged.unsavedCount}
     onLogInAgain={() => void logInAfterKeyChange()}
   />
+{:else if phase.kind === "app" && notesRepoGone}
+  <NotesRepoGoneScreen
+    engine={phase.engine}
+    provider={phase.provider}
+    onRemove={() => void finishLogOut()}
+  />
 {:else if phase.kind === "app"}
-  <ScreenScope current={() => phase.kind === "app" && keyChanged === null}>
+  <ScreenScope current={() => phase.kind === "app" && !stoppedScreen}>
     <AppShell
       engine={phase.engine}
       autoRefresh={phase.autoRefresh}
@@ -1205,6 +1251,7 @@ import { flushBeforeLogOut } from "./app/log-out";
       providerName={phase.provider.name}
       providerWording={phase.provider}
       passphraseChange={phase.passphraseChange}
+      dataDeletion={phase.dataDeletion}
       noteHistory={phase.noteHistory}
       imageSource={phase.imageResolver.resolve}
       readImage={phase.imageResolver.readPayload}
@@ -1222,6 +1269,7 @@ import { flushBeforeLogOut } from "./app/log-out";
       onEarlyDraftHandedOff={handleEarlyDraftHandedOff}
       onPassphraseChanged={(keyring, check, history) =>
         void handlePassphraseChanged(keyring, check, history)}
+      onDataDeleted={(notice) => void finishDataDeletion(notice)}
       onLogOut={logOut}
       onAccentColor={(id) => (reportedAccentColor = id)}
       onColorMode={(id) => (reportedColorMode = id)}
@@ -1279,7 +1327,7 @@ import { flushBeforeLogOut } from "./app/log-out";
 {/if}
 
 <LogoutDialog
-  open={logout !== null && phase.kind === "app" && keyChanged === null}
+  open={logout !== null && phase.kind === "app" && !stoppedScreen}
   saving={logout?.kind !== "unsaved"}
   unsavedCount={logout?.kind === "unsaved" ? logout.count : 0}
   onKeepTrying={attemptLogOut}
@@ -1292,8 +1340,8 @@ import { flushBeforeLogOut } from "./app/log-out";
 />
 
 <PrintView
-  note={phase.kind === "app" && keyChanged === null ? reportedPrintNote : null}
-  readImage={phase.kind === "app" && keyChanged === null ? phase.imageResolver.readPayload : null}
+  note={phase.kind === "app" && !stoppedScreen ? reportedPrintNote : null}
+  readImage={phase.kind === "app" && !stoppedScreen ? phase.imageResolver.readPayload : null}
 />
 
 <style>

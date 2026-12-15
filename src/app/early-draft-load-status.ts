@@ -2,7 +2,11 @@ import { isTransient, type LoginError } from "../login/login";
 import type { SyncError } from "../sync/sync-engine";
 import { describeLoginError } from "../ui/login/login-messages";
 import type { ProviderWording } from "../ui/provider-wording";
-import { describeSyncError, KEY_CHANGED_MESSAGE } from "../ui/browse/sync-messages";
+import {
+  describeSyncError,
+  KEY_CHANGED_MESSAGE,
+  NOTES_REPO_GONE_MESSAGE,
+} from "../ui/browse/sync-messages";
 
 export type EarlyDraftLoadAction = "tryAgain" | "logIn";
 
@@ -21,6 +25,7 @@ export interface EarlyDraftLoadInputs {
   readonly refreshError: SyncError | null;
   readonly treeLoaded: boolean;
   readonly keyChanged: boolean;
+  readonly notesRepoGone: boolean;
   readonly sessionRemembered: boolean;
   readonly provider: ProviderWording;
 }
@@ -30,6 +35,9 @@ export function earlyDraftLoadStatus(inputs: EarlyDraftLoadInputs): EarlyDraftLo
   const notSavedYet = !inputs.sessionRemembered;
   if (inputs.keyChanged) {
     return { kind: "failed", message: KEY_CHANGED_MESSAGE, actions: ["logIn"], notSavedYet };
+  }
+  if (inputs.notesRepoGone) {
+    return { kind: "failed", message: NOTES_REPO_GONE_MESSAGE, actions: ["logIn"], notSavedYet };
   }
   if (resumeError !== null) {
     const message = describeLoginError(resumeError, provider);

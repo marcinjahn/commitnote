@@ -1257,7 +1257,7 @@ test("the commands menu lists only Settings, Shared links and Log out", async ({
   ).toHaveText(["Settings", "Shared links", "Log out"]);
 });
 
-test("Data & security is the last Settings section with export, import and passphrase buttons", { tag: "@mobile" }, async ({
+test("Data & security is the last Settings section with export, import, passphrase and delete buttons", { tag: "@mobile" }, async ({
   page,
 }) => {
   const dialog = await openSettings(page);
@@ -1288,7 +1288,16 @@ test("Data & security is the last Settings section with export, import and passp
   const headings = dialog.getByRole("heading", { level: 3 });
   await expect(headings.last()).toHaveText("Data & security");
   await expect(headings.nth(-2)).toHaveText("This device");
-  for (const name of ["Export notes", "Import notes", "Change passphrase"]) {
+  const names = [
+    "Export notes",
+    "Import notes",
+    "Change passphrase",
+    "Delete all data",
+  ];
+  await expect(dialog.locator(".data-security").getByRole("button")).toHaveText(
+    names,
+  );
+  for (const name of names) {
     const button = dialog.getByRole("button", { name, exact: true });
     await button.scrollIntoViewIfNeeded();
     await expect(button).toBeVisible();

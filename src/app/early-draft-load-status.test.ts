@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LoginError } from "../login/login";
-import { KEY_CHANGED_MESSAGE } from "../ui/browse/sync-messages";
+import { KEY_CHANGED_MESSAGE, NOTES_REPO_GONE_MESSAGE } from "../ui/browse/sync-messages";
 import { describeLoginError } from "../ui/login/login-messages";
 import { describeSyncError } from "../ui/browse/sync-messages";
 import type { ProviderWording } from "../ui/provider-wording";
@@ -18,6 +18,7 @@ const base: EarlyDraftLoadInputs = {
   refreshError: null,
   treeLoaded: false,
   keyChanged: false,
+  notesRepoGone: false,
   sessionRemembered: true,
   provider: gitHub,
 };
@@ -89,6 +90,17 @@ describe("earlyDraftLoadStatus", () => {
         refreshError: { kind: "server" },
       }),
     ).toEqual(failed(KEY_CHANGED_MESSAGE, ["logIn"], false));
+  });
+
+  it("reports a gone notes repo with log in only, taking precedence over a resume error", () => {
+    expect(
+      earlyDraftLoadStatus({
+        ...base,
+        notesRepoGone: true,
+        resumeError: { kind: "network" },
+        phase: "app",
+      }),
+    ).toEqual(failed(NOTES_REPO_GONE_MESSAGE, ["logIn"], false));
   });
 
   describe("notSavedYet", () => {

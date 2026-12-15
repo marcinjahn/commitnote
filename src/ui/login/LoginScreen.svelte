@@ -56,6 +56,7 @@
     initialRepoUrl: string;
     initialProviderId?: string | null;
     initialError?: LoginError | null;
+    notice?: string | null;
     inspect: (
       repository: RepositorySummary,
       accessToken: string,
@@ -96,6 +97,7 @@
     initialRepoUrl,
     initialProviderId = null,
     initialError = null,
+    notice = null,
     inspect,
     unlock,
     initialize,
@@ -145,6 +147,8 @@
   );
 
   $effect(() => tabTitle.override(LOGIN_TAB_TITLE));
+
+  let noticeDismissed = $state(false);
 
   let inspection = $state.raw<Inspection | null>(null);
 
@@ -279,6 +283,7 @@
   async function handleTokenSubmit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     if (accessTokenLogin === null) return;
+    noticeDismissed = true;
     if (accessToken.trim() === "") {
       tokenError = { kind: "message", text: "Enter the access token." };
       return;
@@ -320,6 +325,7 @@
   }
 
   async function submit(action: () => Promise<UnlockResult>): Promise<void> {
+    noticeDismissed = true;
     formError = null;
     step = null;
     submitting = true;
@@ -423,6 +429,9 @@
   <div class="login-card">
     <Wordmark element="h1" />
     <p class="login-tagline">{loginTagline(wording)}</p>
+    {#if notice !== null && !noticeDismissed}
+      <p role="status" class="login-notice">{notice}</p>
+    {/if}
 
     <form onsubmit={handleTokenSubmit}>
       {#if providers.length > 1}
@@ -537,8 +546,14 @@
         initialError={tokenError?.kind === "message" ? tokenError.text : null}
         bind:rememberMe
         bind:locked={notesRepoIdLocked}
-        {createNotesRepo}
-        {openNotesRepo}
+        createNotesRepo={(passphrase, onStep) => {
+          noticeDismissed = true;
+          return createNotesRepo(passphrase, onStep);
+        }}
+        openNotesRepo={(notesRepoId, passphrase, onStep) => {
+          noticeDismissed = true;
+          return openNotesRepo(notesRepoId, passphrase, onStep);
+        }}
         {onLoggedIn}
       />
     {/if}
@@ -647,6 +662,11 @@
     margin: 0;
     font-size: var(--font-size-sm);
     color: var(--color-text-muted);
+  }
+
+  .login-notice {
+    margin: 0;
+    font-size: var(--font-size-sm);
   }
 
   .unsaved-note {

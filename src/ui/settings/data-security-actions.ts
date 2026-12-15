@@ -7,4 +7,6 @@ export interface DataSecurityActions {
   readonly onImportFiles: (files: readonly File[]) => void;
   readonly changePassphraseDisabled: boolean;
   readonly onChangePassphrase: () => void;
+  readonly deleteAllDataDisabled: boolean;
+  readonly onDeleteAllData: () => void;
 }
