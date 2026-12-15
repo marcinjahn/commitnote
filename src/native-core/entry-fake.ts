@@ -23,6 +23,7 @@ const nativeCore: NativeCoreGlobal = {
     const shareStorage = new Map<string, string>();
     const fakeForge = createFakeForge({
       argon2id: hostArgon2id(host.crypto),
+      nativeStorage: true,
       shareStorage: {
         getItem: (key) => shareStorage.get(key) ?? null,
         setItem: (key, value) => {

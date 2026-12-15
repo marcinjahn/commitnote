@@ -64,6 +64,7 @@ export async function createCoreTestContext(
     readonly extraCommands?: ExtraCommandsInput;
     readonly analyticsEndpoint?: string | null;
     readonly platform?: NativePlatform;
+    readonly nativeStorage?: boolean;
   } = {},
 ): Promise<CoreTestContext> {
   const clock = createTestClock(Date.UTC(2026, 9, 1, 12));
@@ -87,6 +88,7 @@ export async function createCoreTestContext(
 
   const { registry, controls } = await createFakeForge({
     argon2id: sharedMemoizedArgon2id,
+    nativeStorage: options.nativeStorage,
   });
   const cores: NativeCoreHandle[] = [];
   let nextId = 1;
