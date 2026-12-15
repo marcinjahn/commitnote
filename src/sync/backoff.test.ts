@@ -26,4 +26,18 @@ describe("retryDelayMs", () => {
     expect(retryDelayMs(error, 1)).toBe(60_000);
     expect(retryDelayMs(error, 3)).toBe(60_000);
   });
+
+  it("waits out a reached service limit like a rate limit", () => {
+    const long: SyncError = {
+      kind: "serviceLimitReached",
+      retryAfterMs: 3_600_000,
+    };
+    const short: SyncError = {
+      kind: "serviceLimitReached",
+      retryAfterMs: 10_000,
+    };
+    expect(retryDelayMs(long, 1)).toBe(3_600_000);
+    expect(retryDelayMs(long, 5)).toBe(3_600_000);
+    expect(retryDelayMs(short, 3)).toBe(60_000);
+  });
 });

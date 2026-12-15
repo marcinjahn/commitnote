@@ -112,7 +112,10 @@ export function createAutoRefresh(options: AutoRefreshOptions): AutoRefresh {
       backoffUntil = 0;
       pauseUntil = 0;
       arm(AUTO_REFRESH_INTERVAL_MS);
-    } else if (error.kind === "rateLimited") {
+    } else if (
+      error.kind === "rateLimited" ||
+      error.kind === "serviceLimitReached"
+    ) {
       failures += 1;
       const delay = Math.max(error.retryAfterMs, RATE_LIMITED_MIN_WAIT_MS);
       pauseUntil = now + delay;

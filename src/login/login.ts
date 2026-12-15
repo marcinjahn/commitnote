@@ -120,6 +120,7 @@ function mapInspectError(error: unknown): LoginError {
     case "Forbidden":
       return { kind: "noAccess" };
     case "RateLimited":
+    case "ServiceLimitReached":
       return {
         kind: "rateLimited",
         retryAfterMs: error.retryAfterMs ?? 60_000,
@@ -127,6 +128,7 @@ function mapInspectError(error: unknown): LoginError {
     case "Network":
       return { kind: "network" };
     case "Server":
+    case "StorageFull":
     case "TreeTruncated":
       return { kind: "server" };
   }

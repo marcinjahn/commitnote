@@ -124,6 +124,22 @@ describe("describeSyncError", () => {
       "GitHub's rate limit was reached. Refresh again in 2 minutes.",
     );
   });
+
+  it("explains a full notes repo", () => {
+    expect(describeSyncError({ kind: "storageFull" }, "GitHub")).toBe(
+      "Your notes repo is full. Removing history or images frees space.",
+    );
+  });
+
+  it("explains a reached service limit", () => {
+    const error: SyncError = {
+      kind: "serviceLimitReached",
+      retryAfterMs: 1_000,
+    };
+    expect(describeSyncError(error, "GitHub")).toBe(
+      "The storage service has reached its daily limit. Your edits are kept on this device and will sync after 00:00 UTC.",
+    );
+  });
 });
 
 describe("describeUndecryptableFiles", () => {

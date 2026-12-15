@@ -88,7 +88,7 @@ function sameStatus(a: IndexStatus, b: IndexStatus): boolean {
 export function createContentIndexer(deps: {
   readonly engine: Pick<
     SyncEngine,
-    "getState"
+    | "getState"
     | "subscribe"
     | "searchSources"
     | "readNoteText"
@@ -359,7 +359,8 @@ export function createContentIndexer(deps: {
       return;
     }
     switch (error.kind) {
-      case "RateLimited": {
+      case "RateLimited":
+      case "ServiceLimitReached": {
         const resumeAt =
           clock.now() +
           Math.max(error.retryAfterMs ?? 0, RATE_LIMIT_MIN_PAUSE_MS);

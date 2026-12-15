@@ -26,6 +26,35 @@ describe("toCoreError", () => {
     expect(toCoreError({ kind: "keyChanged" }, { source: "sync", providerName: "GitLab" }).transient).toBe(false);
   });
 
+  it("maps a reached service limit as a transient sync error carrying its wait", () => {
+    expect(
+      toCoreError(
+        { kind: "serviceLimitReached", retryAfterMs: 3_600_000 },
+        { source: "sync", providerName: "GitHub" },
+      ),
+    ).toEqual({
+      kind: "serviceLimitReached",
+      message:
+        "The storage service has reached its daily limit. Your edits are kept on this device and will sync after 00:00 UTC.",
+      transient: true,
+      retryAfterMs: 3_600_000,
+    });
+  });
+
+  it("maps a full repo as a non-transient sync error", () => {
+    expect(
+      toCoreError(
+        { kind: "storageFull" },
+        { source: "sync", providerName: "GitHub" },
+      ),
+    ).toEqual({
+      kind: "storageFull",
+      message:
+        "Your notes repo is full. Removing history or images frees space.",
+      transient: false,
+    });
+  });
+
   it("maps an error of another source's kind or an unknown error to internal", () => {
     const internal = { kind: "internal", message: "Something went wrong. Try again.", transient: false };
     expect(toCoreError({ kind: "keyChanged" }, { source: "login", providerName: "GitHub" })).toEqual(internal);

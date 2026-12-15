@@ -7,7 +7,11 @@ import type {
 import type { RekeySummary } from "../../rekey/plan-rekey";
 import type { SyncError } from "../../sync/sync-engine";
 import type { ToastMessage } from "../notices/notice-messages";
-import { KEY_CHANGED_MESSAGE } from "../browse/sync-messages";
+import {
+  KEY_CHANGED_MESSAGE,
+  SERVICE_LIMIT_REACHED_MESSAGE,
+  STORAGE_FULL_MESSAGE,
+} from "../browse/sync-messages";
 import { describeMinutes, plural } from "../plural";
 
 export const PASSPHRASE_CHANGED_MESSAGE = "Passphrase changed.";
@@ -152,6 +156,10 @@ function describeStorageError(error: SyncError, providerName: string): string {
     case "rateLimited": {
       return `${providerName}'s rate limit was reached. Try again in ${describeMinutes(error.retryAfterMs)}.`;
     }
+    case "serviceLimitReached":
+      return SERVICE_LIMIT_REACHED_MESSAGE;
+    case "storageFull":
+      return STORAGE_FULL_MESSAGE;
     case "network":
       return `Could not reach ${providerName}. Check your connection and try again.`;
     case "server":

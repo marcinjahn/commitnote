@@ -181,6 +181,8 @@ const STORAGE_ERROR_KINDS: readonly StorageErrorKind[] = [
   "Forbidden",
   "NotFound",
   "RateLimited",
+  "StorageFull",
+  "ServiceLimitReached",
   "Network",
   "Server",
   "TreeTruncated",

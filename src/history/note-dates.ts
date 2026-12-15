@@ -89,7 +89,10 @@ export function createNoteDates(deps: NoteDatesDeps): NoteDatesResolver {
     try {
       return await request();
     } catch (error) {
-      if (isStorageError(error, "RateLimited")) {
+      if (
+        isStorageError(error, "RateLimited") ||
+        isStorageError(error, "ServiceLimitReached")
+      ) {
         pausedUntil =
           clock.now() + (error.retryAfterMs ?? DEFAULT_RETRY_AFTER_MS);
       }

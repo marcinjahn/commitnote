@@ -36,6 +36,8 @@ export type CoreErrorKind =
   | "treeTruncated"
   | "undecryptable"
   | "keyChanged"
+  | "storageFull"
+  | "serviceLimitReached"
   | "unknownCommand"
   | "invalidParams"
   | "notReady"

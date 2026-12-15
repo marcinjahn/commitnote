@@ -21,7 +21,11 @@ import {
   okCommitCount,
   settle,
 } from "./testing/engine-harness";
-import { createSyncEngine, type SyncEngine } from "./sync-engine";
+import {
+  createSyncEngine,
+  mapStorageError,
+  type SyncEngine,
+} from "./sync-engine";
 
 let keyring: Keyring;
 
@@ -201,6 +205,70 @@ describe("sync engine failure handling", () => {
     expect(await mainContent(h.fake, WELCOME)).toBe("limited");
   });
 
+  it("retries a reached service limit after the given wait and keeps the edits pending", async () => {
+    const h = await setup();
+    h.fake.failNext(
+      "commit",
+      new StorageError("ServiceLimitReached", { retryAfterMs: 3_600_000 }),
+    );
+
+    h.engine.editNote(WELCOME, "limited");
+    await h.engine.flush();
+    expect(h.engine.getState().save).toEqual({
+      kind: "waiting",
+      reason: "failed",
+      retryAt: h.clock.now() + 3_600_000,
+      error: { kind: "serviceLimitReached", retryAfterMs: 3_600_000 },
+    });
+    expect(h.engine.getState().pending).toEqual([
+      { kind: "update-note", path: WELCOME, content: "limited" },
+    ]);
+
+    await advance(h, 3_599_999);
+    expect(h.commits).toHaveLength(1);
+    await advance(h, 1);
+    expect(h.engine.getState().save).toEqual({ kind: "idle" });
+    expect(await mainContent(h.fake, WELCOME)).toBe("limited");
+  });
+
+  it("keeps the edits pending without a retry when the storage is full, until the next edit", async () => {
+    const h = await setup();
+    h.fake.failNext("commit", new StorageError("StorageFull"));
+
+    h.engine.editNote(WELCOME, "too big");
+    await h.engine.flush();
+    expect(h.engine.getState().save).toEqual({
+      kind: "waiting",
+      reason: "failed",
+      retryAt: null,
+      error: { kind: "storageFull" },
+    });
+    expect(h.engine.getState().pending).toEqual([
+      { kind: "update-note", path: WELCOME, content: "too big" },
+    ]);
+
+    await advance(h, 3_600_000);
+    expect(h.commits).toHaveLength(1);
+
+    h.engine.editNote(WELCOME, "freed up");
+    await advance(h, 2_000);
+    expect(h.commits).toHaveLength(2);
+    expect(h.engine.getState().save).toEqual({ kind: "idle" });
+    expect(await mainContent(h.fake, WELCOME)).toBe("freed up");
+  });
+
+  it("does not count a full storage as a consecutive failure", async () => {
+    const h = await setup();
+    h.fake.failNext("commit", new StorageError("StorageFull"));
+    h.fake.failNext("commit", new StorageError("Network"));
+
+    h.engine.editNote(WELCOME, "one");
+    await h.engine.flush();
+    await h.engine.flush();
+
+    expect(retryAtOf(h.engine)).toBe(h.clock.now() + 5_000);
+  });
+
   it("includes edits made during back-off in the single retry commit", async () => {
     const h = await setup();
     h.fake.failNext("commit", new StorageError("Server"));
@@ -335,6 +403,16 @@ describe("sync engine failure handling", () => {
     expect(await mainContent(h.fake, WELCOME)).toBe("kept");
   });
 
+  it("records a full storage as the refresh error", async () => {
+    const h = await setup();
+    h.fake.failNext("getHead", new StorageError("StorageFull"));
+
+    await h.engine.refresh();
+    expect(h.engine.getState().refresh.lastError).toEqual({
+      kind: "storageFull",
+    });
+  });
+
   it("reports a rejected refresh as a refresh error without stopping saves", async () => {
     const h = await setup();
     h.fake.failNext("getHead", new StorageError("Unauthorized"));
@@ -392,5 +470,25 @@ describe("sync engine failure handling", () => {
     await drainAsync();
     expect(h.commits).toHaveLength(1);
     expect(okCommitCount(h.fake, h.start)).toBe(0);
+  });
+});
+
+describe("mapStorageError", () => {
+  it("maps a reached service limit with its wait, defaulting to a minute", () => {
+    expect(
+      mapStorageError(
+        new StorageError("ServiceLimitReached", { retryAfterMs: 5_000 }),
+      ),
+    ).toEqual({ kind: "serviceLimitReached", retryAfterMs: 5_000 });
+    expect(mapStorageError(new StorageError("ServiceLimitReached"))).toEqual({
+      kind: "serviceLimitReached",
+      retryAfterMs: 60_000,
+    });
+  });
+
+  it("maps a full storage", () => {
+    expect(mapStorageError(new StorageError("StorageFull"))).toEqual({
+      kind: "storageFull",
+    });
   });
 });

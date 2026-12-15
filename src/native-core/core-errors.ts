@@ -43,6 +43,8 @@ const SYNC_KINDS: ReadonlySet<string> = new Set<SyncError["kind"]>([
   "undecryptable",
   "keyChanged",
   "rateLimited",
+  "storageFull",
+  "serviceLimitReached",
 ]);
 
 export function coreLevelError(kind: CoreLevelKind): CoreError {
@@ -59,7 +61,7 @@ function withRetryAfter(
   base: CoreError,
   error: LoginError | SyncError,
 ): CoreError {
-  return error.kind === "rateLimited"
+  return error.kind === "rateLimited" || error.kind === "serviceLimitReached"
     ? { ...base, retryAfterMs: error.retryAfterMs }
     : base;
 }
@@ -90,7 +92,8 @@ export function toCoreError(
         transient:
           syncError.kind === "network" ||
           syncError.kind === "server" ||
-          syncError.kind === "rateLimited",
+          syncError.kind === "rateLimited" ||
+          syncError.kind === "serviceLimitReached",
       },
       syncError,
     );

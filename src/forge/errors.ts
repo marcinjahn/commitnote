@@ -3,6 +3,8 @@ export type StorageErrorKind =
   | "Forbidden"
   | "NotFound"
   | "RateLimited"
+  | "StorageFull"
+  | "ServiceLimitReached"
   | "Network"
   | "Server"
   | "TreeTruncated";
@@ -32,7 +34,7 @@ export class StorageError extends Error {
     this.name = "StorageError";
     this.kind = kind;
     this.retryAfterMs =
-      kind === "RateLimited"
+      kind === "RateLimited" || kind === "ServiceLimitReached"
         ? (options?.retryAfterMs ?? 60_000)
         : options?.retryAfterMs;
     this.status = options?.status;

@@ -143,10 +143,12 @@ export type SyncError =
         | "network"
         | "server"
         | "treeTruncated"
+        | "storageFull"
         | "undecryptable"
         | "keyChanged";
     }
-  | { readonly kind: "rateLimited"; readonly retryAfterMs: number };
+  | { readonly kind: "rateLimited"; readonly retryAfterMs: number }
+  | { readonly kind: "serviceLimitReached"; readonly retryAfterMs: number };
 
 interface SyncedState {
   readonly head: string;
@@ -445,6 +447,13 @@ export function mapStorageError(error: StorageError): SyncError {
       return { kind: "notFound" };
     case "RateLimited":
       return { kind: "rateLimited", retryAfterMs: error.retryAfterMs ?? 0 };
+    case "ServiceLimitReached":
+      return {
+        kind: "serviceLimitReached",
+        retryAfterMs: error.retryAfterMs ?? 0,
+      };
+    case "StorageFull":
+      return { kind: "storageFull" };
     case "Network":
       return { kind: "network" };
     case "Server":
@@ -673,7 +682,7 @@ export function createSyncEngine(options: {
     debounceMs: AUTOSAVE_DEBOUNCE_MS,
     maxWaitMs: AUTOSAVE_MAX_WAIT_MS,
     save: () => {
-      void triggerSave();
+      void triggerSave(isStorageFullWait(state.save));
     },
   });
 
@@ -1783,6 +1792,15 @@ export function createSyncEngine(options: {
     if (isOffline()) {
       returnUncommitted();
       update((current) => ({ ...current, save: OFFLINE_WAIT }));
+      return;
+    }
+    if (error.kind === "storageFull") {
+      cancelRetry();
+      returnUncommitted();
+      update((current) => ({
+        ...current,
+        save: { kind: "waiting", reason: "failed", retryAt: null, error },
+      }));
       return;
     }
     consecutiveFailures++;
@@ -3081,6 +3099,16 @@ export function createSyncEngine(options: {
       update((current) => ({ ...current, online: false }));
     }
     return !state.online;
+  }
+
+  // Retrying on a timer cannot help, but the user's next edit may follow
+  // freed space, so autosave may try again.
+  function isStorageFullWait(save: SaveStatus): boolean {
+    return (
+      save.kind === "waiting" &&
+      save.reason === "failed" &&
+      save.error?.kind === "storageFull"
+    );
   }
 
   function isBlockedWait(save: SaveStatus): boolean {

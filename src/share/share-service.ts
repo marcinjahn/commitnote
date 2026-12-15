@@ -54,8 +54,7 @@ export type CreateShareResult =
   | { readonly ok: false; readonly error: ShareError };
 
 export type RevokeShareResult =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly error: ShareError };
+  { readonly ok: true } | { readonly ok: false; readonly error: ShareError };
 
 export type RevokeSharesResult =
   | { readonly ok: true; readonly revoked: number }
@@ -74,8 +73,7 @@ export type UpdateShareResult =
   | { readonly ok: false; readonly error: ShareError };
 
 export type SetShareLabelResult =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly error: ShareError };
+  { readonly ok: true } | { readonly ok: false; readonly error: ShareError };
 
 export type SetShareAutoUpdateResult = SetShareLabelResult;
 
@@ -142,6 +140,7 @@ export function shareErrorOf(
         ? { kind: "shareMissing" }
         : { kind: "server" };
     case "RateLimited":
+    case "ServiceLimitReached":
       return { kind: "rateLimited", retryAfterMs: error.retryAfterMs ?? 0 };
     case "Network":
       return { kind: "network" };
@@ -157,8 +156,15 @@ function structureErrorOf(kind: string): ShareError {
 }
 
 export function createShareService(deps: ShareServiceDeps): ShareService {
-  const { engine, shareHost, sharing, noteHistory, rateBudget, clock, argon2id } =
-    deps;
+  const {
+    engine,
+    shareHost,
+    sharing,
+    noteHistory,
+    rateBudget,
+    clock,
+    argon2id,
+  } = deps;
   const random = deps.random ?? secureRandom;
   const { images } = deps;
 
@@ -225,7 +231,10 @@ export function createShareService(deps: ShareServiceDeps): ShareService {
   }
 
   function syncErrorOf(error: SyncError | null): ShareError {
-    if (error?.kind === "rateLimited") {
+    if (
+      error?.kind === "rateLimited" ||
+      error?.kind === "serviceLimitReached"
+    ) {
       return { kind: "rateLimited", retryAfterMs: error.retryAfterMs };
     }
     if (error?.kind === "network" || error?.kind === "unauthorized") {

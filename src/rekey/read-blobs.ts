@@ -16,7 +16,8 @@ export interface ReadBlobsOptions {
 function retryDelay(error: unknown, attempt: number): number | null {
   if (!isStorageError(error) || attempt >= MAX_READ_ATTEMPTS) return null;
   switch (error.kind) {
-    case "RateLimited": {
+    case "RateLimited":
+    case "ServiceLimitReached": {
       const wait = error.retryAfterMs ?? RETRY_BASE_MS;
       return wait > MAX_RATE_LIMIT_WAIT_MS ? null : wait;
     }

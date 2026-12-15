@@ -4,6 +4,10 @@ import { describeMinutes } from "../plural";
 
 export const KEY_CHANGED_MESSAGE =
   "The passphrase was changed on another device. Log in again.";
+export const STORAGE_FULL_MESSAGE =
+  "Your notes repo is full. Removing history or images frees space.";
+export const SERVICE_LIMIT_REACHED_MESSAGE =
+  "The storage service has reached its daily limit. Your edits are kept on this device and will sync after 00:00 UTC.";
 
 export function describeKeyChangedUnsaved(unsavedCount: number): string {
   return unsavedCount === 0
@@ -79,6 +83,10 @@ export function describeSyncError(
     case "rateLimited": {
       return `${providerName}'s rate limit was reached. Refresh again in ${describeMinutes(error.retryAfterMs)}.`;
     }
+    case "serviceLimitReached":
+      return SERVICE_LIMIT_REACHED_MESSAGE;
+    case "storageFull":
+      return STORAGE_FULL_MESSAGE;
     case "network":
       return `Could not reach ${providerName}. Showing the last loaded notes.`;
     case "server":
