@@ -4,15 +4,20 @@ use crate::error::ErrorKind;
 
 /// Maps the message of a runtime storage error to an error kind.
 ///
-/// A message is [`ErrorKind::ServiceLimitReached`] when it contains `SQLITE_FULL` (the account-wide
-/// free storage is exhausted; the per-notes-repo cap is far below the per-object limit, so a full
-/// database means the account, not the notes repo) or when its lowercase form contains `exceeded`
-/// together with `limit`, `quota` or `allowance`. A message containing `SQLITE_TOOBIG` (a single row,
-/// string or blob beyond the per-value size limit of the object's SQLite database) is
-/// [`ErrorKind::TooLarge`]. Anything else is [`ErrorKind::ServerError`].
+/// A message is [`ErrorKind::ServiceLimitReached`] when it contains `SQLITE_FULL` or when its
+/// lowercase form contains `exceeded` together with `limit`, `quota` or `allowance`. A message
+/// containing `SQLITE_TOOBIG` (a single row, string or blob beyond the per-value size limit of the
+/// object's SQLite database) is [`ErrorKind::TooLarge`]. Anything else is
+/// [`ErrorKind::ServerError`].
 ///
-/// The platform does not document the exact messages of the free plan, so these patterns must be
-/// confirmed on the deployed service.
+/// Cloudflare documents `SQLITE_FULL` for an object whose storage reached the per-object limit. The
+/// notes repo storage cap keeps an object far below that limit, so through the API that case is not
+/// expected. It is still treated as a service limit, because any full storage the service could
+/// meet is a platform limit, not the notes repo's own cap.
+///
+/// No message is documented for the account-wide storage total or for the free daily allowances.
+/// The `exceeded` patterns are a guess that has not been confirmed, and a message matching none of
+/// the patterns answers [`ErrorKind::ServerError`].
 pub fn classify(message: &str) -> ErrorKind {
     let lowercase = message.to_lowercase();
     let limit_exceeded = lowercase.contains("exceeded")
