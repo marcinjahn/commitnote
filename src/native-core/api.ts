@@ -1,4 +1,5 @@
 import type { LaunchAction } from "../app/launch-action";
+import type { ProviderCapabilities } from "../forge/provider-capabilities";
 import type { ProviderId } from "../forge/provider-id";
 import type { LoginStep } from "../login/login";
 import type { SettingScope } from "../settings/setting-scope";
@@ -8,7 +9,7 @@ import type { HostServices } from "./host-services";
 
 export type { ColorTag, LaunchAction, MessagePart, SettingScope };
 
-export const NATIVE_CORE_API_VERSION = 13;
+export const NATIVE_CORE_API_VERSION = 14;
 export const NATIVE_CORE_MARKER = "commitnote-native-core";
 
 export type NativePlatform = "ios" | "linux" | "android";
@@ -439,12 +440,20 @@ export interface RepositoryView {
   publicWarning: string | null;
 }
 
+export type LoginMethodView =
+  | {
+      kind: "access-token-and-repository";
+      accessTokenHint: string;
+      accessTokenCreationUrl: string;
+      repositoryCreationUrl: string;
+    }
+  | { kind: "notes-repo-id" };
+
 export interface ProviderView {
   id: ProviderId;
   name: string;
-  accessTokenHint: string;
-  accessTokenCreationUrl: string;
-  repositoryCreationUrl: string;
+  capabilities: ProviderCapabilities;
+  loginMethod: LoginMethodView;
 }
 
 export interface HistoryVersionView {

@@ -1,5 +1,6 @@
 import type {
   AccessTokenAndRepositoryLogin,
+  LoginMethod,
   RepositorySummary,
   StorageProvider,
 } from "../../forge/storage-provider";
@@ -30,7 +31,7 @@ import {
   loadStrengthChecker,
   strengthUserInputs,
 } from "../../ui/passphrase/passphrase-strength";
-import type { CoreCommands, RepositoryView } from "../api";
+import type { CoreCommands, LoginMethodView, RepositoryView } from "../api";
 import type { AppSession } from "../app-session";
 import { toCoreError, toCoreErrorFromStorage } from "../core-errors";
 import type { HostServices } from "../host-services";
@@ -63,6 +64,20 @@ function repositoryView(summary: RepositorySummary): RepositoryView {
     private: summary.private,
     publicWarning: summary.private ? null : PUBLIC_REPOSITORY_WARNING,
   };
+}
+
+function loginMethodView(login: LoginMethod, now: Date): LoginMethodView {
+  switch (login.kind) {
+    case "access-token-and-repository":
+      return {
+        kind: login.kind,
+        accessTokenHint: login.accessTokenHint ?? DEFAULT_ACCESS_TOKEN_HINT,
+        accessTokenCreationUrl: login.accessTokenCreationUrl(now),
+        repositoryCreationUrl: login.repositoryCreationUrl(),
+      };
+    case "notes-repo-id":
+      return { kind: login.kind };
+  }
 }
 
 export function createLoginCommands(context: {
@@ -120,20 +135,12 @@ export function createLoginCommands(context: {
     async "providers.list"(): Promise<Result<"providers.list">> {
       const now = new Date(host.clock.now());
       return {
-        providers: storageProviders(await app.registry()).flatMap(
-          (provider) => {
-            const login = provider.loginMethod;
-            if (login.kind !== "access-token-and-repository") return [];
-            return {
-              id: provider.id,
-              name: provider.name,
-              accessTokenHint:
-                login.accessTokenHint ?? DEFAULT_ACCESS_TOKEN_HINT,
-              accessTokenCreationUrl: login.accessTokenCreationUrl(now),
-              repositoryCreationUrl: login.repositoryCreationUrl(),
-            };
-          },
-        ),
+        providers: storageProviders(await app.registry()).map((provider) => ({
+          id: provider.id,
+          name: provider.name,
+          capabilities: provider.capabilities,
+          loginMethod: loginMethodView(provider.loginMethod, now),
+        })),
       };
     },
 

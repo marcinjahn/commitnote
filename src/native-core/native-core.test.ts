@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cachedTreeStorageKey } from "../blob-cache/cached-tree";
 import type { StorageProviderRegistry } from "../forge/registry";
+import { GITLAB_CAPABILITIES } from "../forge/gitlab/gitlab-capabilities";
 import { accessTokenLoginOf } from "../forge/testing/login-method-access";
 import {
   AUTO_REFRESH_THROTTLE_MS,
@@ -22,7 +23,11 @@ import {
   FOREIGN_REPOSITORY_HINT,
   PUBLIC_REPOSITORY_WARNING,
 } from "../ui/login/login-messages";
-import { CORE_COMMAND_NAMES, type NativeCoreHandle } from "./api";
+import {
+  CORE_COMMAND_NAMES,
+  type NativeCoreHandle,
+  type ProviderView,
+} from "./api";
 import { UNKNOWN_REQUEST_ID } from "./native-core";
 import {
   createCoreTestContext,
@@ -135,7 +140,56 @@ describe("native core requests", () => {
 });
 
 describe("login commands", () => {
-  it("lists the providers with their token hints and creation URLs", async () => {
+  it("lists every provider with its capabilities and login method", async () => {
+    const withGitLabCapabilities: StorageProviderRegistry = {
+      ...registry,
+      gitlab: { ...registry.gitlab, capabilities: GITLAB_CAPABILITIES },
+    };
+    const { providers } = await call(
+      startCore(withGitLabCapabilities),
+      "providers.list",
+    );
+    expect(providers).toEqual([
+      {
+        id: "github",
+        name: "GitHub",
+        capabilities: {
+          atomicCommits: "native",
+          historyRemoval: true,
+          blobPreUpload: true,
+          observedRateLimit: true,
+          sharing: { maxImages: 20, needsExtraTokenPermissions: true },
+          repositoryLink: true,
+        },
+        loginMethod: {
+          kind: "access-token-and-repository",
+          accessTokenHint: accessTokenLoginOf(registry.github).accessTokenHint,
+          accessTokenCreationUrl: expect.stringContaining("2026-10-01"),
+          repositoryCreationUrl: expect.any(String),
+        },
+      },
+      {
+        id: "gitlab",
+        name: "Fakelab",
+        capabilities: {
+          atomicCommits: "afterSetup",
+          historyRemoval: false,
+          blobPreUpload: false,
+          observedRateLimit: true,
+          sharing: { maxImages: 9, needsExtraTokenPermissions: true },
+          repositoryLink: true,
+        },
+        loginMethod: {
+          kind: "access-token-and-repository",
+          accessTokenHint: accessTokenLoginOf(registry.gitlab).accessTokenHint,
+          accessTokenCreationUrl: "https://fakelab.test/tokens/new",
+          repositoryCreationUrl: "https://fakelab.test/projects/new",
+        },
+      },
+    ]);
+  });
+
+  it("falls back to the default token hint when a provider has none", async () => {
     const withoutHint: StorageProviderRegistry = {
       ...registry,
       gitlab: {
@@ -147,21 +201,9 @@ describe("login commands", () => {
       },
     };
     const { providers } = await call(startCore(withoutHint), "providers.list");
-    expect(providers).toEqual([
-      expect.objectContaining({
-        id: "github",
-        name: "GitHub",
-        accessTokenHint: accessTokenLoginOf(registry.github).accessTokenHint,
-      }),
-      {
-        id: "gitlab",
-        name: "Fakelab",
-        accessTokenHint: DEFAULT_ACCESS_TOKEN_HINT,
-        accessTokenCreationUrl: "https://fakelab.test/tokens/new",
-        repositoryCreationUrl: "https://fakelab.test/projects/new",
-      },
-    ]);
-    expect(providers[0].accessTokenCreationUrl).toContain("2026-10-01");
+    expect(providers[1].loginMethod).toMatchObject({
+      accessTokenHint: DEFAULT_ACCESS_TOKEN_HINT,
+    });
   });
 
   describe("with a provider that logs in by notes repo id", () => {
@@ -171,6 +213,18 @@ describe("login commands", () => {
         gitlab: { ...registry.gitlab, loginMethod: { kind: "notes-repo-id" } },
       });
     }
+
+    it("lists it with its login method kind", async () => {
+      const { providers } = await call(
+        startWithNotesRepoIdProvider(),
+        "providers.list",
+      );
+      expect(providers.map(({ id }: ProviderView) => id)).toEqual([
+        "github",
+        "gitlab",
+      ]);
+      expect(providers[1].loginMethod).toEqual({ kind: "notes-repo-id" });
+    });
 
     it("refuses to list its repositories", async () => {
       const response = await send(
