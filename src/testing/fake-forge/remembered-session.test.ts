@@ -2,7 +2,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, describe, expect, it } from "vitest";
 import { argon2idDirect } from "../../crypto/argon2";
 import { memoizedArgon2id } from "../../crypto/testing/memoized-argon2id";
-import { adapterFactoryFor } from "../../forge/registry";
+import { adapterFactoryFor, providerFor } from "../../forge/registry";
 import { resumeSession } from "../../login/login";
 import { createSessionStore } from "../../session/session-store";
 import { createFakeForge } from "./fake-forge-factory";
@@ -63,6 +63,8 @@ describe("rememberFixtureSession", () => {
 
       const resumed = await resumeSession(loaded, {
         createAdapter: adapterFactoryFor(fakeForge.registry),
+        loginMethodOf: (provider) =>
+          providerFor(fakeForge.registry, provider)?.loginMethod,
         argon2id,
       });
       expect(resumed.kind).toBe("loggedIn");

@@ -34,6 +34,7 @@ export type CoreErrorKind =
   | "wrongPassphrase"
   | "initializationRaced"
   | "repositoryChanged"
+  | "unknownNotesRepo"
   | "treeTruncated"
   | "undecryptable"
   | "keyChanged"

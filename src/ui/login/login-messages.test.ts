@@ -69,6 +69,13 @@ describe("describeLoginError", () => {
     );
   });
 
+  it("describes an unknownNotesRepo error", () => {
+    const error: LoginError = { kind: "unknownNotesRepo" };
+    expect(describeLoginError(error, "Native storage")).toBe(
+      "No notes repo has this ID.",
+    );
+  });
+
   it("describes a repositoryChanged error", () => {
     const error: LoginError = { kind: "repositoryChanged" };
     expect(describeLoginError(error, "GitHub")).toBe(

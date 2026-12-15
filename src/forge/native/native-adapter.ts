@@ -139,6 +139,9 @@ class NativeAdapter implements StorageAdapter {
   private readonly onContentCreatingRequest: StorageAdapterOptions["onContentCreatingRequest"];
   private readonly blobTexts = new Map<string, string>();
   private authToken: string;
+  // The auth token of a commit carrying credentials whose response was lost:
+  // the service may have applied it and revoked `authToken`.
+  private unconfirmedAuthToken: string | null = null;
 
   constructor(
     private readonly notesRepoId: NotesRepoId,
@@ -167,6 +170,23 @@ class NativeAdapter implements StorageAdapter {
     this.onContentCreatingRequest?.({ operation });
   }
 
+  private async authorized<T>(
+    request: (authToken: string) => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await request(this.authToken);
+    } catch (error) {
+      const candidate = this.unconfirmedAuthToken;
+      if (candidate === null || !isStorageError(error, "Unauthorized")) {
+        throw error;
+      }
+      const result = await request(candidate);
+      this.authToken = candidate;
+      this.unconfirmedAuthToken = null;
+      return result;
+    }
+  }
+
   async inspect(): Promise<RepoInspection> {
     let head: string;
     try {
@@ -177,10 +197,12 @@ class NativeAdapter implements StorageAdapter {
       }
       throw error;
     }
-    const config = await this.client.getFile(this.notesRepoId, this.authToken, {
-      commit: head,
-      path: REPO_CONFIG_PATH,
-    });
+    const config = await this.authorized((authToken) =>
+      this.client.getFile(this.notesRepoId, authToken, {
+        commit: head,
+        path: REPO_CONFIG_PATH,
+      }),
+    );
     return {
       kind: "populated",
       canWrite: true,
@@ -196,10 +218,9 @@ class NativeAdapter implements StorageAdapter {
     const types = new Map<string, RootEntry["type"]>();
     let cursor: string | undefined;
     do {
-      const page = await this.client.getTree(this.notesRepoId, this.authToken, {
-        commit,
-        cursor,
-      });
+      const page = await this.authorized((authToken) =>
+        this.client.getTree(this.notesRepoId, authToken, { commit, cursor }),
+      );
       for (const { path } of page.items) {
         const slash = path.indexOf("/");
         const name = slash === -1 ? path : path.slice(0, slash);
@@ -227,7 +248,9 @@ class NativeAdapter implements StorageAdapter {
   }
 
   getHead(): Promise<string> {
-    return this.client.getHead(this.notesRepoId, this.authToken);
+    return this.authorized((authToken) =>
+      this.client.getHead(this.notesRepoId, authToken),
+    );
   }
 
   async listTree(commitSha: string): Promise<TreeEntry[]> {
@@ -238,10 +261,12 @@ class NativeAdapter implements StorageAdapter {
     const directories = new Set<string>();
     let cursor: string | undefined;
     do {
-      const page = await this.client.getTree(this.notesRepoId, this.authToken, {
-        commit: commitSha,
-        cursor,
-      });
+      const page = await this.authorized((authToken) =>
+        this.client.getTree(this.notesRepoId, authToken, {
+          commit: commitSha,
+          cursor,
+        }),
+      );
       for (const { path, blobSha } of page.items) {
         entries.push({ path, type: "blob", sha: blobSha });
         for (
@@ -274,13 +299,17 @@ class NativeAdapter implements StorageAdapter {
     if (!BLOB_SHA_PATTERN.test(sha)) {
       throw new StorageError("NotFound");
     }
-    return this.client.getBlob(this.notesRepoId, this.authToken, sha);
+    return this.authorized((authToken) =>
+      this.client.getBlob(this.notesRepoId, authToken, sha),
+    );
   }
 
   private async uploadBlob(bytes: Uint8Array): Promise<string> {
     const sha = await gitBlobShaOfBytes(bytes);
     this.report("createBlob");
-    await this.client.putBlob(this.notesRepoId, this.authToken, sha, bytes);
+    await this.authorized((authToken) =>
+      this.client.putBlob(this.notesRepoId, authToken, sha, bytes),
+    );
     return sha;
   }
 
@@ -339,14 +368,21 @@ class NativeAdapter implements StorageAdapter {
           }),
     };
     this.report("createCommit");
-    const result = await this.client.createCommit(
-      this.notesRepoId,
-      this.authToken,
-      body,
-    );
+    let result: CommitResult;
+    try {
+      result = await this.authorized((authToken) =>
+        this.client.createCommit(this.notesRepoId, authToken, body),
+      );
+    } catch (error) {
+      if (credentials !== undefined) {
+        this.unconfirmedAuthToken = credentials.authToken;
+      }
+      throw error;
+    }
     // The service revokes the old auth token in the same transaction.
     if (result.kind === "ok" && credentials !== undefined) {
       this.authToken = credentials.authToken;
+      this.unconfirmedAuthToken = null;
     }
     return result;
   }
@@ -355,10 +391,12 @@ class NativeAdapter implements StorageAdapter {
     request: ReplaceHistoryRequest,
   ): Promise<CommitResult> {
     this.report("createCommit");
-    return this.client.replaceHistory(this.notesRepoId, this.authToken, {
-      head: request.head,
-      message: request.message,
-    });
+    return this.authorized((authToken) =>
+      this.client.replaceHistory(this.notesRepoId, authToken, {
+        head: request.head,
+        message: request.message,
+      }),
+    );
   }
 
   async listCommits(request: ListCommitsRequest): Promise<CommitSummary[]> {
@@ -366,15 +404,13 @@ class NativeAdapter implements StorageAdapter {
     const commits: CommitSummary[] = [];
     let cursor: string | undefined;
     while (commits.length < limit) {
-      const page = await this.client.listCommits(
-        this.notesRepoId,
-        this.authToken,
-        {
+      const page = await this.authorized((authToken) =>
+        this.client.listCommits(this.notesRepoId, authToken, {
           from: request.from,
           path: request.path,
           cursor,
           limit: Math.min(limit - commits.length, MAX_COMMITS_PER_PAGE),
-        },
+        }),
       );
       commits.push(...page.items.map(commitSummary));
       if (page.nextCursor === null) break;
@@ -386,18 +422,21 @@ class NativeAdapter implements StorageAdapter {
   async findOldestCommit(
     request: FindOldestCommitRequest,
   ): Promise<CommitSummary | null> {
-    const commit = await this.client.getOldestCommit(
-      this.notesRepoId,
-      this.authToken,
-      { from: request.from, path: request.path },
+    const commit = await this.authorized((authToken) =>
+      this.client.getOldestCommit(this.notesRepoId, authToken, {
+        from: request.from,
+        path: request.path,
+      }),
     );
     return commit === null ? null : commitSummary(commit);
   }
 
   readFileAt(commitSha: string, path: string): Promise<FileAtCommit | null> {
-    return this.client.getFile(this.notesRepoId, this.authToken, {
-      commit: commitSha,
-      path,
-    });
+    return this.authorized((authToken) =>
+      this.client.getFile(this.notesRepoId, authToken, {
+        commit: commitSha,
+        path,
+      }),
+    );
   }
 }

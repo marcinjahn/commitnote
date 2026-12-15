@@ -1,5 +1,7 @@
 import type { LastView } from "../../app/last-view";
+import { providerFor } from "../../forge/registry";
 import { repositoryLabel } from "../../login/login";
+import { sessionAfterPassphraseChange } from "../../login/notes-repo-id-login";
 import {
   createPassphraseChange,
   type CommitPassphraseChangeResult,
@@ -179,9 +181,15 @@ export function createPassphraseCommands(context: {
     result: Extract<CommitPassphraseChangeResult, { ok: true }>,
   ): Promise<void> {
     const view = await loadLastView();
+    const session = await sessionAfterPassphraseChange(
+      current.session,
+      result.keyring,
+      providerFor(await app.registry(), current.session.coordinates.provider)
+        ?.loginMethod,
+    );
     await app.stop({ clearBlobCache: false });
     await app.start({
-      session: { ...current.session, keyring: result.keyring },
+      session,
       adapter: current.sourceAdapter,
       resumed: false,
       purgeBlobCache: true,

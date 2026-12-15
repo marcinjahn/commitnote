@@ -31,6 +31,7 @@ const LOGIN_KINDS: ReadonlySet<string> = new Set<LoginError["kind"]>([
   "wrongPassphrase",
   "initializationRaced",
   "repositoryChanged",
+  "unknownNotesRepo",
 ]);
 
 const SYNC_KINDS: ReadonlySet<string> = new Set<SyncError["kind"]>([

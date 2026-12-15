@@ -52,6 +52,7 @@ function deps(
 ): LoginDependencies {
   return {
     createAdapter: () => adapter,
+    loginMethodOf: () => undefined,
     argon2id: sharedMemoizedArgon2id,
     ...overrides,
   };
@@ -825,6 +826,21 @@ describe("resumeSession", () => {
     const result = await resumeSession(session, deps(adapter));
 
     expect(result).toEqual({ kind: "failed", error: { kind: "unauthorized" } });
+  });
+
+  it("does not re-read public parameters when a forge session is unauthorized", async () => {
+    const readPublicParameters = vi.fn();
+    adapter.failNext("inspect", new StorageError("Unauthorized"));
+
+    const result = await resumeSession(
+      session,
+      deps(adapter, {
+        loginMethodOf: () => ({ kind: "notes-repo-id", readPublicParameters }),
+      }),
+    );
+
+    expect(result).toEqual({ kind: "failed", error: { kind: "unauthorized" } });
+    expect(readPublicParameters).not.toHaveBeenCalled();
   });
 });
 

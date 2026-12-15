@@ -13,11 +13,13 @@ import type { StorageAdapter } from "../forge/storage-adapter";
 import {
   adapterFactoryFor,
   nameOfProvider,
+  providerFor,
   type StorageAdapterFactory,
   type StorageProviderRegistry,
 } from "../forge/registry";
 import type { ProviderId } from "../forge/provider-id";
 import type { LoginDependencies } from "../login/login";
+import { keyChangeConfirmation } from "../login/notes-repo-id-login";
 import type { SessionStore } from "../session/session-store";
 import type { Session } from "../session/session";
 import type { DeviceSettingsStore } from "../settings/device-settings-store";
@@ -187,6 +189,7 @@ export function createAppSession(options: {
     };
     return {
       createAdapter,
+      loginMethodOf: (provider) => providerFor(resolved, provider)?.loginMethod,
       argon2id: hostArgon2id(host.crypto),
       deviceName,
     };
@@ -244,6 +247,15 @@ export function createAppSession(options: {
       });
     },
     onRefreshState: () => undefined,
+    // A running session's adapter came from the loaded registry.
+    confirmKeyChangeFor: (session) =>
+      loadedRegistry === null
+        ? undefined
+        : keyChangeConfirmation(
+            session,
+            providerFor(loadedRegistry, session.coordinates.provider)
+              ?.loginMethod,
+          ),
   };
 
   async function stop(stopOptions: {

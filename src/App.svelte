@@ -44,6 +44,10 @@ import { flushBeforeLogOut } from "./app/log-out";
     resumeSession,
     unlockNotesRepo,
   } from "./login/login";
+  import {
+    keyChangeConfirmation,
+    sessionAfterPassphraseChange,
+  } from "./login/notes-repo-id-login";
   import type { RepositorySummary } from "./forge/storage-provider";
   import type { StorageAdapter } from "./forge/storage-adapter";
   import type { ProviderId } from "./forge/provider-id";
@@ -324,9 +328,14 @@ import { flushBeforeLogOut } from "./app/log-out";
   const currentDeviceName = () =>
     effectiveDeviceName(deviceSettingsStore.readDeviceName(), platformInputs);
 
+  function loginMethodOf(provider: ProviderId) {
+    return providerFor(registry, provider)?.loginMethod;
+  }
+
   function loginDeps() {
     return {
       createAdapter: budgetedCreateAdapter,
+      loginMethodOf,
       argon2id,
       deviceName: currentDeviceName,
     };
@@ -424,6 +433,8 @@ import { flushBeforeLogOut } from "./app/log-out";
       keyChanged = state;
       if (state !== null) resetReported();
     },
+    confirmKeyChangeFor: (session) =>
+      keyChangeConfirmation(session, loginMethodOf(session.coordinates.provider)),
     onRefreshState: (state) => {
       appRefreshError = state.lastError;
       appTreeLoaded = state.treeLoaded;
@@ -518,9 +529,14 @@ import { flushBeforeLogOut } from "./app/log-out";
   ): Promise<void> {
     if (phase.kind !== "app") return;
     const { running } = phase;
+    const session = await sessionAfterPassphraseChange(
+      running.session,
+      keyring,
+      loginMethodOf(running.session.coordinates.provider),
+    );
     await stopRunningApp(running, { clearBlobCache: false });
     await startApp(
-      { ...running.session, keyring },
+      session,
       running.sourceAdapter,
       running.rememberMe,
       describePassphraseChanged(check, history),

@@ -41,7 +41,10 @@ function setup(
     resumeRemembered({
       store: { loadRememberedSession: () => Promise.resolve(session) },
       registry: createStorageProviderRegistry({ storageServiceUrl: null }),
-      loginDeps: { createAdapter: () => adapter },
+      loginDeps: {
+        createAdapter: () => adapter,
+        loginMethodOf: () => undefined,
+      },
       onSessionLoaded,
       startFromCache,
       clearAfterFailure,

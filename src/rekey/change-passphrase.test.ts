@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { deriveAuthToken } from "../crypto/auth-token";
 import { readDeviceTrailer } from "../changes/device-trailer";
 import { decryptImage, encryptImage } from "../crypto/image-cipher";
 import { parseRepoConfig, serializeRepoConfig } from "../crypto/repo-config";
@@ -11,6 +12,7 @@ import type { AdapterCapabilities } from "../forge/provider-capabilities";
 import type {
   AtomicCommitSupport,
   CommitFileChange,
+  CommitRequest,
   StorageAdapter,
 } from "../forge/storage-adapter";
 import { gitBlobShaOfBytes } from "../forge/git-blob-sha";
@@ -270,6 +272,29 @@ describe("changing the passphrase", () => {
         "uploading",
       ]),
     );
+  });
+
+  it("carries the new public parameters and auth token on the commit", async () => {
+    const commits: CommitRequest[] = [];
+    const h = await setup({
+      adapter: (fake) =>
+        delegateAdapter(fake, {
+          commit: (request) => {
+            commits.push(request);
+            return fake.commit(request);
+          },
+        }),
+    });
+
+    const result = await changePassphrase(h);
+    if (!result.ok) throw new Error(result.failure.kind);
+
+    const { files } = await readTree(h.fixture.adapter);
+    expect(commits).toHaveLength(1);
+    expect(commits[0].credentials).toEqual({
+      publicParameters: files.get(REPO_CONFIG_PATH),
+      authToken: await deriveAuthToken(result.keyring.authKey!),
+    });
   });
 
   it("clears the shared versions of the share index and keeps it readable with the new key", async () => {

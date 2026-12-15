@@ -33,6 +33,8 @@ export function describeLoginError(
       return "The repository changed while it was being set up. Check it again.";
     case "repositoryChanged":
       return "The repository changed since it was checked. Check it again.";
+    case "unknownNotesRepo":
+      return "No notes repo has this ID.";
   }
 }
 

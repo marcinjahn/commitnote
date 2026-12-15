@@ -419,6 +419,65 @@ describe("commit", () => {
 
       expect(requests[1].authorization).toBe(`Bearer ${TOKEN}`);
     });
+
+    // The service applied the commit, revoking the old token, but its
+    // response never arrived.
+    function lostCommitService(): FakeResponder {
+      let applied = false;
+      return (request) => {
+        if (route(request) === "POST /commits") {
+          applied = true;
+          throw new TypeError("connection reset");
+        }
+        const current = applied ? NEW_TOKEN : TOKEN;
+        return request.authorization === `Bearer ${current}`
+          ? jsonResponse(200, { head: NEXT_HEAD })
+          : jsonResponse(401, { error: "unauthorized" });
+      };
+    }
+
+    it("switches to the new token once the old one is rejected after a lost response", async () => {
+      const { adapter, requests } = adapterWith(lostCommitService());
+
+      await expect(
+        adapter.commit({
+          parent: HEAD,
+          changes: [],
+          message: "rekey",
+          credentials: { publicParameters: "new-params", authToken: NEW_TOKEN },
+        }),
+      ).rejects.toMatchObject({ kind: "Network" });
+      expect(await adapter.getHead()).toBe(NEXT_HEAD);
+      expect(await adapter.getHead()).toBe(NEXT_HEAD);
+
+      expect(requests.slice(1).map((request) => request.authorization)).toEqual(
+        [`Bearer ${TOKEN}`, `Bearer ${NEW_TOKEN}`, `Bearer ${NEW_TOKEN}`],
+      );
+    });
+
+    it("keeps the old token while it is accepted after a lost response", async () => {
+      const { adapter, requests } = adapterWith((request) => {
+        if (route(request) === "POST /commits") {
+          throw new TypeError("connection reset");
+        }
+        return request.authorization === `Bearer ${TOKEN}`
+          ? jsonResponse(200, { head: HEAD })
+          : jsonResponse(401, { error: "unauthorized" });
+      });
+
+      await expect(
+        adapter.commit({
+          parent: HEAD,
+          changes: [],
+          message: "rekey",
+          credentials: { publicParameters: "new-params", authToken: NEW_TOKEN },
+        }),
+      ).rejects.toMatchObject({ kind: "Network" });
+      expect(await adapter.getHead()).toBe(HEAD);
+
+      expect(requests[1].authorization).toBe(`Bearer ${TOKEN}`);
+      expect(requests).toHaveLength(2);
+    });
   });
 });
 

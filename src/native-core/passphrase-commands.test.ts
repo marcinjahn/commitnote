@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { deriveAuthToken } from "../crypto/auth-token";
 import { verifyKeyCheck } from "../crypto/keyring";
 import { parseRepoConfig } from "../crypto/repo-config";
 import { sharedMemoizedArgon2id } from "../crypto/testing/shared-argon2id";
@@ -16,7 +17,12 @@ import {
 } from "../ui/passphrase/passphrase-messages";
 import { ENABLE_ATOMIC_LABEL } from "../ui/import/import-messages";
 import { readBackNativeRepo } from "../../scripts/native-core/read-back";
+import { delegateAdapter } from "../forge/fake/delegating-adapter";
+import { NATIVE_CAPABILITIES } from "../forge/native/native-capabilities";
+import { generateNotesRepoId } from "../forge/native/notes-repo-id";
 import type { StorageProviderRegistry } from "../forge/registry";
+import type { CommitRequest } from "../forge/storage-adapter";
+import type { StorageProvider } from "../forge/storage-provider";
 import type { NativeCoreHandle } from "./api";
 import type { AppSession, NativeRunningApp } from "./app-session";
 import { withAtomicSetupNeeded } from "./testing/atomic-setup-registry";
@@ -344,6 +350,89 @@ describe("passphrase change", () => {
     expect(await ctx.send(core, "passphrase.commitChange")).toMatchObject({
       ok: false,
       error: { kind: "notReady" },
+    });
+  });
+});
+
+describe("passphrase change of a notes repo ID session", () => {
+  const NOTES_REPO_ID = generateNotesRepoId((length) =>
+    new Uint8Array(length).fill(7),
+  );
+
+  // Native storage as far as the core sees it, keeping the notes in the
+  // fake forge's sample repo.
+  function withNativeStorage(
+    base: StorageProviderRegistry,
+    commits: CommitRequest[],
+  ): StorageProviderRegistry {
+    const forgeAdapter = () =>
+      base.github.createAdapter(
+        { provider: "github", owner: "sample", repo: "notes" },
+        { accessToken: "test-token" },
+      );
+    const native: StorageProvider<"native"> = {
+      id: "native",
+      name: "Native storage",
+      capabilities: NATIVE_CAPABILITIES,
+      loginMethod: {
+        kind: "notes-repo-id",
+        async readPublicParameters() {
+          const adapter = forgeAdapter();
+          const file = await adapter.readFileAt(
+            await adapter.getHead(),
+            REPO_CONFIG_PATH,
+          );
+          return file?.text ?? null;
+        },
+      },
+      createAdapter: () => {
+        const adapter = forgeAdapter();
+        return delegateAdapter(adapter, {
+          commit: (request) => {
+            commits.push(request);
+            return adapter.commit(request);
+          },
+        });
+      },
+    };
+    return { ...base, native };
+  }
+
+  it("continues with the auth token of the new keyring", async () => {
+    const commits: CommitRequest[] = [];
+    const core = await started((base) => withNativeStorage(base, commits));
+    const registry = await app.registry();
+    const coordinates = {
+      provider: "native",
+      notesRepoId: NOTES_REPO_ID,
+    } as const;
+    await app.start({
+      session: {
+        repoUrl: null,
+        coordinates,
+        accessToken: "old-auth-token",
+        keyring: current().session.keyring,
+      },
+      adapter: registry.native!.createAdapter(coordinates, {
+        accessToken: "old-auth-token",
+      }),
+      resumed: false,
+    });
+
+    expect((await prepare(core)).outcome).toMatchObject({ kind: "review" });
+    expect(await ctx.call(core, "passphrase.commitChange")).toEqual({
+      outcome: { kind: "changed" },
+    });
+
+    const newToken = await deriveAuthToken(current().session.keyring.authKey!);
+    expect(commits.at(-1)?.credentials?.authToken).toBe(newToken);
+    expect(current().session).toMatchObject({
+      coordinates,
+      accessToken: newToken,
+    });
+    expect(await app.store.loadRememberedSession()).toMatchObject({
+      coordinates,
+      accessToken: newToken,
     });
   });
 });

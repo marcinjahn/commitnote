@@ -13,6 +13,19 @@ describe("toCoreError", () => {
     });
   });
 
+  it("maps an unknown notes repo as a non-transient login error", () => {
+    expect(
+      toCoreError(
+        { kind: "unknownNotesRepo" },
+        { source: "login", providerName: "Native storage" },
+      ),
+    ).toEqual({
+      kind: "unknownNotesRepo",
+      message: "No notes repo has this ID.",
+      transient: false,
+    });
+  });
+
   it("maps a sync error of a kind shared with login errors with the sync copy", () => {
     expect(toCoreError({ kind: "unauthorized" }, { source: "sync", providerName: "GitHub" })).toEqual({
       kind: "unauthorized",

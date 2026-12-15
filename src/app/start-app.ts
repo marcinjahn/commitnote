@@ -71,6 +71,11 @@ export interface StartAppDeps<S = undefined> {
   readonly onRefreshTrigger?: (trigger: "visible" | "online") => void;
   afterStart?(context: AfterStartContext): () => void;
   onKeyChanged(state: { readonly unsavedCount: number } | null): void;
+  /**
+   * How the session's engine confirms that an `Unauthorized` failure means
+   * the passphrase was changed elsewhere; undefined where it cannot mean that.
+   */
+  confirmKeyChangeFor?(session: Session): (() => Promise<boolean>) | undefined;
   onRefreshState(state: {
     readonly lastError: SyncError | null;
     readonly treeLoaded: boolean;
@@ -165,6 +170,7 @@ async function launch<S>(
     session.coordinates.provider,
     cachedAdapter,
   );
+  const confirmKeyChange = deps.confirmKeyChangeFor?.(session);
   const engine = createSyncEngine({
     adapter: cachedAdapter,
     keyring: session.keyring,
@@ -173,6 +179,7 @@ async function launch<S>(
     isOnline: () => ports.connectivity.isOnline(),
     deviceName: deps.deviceName,
     ...(blobCache === null ? {} : { blobCache }),
+    ...(confirmKeyChange === undefined ? {} : { confirmKeyChange }),
   });
   const cachedTreeStore =
     blobCache === null

@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { NotePath } from "../changes/change";
 import { sampleNotesRepoKeyring } from "../testing/sample-notes-repo/sample-notes-repo-keyring";
 import { type Keyring } from "../crypto/keyring";
@@ -57,6 +57,7 @@ function wrap(inner: FakeForgeAdapter, commits: CommitRequest[]): StorageAdapter
 async function setup(options?: {
   readonly budget?: (clock: ReturnType<typeof createTestClock>) => RateBudget;
   readonly wireBudget?: boolean;
+  readonly confirmKeyChange?: () => Promise<boolean>;
 }): Promise<Harness> {
   const clock = createTestClock(START);
   const rateBudget = options?.budget?.(clock);
@@ -69,7 +70,15 @@ async function setup(options?: {
   });
   const commits: CommitRequest[] = [];
   const adapter = wrap(fake, commits);
-  const engine = createSyncEngine({ adapter, keyring, clock, rateBudget });
+  const engine = createSyncEngine({
+    adapter,
+    keyring,
+    clock,
+    rateBudget,
+    ...(options?.confirmKeyChange === undefined
+      ? {}
+      : { confirmKeyChange: options.confirmKeyChange }),
+  });
   await engine.refresh();
   return {
     fake,
@@ -427,6 +436,79 @@ describe("sync engine failure handling", () => {
     expect(h.engine.getState().pending).toEqual([]);
     expect(okCommitCount(h.fake, h.start)).toBe(1);
     expect(await mainContent(h.fake, WELCOME)).toBe("kept");
+  });
+
+  describe("with a key change confirmation", () => {
+    const confirming = (answer: boolean) => vi.fn(async () => answer);
+
+    it("stops for the key change when a rejected save turns out to be one", async () => {
+      const confirmKeyChange = confirming(true);
+      const h = await setup({ confirmKeyChange });
+      h.fake.failNext("commit", new StorageError("Unauthorized"));
+
+      h.engine.editNote(WELCOME, "kept");
+      await h.engine.flush();
+
+      const state = h.engine.getState();
+      expect(confirmKeyChange).toHaveBeenCalledTimes(1);
+      expect(state.stopped).toEqual({ kind: "keyChanged" });
+      expect(state.save).toEqual({
+        kind: "waiting",
+        reason: "failed",
+        retryAt: null,
+        error: { kind: "keyChanged" },
+      });
+      expect(state.pending).toEqual([
+        { kind: "update-note", path: WELCOME, content: "kept" },
+      ]);
+    });
+
+    it("stops for the key change when a rejected refresh turns out to be one", async () => {
+      const confirmKeyChange = confirming(true);
+      const h = await setup({ confirmKeyChange });
+      h.fake.failNext("getHead", new StorageError("Unauthorized"));
+
+      await h.engine.refresh();
+
+      const state = h.engine.getState();
+      expect(confirmKeyChange).toHaveBeenCalledTimes(1);
+      expect(state.stopped).toEqual({ kind: "keyChanged" });
+      expect(state.refresh.lastError).toEqual({ kind: "keyChanged" });
+    });
+
+    it("keeps the unauthorized error when the key did not change", async () => {
+      const confirmKeyChange = confirming(false);
+      const h = await setup({ confirmKeyChange });
+      h.fake.failNext("commit", new StorageError("Unauthorized"));
+      h.engine.editNote(WELCOME, "kept");
+      await h.engine.flush();
+      h.fake.failNext("getHead", new StorageError("Unauthorized"));
+      await h.engine.refresh();
+
+      const state = h.engine.getState();
+      expect(confirmKeyChange).toHaveBeenCalledTimes(2);
+      expect(state.stopped).toBeNull();
+      expect(state.save).toEqual({
+        kind: "waiting",
+        reason: "failed",
+        retryAt: expect.any(Number),
+        error: { kind: "unauthorized" },
+      });
+      expect(state.refresh.lastError).toEqual({ kind: "unauthorized" });
+    });
+
+    it("is not asked about other failures", async () => {
+      const confirmKeyChange = confirming(true);
+      const h = await setup({ confirmKeyChange });
+      h.fake.failNext("getHead", new StorageError("Network"));
+
+      await h.engine.refresh();
+
+      expect(confirmKeyChange).toHaveBeenCalledTimes(0);
+      expect(h.engine.getState().refresh.lastError).toEqual({
+        kind: "network",
+      });
+    });
   });
 
   it("records a full storage as the refresh error", async () => {

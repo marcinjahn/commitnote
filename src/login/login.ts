@@ -1,4 +1,3 @@
-import { encodeInitializeMessage } from "../changes/encode-change-set";
 import {
   README_COMMIT_MESSAGE,
   README_PATH,
@@ -12,9 +11,10 @@ import {
 } from "../crypto/keyring";
 import type { RandomSource } from "../crypto/random";
 import type { RepoConfig } from "../crypto/repo-config";
-import { parseRepoConfig, serializeRepoConfig } from "../crypto/repo-config";
+import { serializeRepoConfig } from "../crypto/repo-config";
 import { REPO_CONFIG_PATH } from "../format/v1";
 import { isStorageError } from "../forge/errors";
+import type { ProviderId } from "../forge/provider-id";
 import type {
   CommitResult,
   StorageAdapter,
@@ -23,12 +23,19 @@ import type {
 } from "../forge/storage-adapter";
 import type {
   AccessTokenAndRepositoryLogin,
+  LoginMethod,
   RepositorySummary,
 } from "../forge/storage-provider";
 import type { StorageAdapterFactory } from "../forge/registry";
 import { formatNotesRepoId } from "../forge/native/notes-repo-id";
 import type { RepoCoordinates } from "../forge/repo-coordinates";
 import type { Session } from "../session/session";
+import {
+  initializeMessageFor,
+  mapInspectError,
+  readRepoConfig,
+} from "./login-support";
+import { keyChangeConfirmation } from "./notes-repo-id-login";
 
 export type LoginError =
   | { readonly kind: "unauthorized" }
@@ -42,7 +49,8 @@ export type LoginError =
   | { readonly kind: "newerFormat"; readonly formatVersion: number }
   | { readonly kind: "wrongPassphrase" }
   | { readonly kind: "initializationRaced" }
-  | { readonly kind: "repositoryChanged" };
+  | { readonly kind: "repositoryChanged" }
+  | { readonly kind: "unknownNotesRepo" };
 
 export type LoginStep =
   | "listingRepositories"
@@ -50,6 +58,7 @@ export type LoginStep =
 
 export interface LoginDependencies {
   readonly createAdapter: StorageAdapterFactory;
+  readonly loginMethodOf: (provider: ProviderId) => LoginMethod | undefined;
   readonly argon2id?: Argon2idFunction;
   readonly random?: RandomSource;
   readonly now?: () => Date;
@@ -111,30 +120,6 @@ type RepositoryCheck =
       readonly head: string;
     }
   | { readonly kind: "error"; readonly error: LoginError };
-
-function mapInspectError(error: unknown): LoginError {
-  if (!isStorageError(error)) throw error;
-  switch (error.kind) {
-    case "Unauthorized":
-      return { kind: "unauthorized" };
-    case "NotFound":
-    case "Forbidden":
-      return { kind: "noAccess" };
-    case "RateLimited":
-    case "ServiceLimitReached":
-      return {
-        kind: "rateLimited",
-        retryAfterMs: error.retryAfterMs ?? 60_000,
-      };
-    case "Network":
-      return { kind: "network" };
-    case "Server":
-    case "StorageFull":
-    case "TooLarge":
-    case "TreeTruncated":
-      return { kind: "server" };
-  }
-}
 
 function mapInitializeError(error: unknown): LoginError {
   if (!isStorageError(error)) throw error;
@@ -212,18 +197,12 @@ async function checkRepository(
     };
   }
 
-  const parsed = parseRepoConfig(inspection.main.repoConfigText);
-  if (parsed.kind === "invalid") {
-    return { kind: "error", error: { kind: "foreign" } };
-  }
-  if (parsed.kind === "newerFormat") {
-    return {
-      kind: "error",
-      error: { kind: "newerFormat", formatVersion: parsed.formatVersion },
-    };
+  const reading = readRepoConfig(inspection.main.repoConfigText);
+  if (reading.kind === "error") {
+    return { kind: "error", error: reading.error };
   }
 
-  return { kind: "config", config: parsed.config, head: inspection.main.head };
+  return { kind: "config", config: reading.config, head: inspection.main.head };
 }
 
 export type RepositoryListResult =
@@ -382,15 +361,7 @@ export async function initializeNotesRepo(
   });
 
   onStep?.("initializing");
-  const initializeMessage = await encodeInitializeMessage(
-    deps.deviceName === undefined
-      ? null
-      : {
-          name: deps.deviceName(),
-          contentKey: keyring.contentKey,
-          random: deps.random,
-        },
-  );
+  const initializeMessage = await initializeMessageFor(keyring, deps);
   let result: CommitResult;
   try {
     result =
@@ -443,6 +414,21 @@ export async function initializeNotesRepo(
   return { kind: "loggedIn", session, adapter: pending.adapter };
 }
 
+/**
+ * A notes repo ID session is rejected with unauthorized when the passphrase
+ * was changed elsewhere, because its auth token no longer matches.
+ */
+async function keyChanged(
+  session: Session,
+  deps: LoginDependencies,
+): Promise<boolean> {
+  const confirm = keyChangeConfirmation(
+    session,
+    deps.loginMethodOf(session.coordinates.provider),
+  );
+  return confirm !== undefined && (await confirm());
+}
+
 export async function resumeSession(
   session: Session,
   deps: LoginDependencies,
@@ -454,6 +440,12 @@ export async function resumeSession(
 
   const check = await checkRepository(adapter, onStep);
   if (check.kind === "error") {
+    if (
+      check.error.kind === "unauthorized" &&
+      (await keyChanged(session, deps))
+    ) {
+      return { kind: "failed", error: { kind: "wrongPassphrase" } };
+    }
     return { kind: "failed", error: check.error };
   }
   if (check.kind === "empty" || check.kind === "almostEmpty") {

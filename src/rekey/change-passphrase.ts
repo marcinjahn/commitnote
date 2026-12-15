@@ -3,6 +3,7 @@ import {
   type DeviceStamp,
 } from "../changes/encode-change-set";
 import type { Argon2idFunction } from "../crypto/argon2";
+import { deriveAuthToken } from "../crypto/auth-token";
 import {
   createRepoConfig,
   deriveKeyring,
@@ -19,6 +20,7 @@ import { isStorageError } from "../forge/errors";
 import type {
   AtomicCommitSupport,
   CommitFileChange,
+  CommitRequest,
   CommitResult,
   StorageAdapter,
 } from "../forge/storage-adapter";
@@ -96,6 +98,8 @@ export interface PreparedPassphraseChange {
   readonly parent: string;
   readonly changes: readonly CommitFileChange[];
   readonly keyring: Keyring;
+  /** The new public parameters, also among `changes`. */
+  readonly newConfigText: string;
   /** Blob SHA of every file main must hold once the change landed. */
   readonly expected: ReadonlyMap<string, string>;
   /** Replace main's history with the change's commit once it landed. */
@@ -336,6 +340,7 @@ async function buildChange(
     parent: head,
     changes: plan.changes,
     keyring: newKeyring,
+    newConfigText,
     expected: await expectedTree(listing, plan.changes),
     removeHistory:
       input.removeHistory === true &&
@@ -458,6 +463,19 @@ async function landed(
   };
 }
 
+async function credentialsOf(
+  prepared: PreparedPassphraseChange,
+): Promise<NonNullable<CommitRequest["credentials"]>> {
+  const { authKey } = prepared.keyring;
+  if (authKey === null) {
+    throw new Error("A freshly derived keyring always has an auth key");
+  }
+  return {
+    publicParameters: prepared.newConfigText,
+    authToken: await deriveAuthToken(authKey),
+  };
+}
+
 const UNSETTLED: CommitPassphraseChangeResult = {
   ok: false,
   failure: { kind: "outcomeUnknown" },
@@ -523,6 +541,7 @@ export async function commitPassphraseChange(
       changes,
       message: await encodeChangePassphraseMessage(deviceStamp(deps, prepared)),
       atomic: true,
+      credentials: await credentialsOf(prepared),
     });
   } catch (caught) {
     error = caught;

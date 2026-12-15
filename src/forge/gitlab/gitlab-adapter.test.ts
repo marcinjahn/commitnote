@@ -304,7 +304,11 @@ describe("GitLabAdapter", () => {
       branch: MAIN_BRANCH,
     });
     const adapter = makeAdapter();
-    const deps = { createAdapter: () => adapter, argon2id: argon2idDirect };
+    const deps = {
+      createAdapter: () => adapter,
+      loginMethodOf: () => undefined,
+      argon2id: argon2idDirect,
+    };
     const repository = {
       coordinates: { provider: "gitlab", owner: "acme/team", repo: "notes" },
       url: "https://gitlab.com/acme/team/notes",

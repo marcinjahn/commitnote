@@ -630,6 +630,12 @@ export function createSyncEngine(options: {
   readonly noteContentCache?: NoteContentCache;
   readonly isOnline?: () => boolean;
   readonly deviceName?: () => string;
+  /**
+   * Asked after an `Unauthorized` failure whether it is because the
+   * passphrase was changed elsewhere; `true` stops the engine as on a
+   * key-check mismatch.
+   */
+  readonly confirmKeyChange?: () => Promise<boolean>;
 }): SyncEngine {
   const { keyring, clock } = options;
   const isOnline = options.isOnline ?? (() => true);
@@ -1148,10 +1154,11 @@ export function createSyncEngine(options: {
       noteContentCache.set(blobSha, content);
       applyOpenNoteResult(epoch, { kind: "loaded", path, blobSha, content });
     } catch (error) {
+      const keyChanged = await stoppedForKeyChange(error);
       applyOpenNoteResult(epoch, {
         kind: "failed",
         path,
-        error: toSyncError(error),
+        error: keyChanged ? KEY_CHANGED : toSyncError(error),
       });
     }
   }
@@ -1720,8 +1727,8 @@ export function createSyncEngine(options: {
         ) {
           return;
         }
-        const mapped = mapStorageError(error);
-        failAttempt(mapped);
+        if (await stoppedForKeyChange(error)) return;
+        failAttempt(mapStorageError(error));
         return;
       }
       console.error("Save failed", error);
@@ -1819,6 +1826,27 @@ export function createSyncEngine(options: {
       },
     }));
     if (state.save.kind === "waiting") scheduleRetry(retryAt);
+  }
+
+  /**
+   * Stops the engine when an `Unauthorized` failure turns out to be a
+   * passphrase change; resolves whether it did.
+   */
+  async function stoppedForKeyChange(error: unknown): Promise<boolean> {
+    if (
+      options.confirmKeyChange === undefined ||
+      !isStorageError(error, "Unauthorized")
+    ) {
+      return false;
+    }
+    let changed: boolean;
+    try {
+      changed = await options.confirmKeyChange();
+    } catch {
+      changed = false;
+    }
+    if (changed) stopForKeyChange();
+    return changed;
   }
 
   function stopForKeyChange(): void {
@@ -2324,7 +2352,8 @@ export function createSyncEngine(options: {
     } catch (error) {
       if (error instanceof KeyChangedError) stopForKeyChange();
       const mapped =
-        error instanceof KeyChangedError
+        error instanceof KeyChangedError ||
+        (await stoppedForKeyChange(error))
           ? KEY_CHANGED
           : isStorageError(error)
             ? mapStorageError(error)
