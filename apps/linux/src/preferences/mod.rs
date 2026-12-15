@@ -97,6 +97,7 @@ pub fn present(model: &AppModel, anchor: &impl IsA<gtk::Widget>) -> Option<adw::
     preferences.show_save();
     preferences.show_export();
     preferences.show_import();
+    preferences.load_notes_repo_id();
     dialog.present(Some(anchor));
     Some(dialog)
 }
@@ -192,6 +193,21 @@ impl Preferences {
             self.dialog.force_close();
         }
         stale
+    }
+
+    fn load_notes_repo_id(self: &Rc<Self>) {
+        let model = self.binding.model().clone();
+        let preferences = Rc::downgrade(self);
+        glib::spawn_future_local(async move {
+            let Some(id) = model.notes_repo_id().await else {
+                return;
+            };
+            if let Some(preferences) = preferences.upgrade() {
+                preferences
+                    .data
+                    .show_notes_repo_id(&id, &preferences.dialog);
+            }
+        });
     }
 
     fn show_view(&self) {

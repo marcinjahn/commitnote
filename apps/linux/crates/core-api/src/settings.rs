@@ -118,6 +118,10 @@ pub struct DataCopy {
     pub import_label: String,
     pub importing_label: String,
     pub change_passphrase_label: String,
+    pub notes_repo_id_label: String,
+    pub notes_repo_id_copy_label: String,
+    pub notes_repo_id_copied: String,
+    pub notes_repo_id_hint: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

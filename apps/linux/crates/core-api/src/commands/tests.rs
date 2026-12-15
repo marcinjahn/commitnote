@@ -53,6 +53,10 @@ fn empty_params_encode_as_empty_objects() {
         params_json::<LoginLastRepository>(&LoginLastRepositoryParams {}),
         empty
     );
+    assert_eq!(
+        params_json::<SessionNotesRepoId>(&SessionNotesRepoIdParams {}),
+        empty
+    );
     assert_eq!(params_json::<TreeGet>(&TreeGetParams {}), empty);
     assert_eq!(params_json::<SyncRefresh>(&SyncRefreshParams {}), empty);
     assert_eq!(params_json::<DeviceName>(&DeviceNameParams {}), empty);
@@ -82,6 +86,7 @@ fn every_command_has_a_distinct_name() {
         PassphraseStrengthCheck::NAME,
         SessionResume::NAME,
         SessionLogout::NAME,
+        SessionNotesRepoId::NAME,
         TreeGet::NAME,
         NoteOpen::NAME,
         SyncRefresh::NAME,
@@ -466,6 +471,16 @@ fn session_results() {
             message: "m".into()
         }
     );
+    assert_eq!(
+        decode::<SessionNotesRepoId>(r#"{"notesRepoId":"abcd-efgh-jkmn-pqrs-tvwx-yz01-2345"}"#)
+            .notes_repo_id
+            .as_deref(),
+        Some("abcd-efgh-jkmn-pqrs-tvwx-yz01-2345")
+    );
+    assert_eq!(
+        decode::<SessionNotesRepoId>(r#"{"notesRepoId":null}"#).notes_repo_id,
+        None
+    );
 }
 
 #[test]
@@ -679,7 +694,7 @@ fn settings_copy_json(vim: bool) -> String {
         ""
     };
     format!(
-        r##"{{"title":"Settings","intro":"i","sections":{{"appearance":"a","editor":"e","notes":"n","thisDevice":"t","dataSecurity":"d"}},"scopeLabels":{{"synced":"All devices","device":"This device"}},"colorMode":{CHOICE},"accentColor":{{"label":"Accent","options":[{{"id":"system","label":"System","light":null,"dark":null}},{{"id":"blue","label":"Blue","light":"#0000ff","dark":"#8888ff"}}]}},"noteFont":{{"label":"Font","options":[{{"id":"sans","label":"Sans","description":null}}],"previewHeading":"h","previewBody":"b","previewCode":"c"}},"editorUnavailable":"u","typeToStart":{{"label":"Type to start","hint":"th"}},{vim}"newNotePlacement":{CHOICE},"newFolderPlacement":{CHOICE},"deviceName":{{"label":"l","hint":"h","maxLength":40}},"reopenLastView":{{"label":"r"}},"data":{{"exportLabel":"1","exportingLabel":"2","exportShareLabel":"3","exportFilesLabel":"4","exportFailed":"5","importLabel":"6","importingLabel":"7","changePassphraseLabel":"8"}},"retryLabel":"Retry"}}"##
+        r##"{{"title":"Settings","intro":"i","sections":{{"appearance":"a","editor":"e","notes":"n","thisDevice":"t","dataSecurity":"d"}},"scopeLabels":{{"synced":"All devices","device":"This device"}},"colorMode":{CHOICE},"accentColor":{{"label":"Accent","options":[{{"id":"system","label":"System","light":null,"dark":null}},{{"id":"blue","label":"Blue","light":"#0000ff","dark":"#8888ff"}}]}},"noteFont":{{"label":"Font","options":[{{"id":"sans","label":"Sans","description":null}}],"previewHeading":"h","previewBody":"b","previewCode":"c"}},"editorUnavailable":"u","typeToStart":{{"label":"Type to start","hint":"th"}},{vim}"newNotePlacement":{CHOICE},"newFolderPlacement":{CHOICE},"deviceName":{{"label":"l","hint":"h","maxLength":40}},"reopenLastView":{{"label":"r"}},"data":{{"exportLabel":"1","exportingLabel":"2","exportShareLabel":"3","exportFilesLabel":"4","exportFailed":"5","importLabel":"6","importingLabel":"7","changePassphraseLabel":"8","notesRepoIdLabel":"9","notesRepoIdCopyLabel":"10","notesRepoIdCopied":"11","notesRepoIdHint":"12"}},"retryLabel":"Retry"}}"##
     )
 }
 
@@ -704,6 +719,10 @@ fn settings_open_result_without_vim_mode() {
     assert_eq!(value.copy.note_font.preview_code, "c");
     assert_eq!(value.copy.device_name.max_length, 40);
     assert_eq!(value.copy.data.change_passphrase_label, "8");
+    assert_eq!(value.copy.data.notes_repo_id_label, "9");
+    assert_eq!(value.copy.data.notes_repo_id_copy_label, "10");
+    assert_eq!(value.copy.data.notes_repo_id_copied, "11");
+    assert_eq!(value.copy.data.notes_repo_id_hint, "12");
     assert_eq!(value.copy.type_to_start.hint, "th");
     assert_eq!(value.copy.vim_mode, None);
     assert_eq!(value.view.values.vim_mode, None);

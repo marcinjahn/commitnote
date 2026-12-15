@@ -33,6 +33,14 @@ pub struct SessionLogoutResult {
     pub outcome: LogoutOutcome,
 }
 
+empty_shape!(SessionNotesRepoIdParams);
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionNotesRepoIdResult {
+    pub notes_repo_id: Option<String>,
+}
+
 command!(
     SessionResume,
     "session.resume",
@@ -44,4 +52,10 @@ command!(
     "session.logout",
     SessionLogoutParams,
     SessionLogoutResult
+);
+command!(
+    SessionNotesRepoId,
+    "session.notesRepoId",
+    SessionNotesRepoIdParams,
+    SessionNotesRepoIdResult
 );

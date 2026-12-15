@@ -54,6 +54,7 @@ fn typed_commands_are_declared_in_typescript() {
         PassphraseStrengthCheck::NAME,
         SessionResume::NAME,
         SessionLogout::NAME,
+        SessionNotesRepoId::NAME,
         TreeGet::NAME,
         NoteOpen::NAME,
         SyncRefresh::NAME,

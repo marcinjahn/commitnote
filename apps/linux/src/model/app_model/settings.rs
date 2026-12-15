@@ -1,9 +1,10 @@
 use std::rc::Rc;
 
 use commitnote_core_api::commands::{
-    DeviceSetName, DeviceSetNameParams, SettingsChange, SettingsChangeParams, SettingsFlush,
-    SettingsFlushParams, SettingsOpen, SettingsOpenParams, SettingsOpenResult, SettingsRetry,
-    SettingsRetryParams, SettingsSetScope, SettingsSetScopeParams,
+    DeviceSetName, DeviceSetNameParams, SessionNotesRepoId, SessionNotesRepoIdParams,
+    SettingsChange, SettingsChangeParams, SettingsFlush, SettingsFlushParams, SettingsOpen,
+    SettingsOpenParams, SettingsOpenResult, SettingsRetry, SettingsRetryParams, SettingsSetScope,
+    SettingsSetScopeParams,
 };
 use commitnote_core_api::settings::{
     AccentOptionView, ScopedSettingKey, SettingKeyView, SettingScope, SettingsCopy,
@@ -117,6 +118,21 @@ impl AppModel {
 }
 
 impl AppModel {
+    /// The current session's notes repo ID in display form; `None` for a forge session and when
+    /// the session ended before the core answered.
+    pub async fn notes_repo_id(&self) -> Option<String> {
+        match self
+            .request_in_session::<SessionNotesRepoId>(SessionNotesRepoIdParams {})
+            .await?
+        {
+            Ok(result) => result.notes_repo_id,
+            Err(error) => {
+                warn("could not read the notes repo ID", &error);
+                None
+            }
+        }
+    }
+
     pub(super) async fn load_settings(&self) {
         let generation = self.imp().generation.get();
         let result = self.request::<SettingsOpen>(SettingsOpenParams {}).await;
@@ -196,10 +212,13 @@ impl AppModel {
 mod tests {
     use std::cell::Cell;
 
+    use commitnote_core_api::Secret;
+    use commitnote_core_api::commands::{LoginOpenNotesRepo, LoginOpenNotesRepoParams};
     use commitnote_core_api::settings::SettingsSaveState;
+    use commitnote_core_api::shapes::ProviderId;
     use serde_json::json;
 
-    use super::super::tests::{Session, fake_bundle, run};
+    use super::super::tests::{PASSPHRASE, Session, fake_bundle, run};
     use super::super::{LogOutResult, Route};
     use super::*;
     use crate::fonts::NoteFont;
@@ -300,6 +319,37 @@ mod tests {
             assert!(settings.get() >= 1);
             assert_eq!(appearance.get(), 1);
             assert_eq!(model.appearance().color_mode, ColorMode::Dark);
+        });
+    }
+
+    #[test]
+    fn a_forge_session_has_no_notes_repo_id() {
+        run(|| async {
+            let session = ready_session().await;
+            assert_eq!(session.model.notes_repo_id().await, None);
+        });
+    }
+
+    #[test]
+    fn a_native_storage_session_reports_its_notes_repo_id_in_display_form() {
+        run(|| async {
+            let session = Session::start(fake_bundle());
+            session
+                .wait_until("the token page", |model| model.route() == Route::Token)
+                .await;
+            session
+                .model
+                .request::<LoginOpenNotesRepo>(LoginOpenNotesRepoParams {
+                    provider: ProviderId::Native,
+                    notes_repo_id: "7k3m9q2x5b8d4f6h1j0n3p5r7t9v".to_owned(),
+                    passphrase: Secret::new(PASSPHRASE),
+                })
+                .await
+                .expect("the seeded notes repo opens");
+            assert_eq!(
+                session.model.notes_repo_id().await.as_deref(),
+                Some("7k3m-9q2x-5b8d-4f6h-1j0n-3p5r-7t9v")
+            );
         });
     }
 
