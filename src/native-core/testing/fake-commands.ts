@@ -19,6 +19,7 @@ import {
 import type { FakeForgeControls } from "../../testing/fake-forge/fake-forge-factory";
 import type { HoldableOperation } from "../../testing/fake-forge/forge-hold";
 import type { StorageErrorKind } from "../../forge/errors";
+import { parseNotesRepoId } from "../../forge/native/notes-repo-id";
 import {
   NOTE_IMAGE_PROFILE,
   SHARE_IMAGE_PROFILE,
@@ -364,6 +365,16 @@ export function createFakeCommands(options: {
       const operation = failableOperation(params);
       const controls = await options.controls();
       await fixtureCall(async () => controls.clearFailures(repo, operation));
+      return {};
+    },
+
+    async "fake.deleteNotesRepo"(raw) {
+      const notesRepoId = parseNotesRepoId(
+        stringParam(asParams(raw), "notesRepoId"),
+      );
+      if (notesRepoId === null) throw invalidParams();
+      const controls = await options.controls();
+      await fixtureCall(async () => controls.deleteNotesRepo(notesRepoId));
       return {};
     },
 

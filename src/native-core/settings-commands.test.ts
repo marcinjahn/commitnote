@@ -414,6 +414,12 @@ describe("settings.open", () => {
     });
   });
 
+  it("labels the delete all data row", async () => {
+    const core = await started();
+    const { copy } = await ctx.call(core, "settings.open");
+    expect(copy.data.deleteAllDataLabel).toBe("Delete all data");
+  });
+
   it("returns the copy and the current view", async () => {
     const core = await started();
     const { copy, view } = await ctx.call(core, "settings.open");
@@ -439,6 +445,7 @@ describe("settings.open", () => {
       canExport: true,
       canImport: true,
       canChangePassphrase: true,
+      canDeleteAllData: true,
     });
   });
 

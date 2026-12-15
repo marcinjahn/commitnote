@@ -50,6 +50,7 @@ export function settingsViewOf(
     canExport: ready,
     canImport,
     canChangePassphrase: canImport,
+    canDeleteAllData: canImport,
   };
 }
 

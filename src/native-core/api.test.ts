@@ -23,8 +23,8 @@ assertType<
 >();
 
 describe("native core API", () => {
-  it("declares version 16 and the marker", () => {
-    expect(NATIVE_CORE_API_VERSION).toBe(16);
+  it("declares version 17 and the marker", () => {
+    expect(NATIVE_CORE_API_VERSION).toBe(17);
     expect(NATIVE_CORE_MARKER).toBe("commitnote-native-core");
   });
 

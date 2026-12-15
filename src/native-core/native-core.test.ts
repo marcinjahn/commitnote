@@ -636,7 +636,9 @@ describe("session commands", () => {
     expect(await call(core, "session.logout", { anyway: true })).toEqual({
       outcome: { kind: "loggedOut" },
     });
-    expect(events("sessionEnded")).toEqual([{ reason: "loggedOut" }]);
+    expect(events("sessionEnded")).toEqual([
+      { reason: "loggedOut", notice: null },
+    ]);
     expect(await host.rememberedSession.load()).toBeNull();
     expect(await host.blobCache.listRepos()).toEqual([]);
     expect(await call(core, "session.resume")).toEqual({ kind: "none" });
@@ -646,7 +648,9 @@ describe("session commands", () => {
     expect(await call(startCore(), "session.logout", { anyway: true })).toEqual(
       { outcome: { kind: "loggedOut" } },
     );
-    expect(events("sessionEnded")).toEqual([{ reason: "loggedOut" }]);
+    expect(events("sessionEnded")).toEqual([
+      { reason: "loggedOut", notice: null },
+    ]);
   });
 
   it("reports a passphrase changed on another device when the app becomes visible again", async () => {

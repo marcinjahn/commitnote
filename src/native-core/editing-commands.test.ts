@@ -1,5 +1,8 @@
 import { unzipSync, strFromU8 } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FAKE_NATIVE_SAMPLE_NOTES_REPO_ID } from "../testing/fake-forge/fake-native-sample-id";
+import { SAMPLE_NOTES_REPO_PASSPHRASE } from "../testing/sample-notes-repo/sample-source";
+import { notesRepoGoneLeftOutNotesMessage } from "../ui/data-deletion/data-deletion-messages";
 import { describeLogoutUnsaved } from "../ui/session/session-messages";
 import type { NativeCoreHandle } from "./api";
 import {
@@ -206,7 +209,9 @@ describe("session.logout", () => {
     expect(await ctx.call(core, "session.logout", { anyway: true })).toEqual({
       outcome: { kind: "loggedOut" },
     });
-    expect(ctx.events("sessionEnded")).toEqual([{ reason: "loggedOut" }]);
+    expect(ctx.events("sessionEnded")).toEqual([
+      { reason: "loggedOut", notice: null },
+    ]);
     expect(await ctx.host.rememberedSession.load()).toBeNull();
     expect(commitCount()).toBe(before);
     expect(await ctx.send(core, "tree.get")).toMatchObject({
@@ -222,7 +227,9 @@ describe("session.logout", () => {
     expect(await ctx.call(core, "session.logout", { anyway: false })).toEqual({
       outcome: { kind: "loggedOut" },
     });
-    expect(ctx.events("sessionEnded")).toEqual([{ reason: "loggedOut" }]);
+    expect(ctx.events("sessionEnded")).toEqual([
+      { reason: "loggedOut", notice: null },
+    ]);
     expect(await committedWelcome()).toBe("Kept");
   });
 
@@ -305,6 +312,7 @@ describe("export.notes", () => {
       includeImages: false,
     });
     expect(archive.mimeType).toBe("application/zip");
+    expect(archive.notice).toBeNull();
     expect(archive.fileName).toMatch(
       /^commitnote-export-\d{4}-\d{2}-\d{2}\.zip$/,
     );
@@ -372,6 +380,36 @@ describe("export.notes", () => {
     });
   });
 
+  it("exports what the device holds after the notes repo is gone", async () => {
+    ctx.dispose();
+    ctx = await createCoreTestContext({ nativeStorage: true });
+    const core = ctx.startCore();
+    expect(
+      await ctx.call(core, "login.openNotesRepo", {
+        provider: "native",
+        notesRepoId: FAKE_NATIVE_SAMPLE_NOTES_REPO_ID,
+        passphrase: SAMPLE_NOTES_REPO_PASSPHRASE,
+      }),
+    ).toEqual({ kind: "loggedIn" });
+    const welcome = await openWelcome(core);
+    ctx.controls.deleteNotesRepo(FAKE_NATIVE_SAMPLE_NOTES_REPO_ID);
+    await ctx.send(core, "sync.refresh");
+    await vi.waitFor(() => expect(ctx.events("notesRepoGone")).toHaveLength(1));
+
+    const archive = await ctx.call(core, "export.notes", {
+      includeImages: false,
+    });
+
+    const files = unzipSync(
+      Uint8Array.from(Buffer.from(archive.base64, "base64")),
+    );
+    expect(Object.keys(files).filter((name) => name.endsWith(".md"))).toEqual([
+      "Welcome.md",
+    ]);
+    expect(strFromU8(files["Welcome.md"]!)).toBe(welcome);
+    expect(archive.notice).toBe(notesRepoGoneLeftOutNotesMessage(5));
+  });
+
   it("still works after the key changed on another device", async () => {
     const core = await started();
     await ctx.controls.changeRepoKey(REPO);
@@ -384,5 +422,6 @@ describe("export.notes", () => {
       Uint8Array.from(Buffer.from(archive.base64, "base64")),
     );
     expect(Object.keys(files).length).toBeGreaterThan(2);
+    expect(archive.notice).toBeNull();
   });
 });

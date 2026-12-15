@@ -15,6 +15,7 @@ import {
   type EmitCoreEvent,
 } from "./commands/command-context";
 import { createAnalyticsCommands } from "./commands/analytics-commands";
+import { createDataDeletionCommands } from "./commands/data-deletion-commands";
 import { createDraftCommands } from "./commands/draft-commands";
 import { createEditingCommands } from "./commands/editing-commands";
 import { createHistoryCommands } from "./commands/history-commands";
@@ -35,6 +36,7 @@ import { createStructureCommands } from "./commands/structure-commands";
 import { createTrashCommands } from "./commands/trash-commands";
 import { coreLevelError } from "./core-errors";
 import { createEngineEvents } from "./engine-events";
+import { createSessionEnding } from "./session-ending";
 import { createSettingsEvents } from "./settings-events";
 import type { HostServices } from "./host-services";
 
@@ -47,6 +49,9 @@ const SERIALISED_COMMANDS: ReadonlySet<string> = new Set([
   "login.openNotesRepo",
   "session.resume",
   "session.logout",
+  "session.removeLocalData",
+  "dataDeletion.start",
+  "dataDeletion.continue",
   "passphrase.prepareChange",
   "passphrase.commitChange",
   "passphrase.settle",
@@ -127,6 +132,8 @@ export function createNativeCore(options: {
     events: engineEvents,
   });
 
+  const ending = createSessionEnding({ host, app, emit, drafts });
+
   const history = createHistoryCommands({
     host,
     app,
@@ -150,7 +157,7 @@ export function createNativeCore(options: {
         : options.extraCommands),
       ...createLaunchCommands({ emit }),
       ...createLoginCommands({ host, app, emit }),
-      ...createSessionCommands({ host, app, emit, drafts }),
+      ...createSessionCommands({ app, emit, ending }),
       ...createNotesCommands({ app, events: engineEvents, drafts, notices }),
       ...createEditingCommands({ host, app, events: engineEvents }),
       ...drafts.handlers,
@@ -184,6 +191,12 @@ export function createNativeCore(options: {
         events: engineEvents,
         notices,
         emit,
+      }),
+      ...createDataDeletionCommands({
+        host,
+        app,
+        events: engineEvents,
+        ending,
       }),
       ...createSessionViewCommands({
         host,

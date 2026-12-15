@@ -4,12 +4,29 @@ import type { ProviderId } from "../forge/provider-id";
 import type { LoginStep } from "../login/login";
 import type { SettingScope } from "../settings/setting-scope";
 import type { ColorTag } from "../tags/color-tag";
+import type {
+  DataDeletionConfirmationCopy,
+  DataDeletionForm,
+  DataDeletionMessageCopy,
+  DataDeletionOutcome,
+  NotesRepoGoneView,
+} from "../ui/data-deletion/data-deletion-view";
 import type { MessagePart } from "../ui/share/share-messages";
 import type { HostServices } from "./host-services";
 
-export type { ColorTag, LaunchAction, MessagePart, SettingScope };
+export type {
+  ColorTag,
+  DataDeletionConfirmationCopy,
+  DataDeletionForm,
+  DataDeletionMessageCopy,
+  DataDeletionOutcome,
+  LaunchAction,
+  MessagePart,
+  NotesRepoGoneView,
+  SettingScope,
+};
 
-export const NATIVE_CORE_API_VERSION = 16;
+export const NATIVE_CORE_API_VERSION = 17;
 export const NATIVE_CORE_MARKER = "commitnote-native-core";
 
 export type NativePlatform = "ios" | "linux" | "android";
@@ -228,6 +245,7 @@ export interface SettingsCopy {
     notesRepoIdCopyLabel: string;
     notesRepoIdCopied: string;
     notesRepoIdHint: string;
+    deleteAllDataLabel: string;
   };
   retryLabel: string;
 }
@@ -254,6 +272,7 @@ export interface SettingsView {
   canExport: boolean;
   canImport: boolean;
   canChangePassphrase: boolean;
+  canDeleteAllData: boolean;
 }
 
 export interface SettingsSaveView {
@@ -698,6 +717,22 @@ export type CoreCommands = {
     params: {};
     result: { notesRepoId: string | null };
   };
+  /** Ends the session and removes this device's local data for its notes repo, without asking about unsaved edits. */
+  "session.removeLocalData": { params: {}; result: {} };
+  "dataDeletion.form": { params: {}; result: { form: DataDeletionForm } };
+  /**
+   * A `deleted` outcome comes after the session ended; the `sessionEnded`
+   * event carries the notice for the login screen.
+   */
+  "dataDeletion.start": {
+    params: { passphrase: string };
+    result: { outcome: DataDeletionOutcome };
+  };
+  "dataDeletion.continue": {
+    params: {};
+    result: { outcome: DataDeletionOutcome };
+  };
+  "dataDeletion.cancel": { params: {}; result: {} };
   "tree.get": { params: {}; result: { tree: TreeNode[] | null } };
   "note.open": {
     params: { path: string[] | null };
@@ -1012,6 +1047,8 @@ export type FakeCoreCommands = {
     };
   };
   "fake.importArchive": { params: {}; result: ImportArchiveOutcome };
+  /** Accepts the raw or display form of the ID. */
+  "fake.deleteNotesRepo": { params: { notesRepoId: string }; result: {} };
 };
 
 export type CoreEvents = {
@@ -1064,7 +1101,11 @@ export type CoreEvents = {
     detail: string;
     exportLabel: string;
   };
-  sessionEnded: { reason: "loggedOut" };
+  sessionEnded: {
+    reason: "loggedOut" | "dataDeleted" | "removedFromDevice";
+    notice: string | null;
+  };
+  notesRepoGone: NotesRepoGoneView;
   historyChanged: { history: HistoryView | null };
   sharesChanged: {
     shares: ShareRowView[];
@@ -1099,6 +1140,11 @@ export const CORE_COMMAND_NAMES = [
   "session.resume",
   "session.logout",
   "session.notesRepoId",
+  "session.removeLocalData",
+  "dataDeletion.form",
+  "dataDeletion.start",
+  "dataDeletion.continue",
+  "dataDeletion.cancel",
   "tree.get",
   "note.open",
   "sync.refresh",
@@ -1194,6 +1240,7 @@ export const CORE_EVENT_NAMES = [
   "noticeCleared",
   "keyChanged",
   "sessionEnded",
+  "notesRepoGone",
   "historyChanged",
   "sharesChanged",
   "settingsChanged",
@@ -1222,6 +1269,7 @@ export const FAKE_CORE_COMMAND_NAMES = [
   "fake.hasCachedTree",
   "fake.processImage",
   "fake.importArchive",
+  "fake.deleteNotesRepo",
 ] as const satisfies readonly (keyof FakeCoreCommands)[];
 
 export interface NativeCoreStartOptions {

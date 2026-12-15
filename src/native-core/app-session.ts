@@ -32,6 +32,7 @@ import {
   describeKeyChangedUnsaved,
   KEY_CHANGED_MESSAGE,
 } from "../ui/browse/sync-messages";
+import { notesRepoGoneView } from "../ui/data-deletion/data-deletion-view";
 import {
   providerWordingFor,
   UNKNOWN_PROVIDER_WORDING,
@@ -252,6 +253,10 @@ export function createAppSession(options: {
         exportLabel: exportNotesLabel(unsavedCount),
       });
     },
+    onNotesRepoGone(gone) {
+      if (!gone) return;
+      emit("notesRepoGone", notesRepoGoneView(activeProviderWording()));
+    },
     onRefreshState: () => undefined,
     // A running session's adapter came from the loaded registry.
     confirmKeyChangeFor: (session) =>
@@ -263,6 +268,12 @@ export function createAppSession(options: {
               ?.loginMethod,
           ),
   };
+
+  function activeProviderWording(): ProviderWording {
+    return activeProviderId === null || loadedRegistry === null
+      ? UNKNOWN_PROVIDER_WORDING
+      : providerWordingFor(loadedRegistry, activeProviderId);
+  }
 
   async function stop(stopOptions: {
     readonly clearBlobCache: boolean;
@@ -291,10 +302,7 @@ export function createAppSession(options: {
       activeProviderId === null || loadedRegistry === null
         ? ""
         : nameOfProvider(loadedRegistry, activeProviderId),
-    activeProviderWording: () =>
-      activeProviderId === null || loadedRegistry === null
-        ? UNKNOWN_PROVIDER_WORDING
-        : providerWordingFor(loadedRegistry, activeProviderId),
+    activeProviderWording,
     loginDeps,
     clock,
     rateBudgetFor,

@@ -21,6 +21,7 @@ import {
   COPY_NOTES_REPO_ID_LABEL,
   COLOR_MODE_LABEL,
   DATA_SECURITY_SECTION,
+  DELETE_ALL_DATA_LABEL,
   EDITOR_SECTION,
   EXPORT_NOTES_LABEL,
   EXPORTING_LABEL,
@@ -135,6 +136,7 @@ export function buildSettingsCopy(platform: NativePlatform): SettingsCopy {
       notesRepoIdCopyLabel: COPY_NOTES_REPO_ID_LABEL,
       notesRepoIdCopied: NOTES_REPO_ID_COPIED_MESSAGE,
       notesRepoIdHint: NOTES_REPO_ID_WARNING,
+      deleteAllDataLabel: DELETE_ALL_DATA_LABEL,
     },
     retryLabel: SETTINGS_RETRY_LABEL,
   };

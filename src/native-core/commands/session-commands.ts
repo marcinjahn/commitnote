@@ -1,13 +1,8 @@
 import { flushBeforeLogOut } from "../../app/log-out";
 import { resumeRemembered } from "../../app/resume-remembered";
-import { repoKeyOf } from "../../blob-cache/blob-cache";
 import type { StorageAdapter } from "../../forge/storage-adapter";
 import type { ProviderId } from "../../forge/provider-id";
 import { repositoryLabel } from "../../login/login";
-import {
-  removeLocalData,
-  type LocalDataStores,
-} from "../../session/local-data";
 import type { Session } from "../../session/session";
 import { describeLoginStep } from "../../ui/login/login-messages";
 import { UNKNOWN_PROVIDER_WORDING } from "../../ui/provider-wording";
@@ -15,8 +10,7 @@ import { describeLogoutUnsaved } from "../../ui/session/session-messages";
 import type { CoreCommands } from "../api";
 import type { AppSession, NativeRunningApp } from "../app-session";
 import { toCoreError } from "../core-errors";
-import type { HostServices } from "../host-services";
-import type { DraftCommands } from "./draft-commands";
+import type { SessionEnding } from "../session-ending";
 import {
   booleanParam,
   notReady,
@@ -37,18 +31,11 @@ async function unsavedCountAfterFlush(running: NativeRunningApp): Promise<number
 }
 
 export function createSessionCommands(context: {
-  readonly host: HostServices;
   readonly app: AppSession;
   readonly emit: EmitCoreEvent;
-  readonly drafts: Pick<DraftCommands, "discard">;
+  readonly ending: SessionEnding;
 }): Record<string, CommandHandler> {
-  const { host, app, emit, drafts } = context;
-  const localData: LocalDataStores = {
-    rememberedSession: app.store,
-    blobCache: app.blobStore,
-    drafts,
-    deviceStorage: host.deviceSettings,
-  };
+  const { app, emit, ending } = context;
 
   return {
     async "session.resume"(params): Promise<Result<"session.resume">> {
@@ -71,11 +58,7 @@ export function createSessionCommands(context: {
                 app.startFromCache({ session, adapter }),
             }
           : {}),
-        clearAfterFailure: (session) =>
-          removeLocalData(
-            localData,
-            session === null ? null : repoKeyOf(session.coordinates),
-          ),
+        clearAfterFailure: (session) => ending.removeLocalData(session),
       });
       switch (result.kind) {
         case "none":
@@ -121,14 +104,18 @@ export function createSessionCommands(context: {
             };
           }
         }
-        await app.stop({ clearBlobCache: true });
       }
-      await removeLocalData(
-        localData,
-        running === null ? null : repoKeyOf(running.session.coordinates),
-      );
-      emit("sessionEnded", { reason: "loggedOut" });
+      await ending.end(running, "loggedOut", null);
       return { outcome: { kind: "loggedOut" } };
+    },
+
+    async "session.removeLocalData"(): Promise<
+      Result<"session.removeLocalData">
+    > {
+      const running = app.current();
+      if (running === null) throw notReady();
+      await ending.end(running, "removedFromDevice", null);
+      return {};
     },
 
     async "session.notesRepoId"(): Promise<Result<"session.notesRepoId">> {
