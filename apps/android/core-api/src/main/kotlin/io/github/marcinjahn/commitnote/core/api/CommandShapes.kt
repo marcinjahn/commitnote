@@ -63,6 +63,29 @@ data class PassphraseParams(
 )
 
 @Serializable
+data class LoginCreateNotesRepoParams(
+    val provider: ProviderId,
+    val passphrase: Secret,
+)
+
+@Serializable
+@JsonClassDiscriminator("kind")
+sealed interface LoginCreateNotesRepoResult {
+    @Serializable
+    @SerialName("loggedIn")
+    data class Done(
+        val notesRepoId: String,
+    ) : LoginCreateNotesRepoResult
+}
+
+@Serializable
+data class LoginOpenNotesRepoParams(
+    val provider: ProviderId,
+    val notesRepoId: String,
+    val passphrase: Secret,
+)
+
+@Serializable
 data class SessionResumeParams(
     val fromCache: Boolean,
 )

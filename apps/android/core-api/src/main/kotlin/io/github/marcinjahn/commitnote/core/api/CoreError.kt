@@ -23,10 +23,12 @@ value class CoreErrorKind(
         val WRONG_PASSPHRASE = CoreErrorKind("wrongPassphrase")
         val INITIALIZATION_RACED = CoreErrorKind("initializationRaced")
         val REPOSITORY_CHANGED = CoreErrorKind("repositoryChanged")
+        val UNKNOWN_NOTES_REPO = CoreErrorKind("unknownNotesRepo")
         val TREE_TRUNCATED = CoreErrorKind("treeTruncated")
         val UNDECRYPTABLE = CoreErrorKind("undecryptable")
         val KEY_CHANGED = CoreErrorKind("keyChanged")
         val STORAGE_FULL = CoreErrorKind("storageFull")
+        val TOO_LARGE = CoreErrorKind("tooLarge")
         val SERVICE_LIMIT_REACHED = CoreErrorKind("serviceLimitReached")
         val UNKNOWN_COMMAND = CoreErrorKind("unknownCommand")
         val INVALID_PARAMS = CoreErrorKind("invalidParams")
@@ -49,10 +51,12 @@ value class CoreErrorKind(
                 WRONG_PASSPHRASE,
                 INITIALIZATION_RACED,
                 REPOSITORY_CHANGED,
+                UNKNOWN_NOTES_REPO,
                 TREE_TRUNCATED,
                 UNDECRYPTABLE,
                 KEY_CHANGED,
                 STORAGE_FULL,
+                TOO_LARGE,
                 SERVICE_LIMIT_REACHED,
                 UNKNOWN_COMMAND,
                 INVALID_PARAMS,

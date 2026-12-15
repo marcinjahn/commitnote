@@ -48,6 +48,38 @@ class CommandShapesTest {
     }
 
     @Test
+    fun `notes repo commands encode the provider and decode the results`() {
+        assertEquals(
+            """{"id":1,"command":"login.createNotesRepo","params":{"provider":"native","passphrase":"pass"}}""",
+            CoreCommands.loginCreateNotesRepo.encodeRequest(
+                1,
+                LoginCreateNotesRepoParams(ProviderId.NATIVE, Secret("pass")),
+            ),
+        )
+        assertEquals(
+            LoginCreateNotesRepoResult.Done("abcd-efgh-jkmn-pqrs-tvwx-yz01-2345"),
+            CoreCommands.loginCreateNotesRepo.result(
+                """{"kind":"loggedIn","notesRepoId":"abcd-efgh-jkmn-pqrs-tvwx-yz01-2345"}""",
+            ),
+        )
+        assertEquals(
+            """{"id":2,"command":"login.openNotesRepo","params":{"provider":"native","notesRepoId":"abcd-efgh-jkmn-pqrs-tvwx-yz01-2345","passphrase":"pass"}}""",
+            CoreCommands.loginOpenNotesRepo.encodeRequest(
+                2,
+                LoginOpenNotesRepoParams(
+                    ProviderId.NATIVE,
+                    "abcd-efgh-jkmn-pqrs-tvwx-yz01-2345",
+                    Secret("pass"),
+                ),
+            ),
+        )
+        assertEquals(
+            LoggedIn.Done,
+            CoreCommands.loginOpenNotesRepo.result("""{"kind":"loggedIn"}"""),
+        )
+    }
+
+    @Test
     fun `providers list decodes capabilities and both login methods`() {
         val result =
             CoreCommands.providersList
@@ -62,6 +94,11 @@ class CommandShapesTest {
                 "repositoryCreationUrl":"https://github.com/new"}},
                 {"id":"gitlab","name":"GitLab",
                 "capabilities":{"atomicCommits":"afterSetup","historyRemoval":false,"blobPreUpload":false,
+                "observedRateLimit":true,"sharing":{"maxImages":9,"needsExtraTokenPermissions":false},
+                "repositoryLink":true},
+                "loginMethod":{"kind":"notes-repo-id"}},
+                {"id":"native","name":"Native storage",
+                "capabilities":{"atomicCommits":"native","historyRemoval":true,"blobPreUpload":true,
                 "observedRateLimit":true,"sharing":{"maxImages":9,"needsExtraTokenPermissions":false},
                 "repositoryLink":true},
                 "loginMethod":{"kind":"notes-repo-id"}}]}""",
@@ -83,6 +120,9 @@ class CommandShapesTest {
         assertFalse(gitlab.capabilities.historyRemoval)
         assertEquals(LoginMethodView.NotesRepoId, gitlab.loginMethod)
         assertNull(gitlab.accessTokenLogin)
+        val native = result[2]
+        assertEquals(ProviderId.NATIVE, native.id)
+        assertEquals(LoginMethodView.NotesRepoId, native.loginMethod)
     }
 
     @Test

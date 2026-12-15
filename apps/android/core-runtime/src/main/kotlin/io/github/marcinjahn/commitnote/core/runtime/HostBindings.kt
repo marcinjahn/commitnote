@@ -430,6 +430,7 @@ internal class HostBindings(
             when (coordinates.field("provider").asString()) {
                 "github" -> ProviderId.GITHUB
                 "gitlab" -> ProviderId.GITLAB
+                "native" -> ProviderId.NATIVE
                 else -> throw JsHostError("Unknown provider")
             }
         val owner = coordinates.field("owner").asString()
@@ -689,6 +690,7 @@ internal class HostBindings(
             when (provider) {
                 ProviderId.GITHUB -> "github"
                 ProviderId.GITLAB -> "gitlab"
+                ProviderId.NATIVE -> "native"
             }
     }
 }

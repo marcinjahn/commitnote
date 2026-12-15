@@ -14,6 +14,9 @@ enum class ProviderId {
 
     @SerialName("gitlab")
     GITLAB,
+
+    @SerialName("native")
+    NATIVE,
 }
 
 @Serializable

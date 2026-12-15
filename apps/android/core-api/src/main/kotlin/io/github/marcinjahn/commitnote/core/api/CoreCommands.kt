@@ -17,6 +17,9 @@ object CoreCommands {
         )
     val loginUnlock = command<PassphraseParams, LoggedIn>("login.unlock")
     val loginInitialize = command<PassphraseParams, LoggedIn>("login.initialize")
+    val loginCreateNotesRepo =
+        command<LoginCreateNotesRepoParams, LoginCreateNotesRepoResult>("login.createNotesRepo")
+    val loginOpenNotesRepo = command<LoginOpenNotesRepoParams, LoggedIn>("login.openNotesRepo")
     val passphraseStrength =
         command<PassphraseStrengthParams, PassphraseStrengthResult>("passphrase.strength")
     val sessionResume = command<SessionResumeParams, SessionResumeResult>("session.resume")
@@ -120,6 +123,8 @@ object CoreCommands {
             loginInspectRepository,
             loginUnlock,
             loginInitialize,
+            loginCreateNotesRepo,
+            loginOpenNotesRepo,
             passphraseStrength,
             sessionResume,
             sessionLogout,
