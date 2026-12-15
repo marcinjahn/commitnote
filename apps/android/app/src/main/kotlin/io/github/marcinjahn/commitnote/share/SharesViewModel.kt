@@ -11,7 +11,6 @@ import io.github.marcinjahn.commitnote.core.api.ShareRenameParams
 import io.github.marcinjahn.commitnote.core.api.ShareRowView
 import io.github.marcinjahn.commitnote.core.api.SharedVersionOutcome
 import io.github.marcinjahn.commitnote.ui.ActionViewModel
-import io.github.marcinjahn.commitnote.ui.UiText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -52,9 +51,6 @@ open class SharesViewModel(
 
     private var versionJob: Job? = null
     private var versionRow: ShareRowView? = null
-
-    /** Tells the user that [message] happened, such as a copy to the clipboard. */
-    fun notify(message: String) = showMessage(UiText.Plain(message))
 
     fun update(row: ShareRowView) {
         launchAction { session.send(CoreCommands.shareUpdate, ShareIdParams(row.id)) }

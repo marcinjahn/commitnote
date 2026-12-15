@@ -18,6 +18,9 @@ abstract class ActionViewModel : ViewModel() {
         messageChannel.trySend(message)
     }
 
+    /** Tells the user that [message] happened, such as a copy to the clipboard. */
+    fun notify(message: String) = showMessage(UiText.Plain(message))
+
     /** Runs [block] in the screen's scope; see [reporting]. */
     protected fun launchAction(block: suspend () -> Unit) =
         viewModelScope.launch { reporting(block) }

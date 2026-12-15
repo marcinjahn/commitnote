@@ -30,8 +30,20 @@ class SettingsViewModel(
 ) : ActionViewModel() {
     val settings: StateFlow<SettingsState?> = session.screens.settings
 
+    private val mutableNotesRepoId = MutableStateFlow<String?>(null)
+
+    /** The notes repo ID in display form; null for a session that has none. */
+    val notesRepoId: StateFlow<String?> = mutableNotesRepoId.asStateFlow()
+
     private val mutableUnsavedLogout = MutableStateFlow<UnsavedLogout?>(null)
     val unsavedLogout: StateFlow<UnsavedLogout?> = mutableUnsavedLogout.asStateFlow()
+
+    init {
+        launchAction {
+            mutableNotesRepoId.value =
+                session.send(CoreCommands.sessionNotesRepoId, Empty).notesRepoId
+        }
+    }
 
     fun change(
         key: SettingKeyView,

@@ -120,6 +120,11 @@ data class SessionLogoutResult(
 )
 
 @Serializable
+data class SessionNotesRepoIdResult(
+    val notesRepoId: String?,
+)
+
+@Serializable
 data class TreeGetResult(
     val tree: List<TreeNode>?,
 )

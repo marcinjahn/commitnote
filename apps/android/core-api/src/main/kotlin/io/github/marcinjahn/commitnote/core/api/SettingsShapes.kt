@@ -150,6 +150,10 @@ data class SettingsCopy(
         val importLabel: String,
         val importingLabel: String,
         val changePassphraseLabel: String,
+        val notesRepoIdLabel: String,
+        val notesRepoIdCopyLabel: String,
+        val notesRepoIdCopied: String,
+        val notesRepoIdHint: String,
     )
 }
 

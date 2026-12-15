@@ -221,6 +221,24 @@ class CommandShapesTest {
     }
 
     @Test
+    fun `session notes repo id decodes an id and null`() {
+        assertEquals(
+            """{"id":5,"command":"session.notesRepoId","params":{}}""",
+            CoreCommands.sessionNotesRepoId.encodeRequest(5, Empty),
+        )
+        assertEquals(
+            SessionNotesRepoIdResult("abcd-efgh-jkmn-pqrs-tvwx-yz01-2345"),
+            CoreCommands.sessionNotesRepoId.result(
+                """{"notesRepoId":"abcd-efgh-jkmn-pqrs-tvwx-yz01-2345"}""",
+            ),
+        )
+        assertEquals(
+            SessionNotesRepoIdResult(null),
+            CoreCommands.sessionNotesRepoId.result("""{"notesRepoId":null}"""),
+        )
+    }
+
+    @Test
     fun `note open decodes every note state`() {
         val path = listOf("A", "B")
 

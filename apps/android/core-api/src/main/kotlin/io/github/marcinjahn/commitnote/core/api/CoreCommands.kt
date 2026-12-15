@@ -24,6 +24,7 @@ object CoreCommands {
         command<PassphraseStrengthParams, PassphraseStrengthResult>("passphrase.strength")
     val sessionResume = command<SessionResumeParams, SessionResumeResult>("session.resume")
     val sessionLogout = command<SessionLogoutParams, SessionLogoutResult>("session.logout")
+    val sessionNotesRepoId = command<Empty, SessionNotesRepoIdResult>("session.notesRepoId")
     val treeGet = command<Empty, TreeGetResult>("tree.get")
     val noteOpen = command<NoteOpenParams, NoteOpenResult>("note.open")
     val syncRefresh = command<Empty, Empty>("sync.refresh")
@@ -128,6 +129,7 @@ object CoreCommands {
             passphraseStrength,
             sessionResume,
             sessionLogout,
+            sessionNotesRepoId,
             treeGet,
             noteOpen,
             syncRefresh,

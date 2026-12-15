@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 object NativeCoreApi {
-    const val VERSION = 15
+    const val VERSION = 16
     const val MARKER = "commitnote-native-core"
 }
 
@@ -34,6 +34,7 @@ object CoreNames {
             "passphrase.strength",
             "session.resume",
             "session.logout",
+            "session.notesRepoId",
             "tree.get",
             "note.open",
             "sync.refresh",

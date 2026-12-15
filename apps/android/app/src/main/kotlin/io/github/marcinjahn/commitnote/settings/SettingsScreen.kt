@@ -24,12 +24,15 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -80,6 +83,7 @@ import io.github.marcinjahn.commitnote.navigation.ChangePassphrase
 import io.github.marcinjahn.commitnote.navigation.MainRoute
 import io.github.marcinjahn.commitnote.navigation.SharedLinks
 import io.github.marcinjahn.commitnote.navigation.Trash
+import io.github.marcinjahn.commitnote.share.copyToClipboard
 import io.github.marcinjahn.commitnote.transfer.ExportState
 import io.github.marcinjahn.commitnote.transfer.IMPORT_MIME_TYPES
 import io.github.marcinjahn.commitnote.transfer.ImportScreen
@@ -112,6 +116,7 @@ fun SettingsScreen(
         viewModel(factory = viewModelFactory { initializer { TransferViewModel(session) } })
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val unsavedLogout by viewModel.unsavedLogout.collectAsStateWithLifecycle()
+    val notesRepoId by viewModel.notesRepoId.collectAsStateWithLifecycle()
     val importState by transfer.importState.collectAsStateWithLifecycle()
     val importing by transfer.importing.collectAsStateWithLifecycle()
     val exportState by transfer.exporter.state.collectAsStateWithLifecycle()
@@ -176,6 +181,7 @@ fun SettingsScreen(
                     SettingsContent(
                         state = current,
                         viewModel = viewModel,
+                        notesRepoId = notesRepoId,
                         data =
                             DataActions(
                                 exporting = exportState == ExportState.Exporting,
@@ -220,6 +226,7 @@ private class DataActions(
 private fun SettingsContent(
     state: SettingsState,
     viewModel: SettingsViewModel,
+    notesRepoId: String?,
     data: DataActions,
     navigate: (MainRoute) -> Unit,
 ) {
@@ -270,6 +277,7 @@ private fun SettingsContent(
     DataSection(copy, view, data, navigate)
 
     SectionHeader(stringResource(R.string.settings_security))
+    notesRepoId?.let { NotesRepoIdRow(copy, it, viewModel::notify) }
     LinkRow(
         label = copy.data.changePassphraseLabel,
         enabled = view.canChangePassphrase,
@@ -709,6 +717,43 @@ private fun DataSection(
         tag = "settings-trash",
         onClick = { navigate(Trash) },
     )
+}
+
+@Composable
+private fun NotesRepoIdRow(
+    copy: SettingsCopy,
+    notesRepoId: String,
+    onCopied: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    Column(modifier = Modifier.fillMaxWidth().testTag("settings-notes-repo-id")) {
+        Text(copy.data.notesRepoIdLabel, style = MaterialTheme.typography.titleSmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SelectionContainer(modifier = Modifier.weight(1f)) {
+                Text(
+                    notesRepoId,
+                    style =
+                        MaterialTheme.typography.bodyLarge.copy(
+                            fontFamily = FontFamily.Monospace,
+                        ),
+                )
+            }
+            IconButton(
+                onClick = {
+                    context.copyToClipboard(notesRepoId, sensitive = true)
+                    onCopied(copy.data.notesRepoIdCopied)
+                },
+                modifier = Modifier.testTag("settings-notes-repo-id-copy"),
+            ) {
+                Icon(Icons.Filled.ContentCopy, contentDescription = copy.data.notesRepoIdCopyLabel)
+            }
+        }
+        Text(
+            copy.data.notesRepoIdHint,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 @Composable
