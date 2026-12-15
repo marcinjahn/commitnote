@@ -53,6 +53,11 @@ struct DataSection: View {
             }
             .disabled(!view.canChangePassphrase)
             .accessibilityIdentifier("settings-change-passphrase-button")
+            Button(copy.data.deleteAllDataLabel, role: .destructive) {
+                Task { await model.openDeleteAllData() }
+            }
+            .disabled(!view.canDeleteAllData)
+            .accessibilityIdentifier("settings-delete-all-data-button")
         }
         .fileExporter(
             isPresented: Binding(

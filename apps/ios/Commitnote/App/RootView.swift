@@ -34,6 +34,8 @@ struct RootView: View {
             LoginFlowView(model: model, entry: entry)
         case .keyChanged(let info):
             KeyChangedView(model: model, info: info)
+        case .notesRepoGone(let info):
+            NotesRepoGoneView(model: model, info: info)
         case .notes:
             #if FAKE_CORE
             NotesRootView(model: model).modifier(TestingWidthOverride())
@@ -49,7 +51,6 @@ struct RootView: View {
 private struct KeyChangedView: View {
     let model: AppModel
     let info: KeyChangedInfo
-    @State private var exportButtonFrame: CGRect?
 
     var body: some View {
         VStack(spacing: 16) {
@@ -61,21 +62,7 @@ private struct KeyChangedView: View {
             Text(info.detail)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
-            Button(model.exportState == .exporting ? "Exporting…" : info.exportLabel) {
-                Task {
-                    if let url = await model.exportNotes() {
-                        ShareSheet.present(url: url, sourceRect: exportButtonFrame)
-                    }
-                }
-            }
-            .disabled(model.exportState == .exporting)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { exportButtonFrame = $0 }
-            .accessibilityIdentifier("key-changed-export-button")
-            if model.exportState == .failed {
-                Text("Export failed. Try again.")
-                    .foregroundStyle(.red)
-                    .accessibilityIdentifier("key-changed-export-error")
-            }
+            StoppedSessionExport(model: model, label: info.exportLabel, identifierPrefix: "key-changed")
             Button("Log in again") {
                 Task { await model.logInAgain() }
             }
@@ -87,6 +74,64 @@ private struct KeyChangedView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("key-changed-screen")
+    }
+}
+
+private struct NotesRepoGoneView: View {
+    let model: AppModel
+    let info: NotesRepoGoneInfo
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text(info.title)
+                .font(.title2.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Text(info.message)
+                .multilineTextAlignment(.center)
+            StoppedSessionExport(model: model, label: info.exportLabel, identifierPrefix: "notes-repo-gone")
+            Button(info.removeLabel, role: .destructive) {
+                Task { await model.removeFromDevice() }
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("notes-repo-gone-remove-button")
+        }
+        .padding()
+        .frame(maxWidth: 480)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("notes-repo-gone-screen")
+    }
+}
+
+/// Exports what the device still holds once the session has stopped.
+private struct StoppedSessionExport: View {
+    let model: AppModel
+    let label: String
+    let identifierPrefix: String
+    @State private var exportButtonFrame: CGRect?
+
+    var body: some View {
+        Button(model.exportState == .exporting ? "Exporting…" : label) {
+            Task {
+                if let url = await model.exportNotes() {
+                    ShareSheet.present(url: url, sourceRect: exportButtonFrame)
+                }
+            }
+        }
+        .disabled(model.exportState == .exporting)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { exportButtonFrame = $0 }
+        .accessibilityIdentifier("\(identifierPrefix)-export-button")
+        if model.exportState == .failed {
+            Text("Export failed. Try again.")
+                .foregroundStyle(.red)
+                .accessibilityIdentifier("\(identifierPrefix)-export-error")
+        }
+        if let notice = model.exportNotice {
+            Text(notice)
+                .multilineTextAlignment(.center)
+                .accessibilityIdentifier("\(identifierPrefix)-export-notice")
+        }
     }
 }
 

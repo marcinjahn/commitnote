@@ -214,10 +214,32 @@ public struct KeyChanged: Codable, Equatable, Sendable {
 
 public enum SessionEndReason: String, Codable, Equatable, Sendable {
     case loggedOut
+    case dataDeleted
+    case removedFromDevice
 }
 
 public struct SessionEnded: Codable, Equatable, Sendable {
     public var reason: SessionEndReason
+    public var notice: String?
+
+    public init(reason: SessionEndReason, notice: String?) {
+        self.reason = reason
+        self.notice = notice
+    }
+}
+
+public struct NotesRepoGone: Codable, Equatable, Sendable {
+    public var title: String
+    public var message: String
+    public var exportLabel: String
+    public var removeLabel: String
+
+    public init(title: String, message: String, exportLabel: String, removeLabel: String) {
+        self.title = title
+        self.message = message
+        self.exportLabel = exportLabel
+        self.removeLabel = removeLabel
+    }
 }
 
 public struct SettingsChanged: Decodable, Equatable, Sendable {
@@ -255,6 +277,7 @@ public enum CoreEvent: Decodable, Equatable, Sendable {
     case noticeCleared(NoticeCleared)
     case keyChanged(KeyChanged)
     case sessionEnded(SessionEnded)
+    case notesRepoGone(NotesRepoGone)
     case historyChanged(HistoryChanged)
     case sharesChanged(SharesChanged)
     case settingsChanged(SettingsChanged)
@@ -267,8 +290,8 @@ public enum CoreEvent: Decodable, Equatable, Sendable {
     public static let knownNames: [String] = [
         "loadingProgress", "treeChanged", "trashChanged", "searchStatusChanged", "noteChanged",
         "noteContentChangedRemotely", "syncStateChanged", "notice", "noticeCleared", "keyChanged",
-        "sessionEnded", "historyChanged", "sharesChanged", "settingsChanged", "settingsSaveChanged",
-        "importStatusChanged", "passphraseChangeProgress", "launchAction",
+        "sessionEnded", "notesRepoGone", "historyChanged", "sharesChanged", "settingsChanged",
+        "settingsSaveChanged", "importStatusChanged", "passphraseChangeProgress", "launchAction",
     ]
 
     public var name: String {
@@ -284,6 +307,7 @@ public enum CoreEvent: Decodable, Equatable, Sendable {
         case .noticeCleared: "noticeCleared"
         case .keyChanged: "keyChanged"
         case .sessionEnded: "sessionEnded"
+        case .notesRepoGone: "notesRepoGone"
         case .historyChanged: "historyChanged"
         case .sharesChanged: "sharesChanged"
         case .settingsChanged: "settingsChanged"
@@ -327,6 +351,8 @@ public enum CoreEvent: Decodable, Equatable, Sendable {
             self = .keyChanged(try container.decode(KeyChanged.self, forKey: .payload))
         case "sessionEnded":
             self = .sessionEnded(try container.decode(SessionEnded.self, forKey: .payload))
+        case "notesRepoGone":
+            self = .notesRepoGone(try container.decode(NotesRepoGone.self, forKey: .payload))
         case "historyChanged":
             self = .historyChanged(try container.decode(HistoryChanged.self, forKey: .payload))
         case "sharesChanged":

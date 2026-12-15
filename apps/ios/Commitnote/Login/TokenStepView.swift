@@ -16,6 +16,13 @@ struct TokenStepView: View {
                 .padding(.vertical, 8)
             }
 
+            if let notice = state.notice {
+                Section {
+                    Text(notice)
+                        .accessibilityIdentifier("login-notice")
+                }
+            }
+
             if state.loginProviders.showsPicker {
                 Section(state.loginProviders.pickerLabel) {
                     Picker(

@@ -24,6 +24,9 @@ struct SettingsScreen: View {
                 .navigationDestination(isPresented: $model.isChangePassphrasePresented) {
                     ChangePassphraseScreen(model: model)
                 }
+                .navigationDestination(isPresented: $model.isDeleteAllDataPresented) {
+                    DeleteAllDataScreen(model: model)
+                }
                 .onChange(of: model.passphraseChange?.stage == .done) { _, finished in
                     if finished { dismiss() }
                 }

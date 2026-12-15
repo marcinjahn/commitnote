@@ -212,16 +212,54 @@ public struct ProviderCapabilities: Codable, Equatable, Sendable {
         }
     }
 
+    public enum DataDeletion: Codable, Equatable, Sendable {
+        case app
+        case user(shareNoun: String, repositoryDeleteHint: String)
+
+        private enum CodingKeys: String, CodingKey {
+            case by, shareNoun, repositoryDeleteHint
+        }
+
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            switch try container.decode(String.self, forKey: .by) {
+            case "app":
+                self = .app
+            case "user":
+                self = .user(
+                    shareNoun: try container.decode(String.self, forKey: .shareNoun),
+                    repositoryDeleteHint: try container.decode(
+                        String.self, forKey: .repositoryDeleteHint))
+            case let other:
+                throw DecodingError.dataCorruptedError(
+                    forKey: .by, in: container, debugDescription: "Unknown data deletion \(other)")
+            }
+        }
+
+        public func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            switch self {
+            case .app:
+                try container.encode("app", forKey: .by)
+            case .user(let shareNoun, let repositoryDeleteHint):
+                try container.encode("user", forKey: .by)
+                try container.encode(shareNoun, forKey: .shareNoun)
+                try container.encode(repositoryDeleteHint, forKey: .repositoryDeleteHint)
+            }
+        }
+    }
+
     public var atomicCommits: AtomicCommits
     public var historyRemoval: Bool
     public var blobPreUpload: Bool
     public var observedRateLimit: Bool
     public var sharing: Sharing
     public var repositoryLink: Bool
+    public var dataDeletion: DataDeletion
 
     public init(
         atomicCommits: AtomicCommits, historyRemoval: Bool, blobPreUpload: Bool,
-        observedRateLimit: Bool, sharing: Sharing, repositoryLink: Bool
+        observedRateLimit: Bool, sharing: Sharing, repositoryLink: Bool, dataDeletion: DataDeletion
     ) {
         self.atomicCommits = atomicCommits
         self.historyRemoval = historyRemoval
@@ -229,6 +267,7 @@ public struct ProviderCapabilities: Codable, Equatable, Sendable {
         self.observedRateLimit = observedRateLimit
         self.sharing = sharing
         self.repositoryLink = repositoryLink
+        self.dataDeletion = dataDeletion
     }
 }
 
@@ -742,11 +781,16 @@ public struct ExportedArchive: Codable, Equatable, Sendable {
     public var fileName: String
     public var mimeType: String
     public var base64: String
+    /// Says that notes this device does not hold were left out; nil when the archive is complete.
+    public var notice: String?
 
-    public init(fileName: String, mimeType: String = "application/zip", base64: String) {
+    public init(
+        fileName: String, mimeType: String = "application/zip", base64: String, notice: String? = nil
+    ) {
         self.fileName = fileName
         self.mimeType = mimeType
         self.base64 = base64
+        self.notice = notice
     }
 }
 

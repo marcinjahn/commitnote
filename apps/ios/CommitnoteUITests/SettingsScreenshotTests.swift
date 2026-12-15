@@ -33,8 +33,9 @@ final class SettingsScreenshotTests: XCTestCase {
         waitUntilSettled(typeToStart)
         snapshotBothAppearances("settings-editor")
 
-        let passphrase = revealInSettings(app.buttons["settings-change-passphrase-button"], in: app)
-        waitUntilSettled(passphrase)
+        revealInSettings(app.buttons["settings-change-passphrase-button"], in: app)
+        let deleteAllData = revealInSettings(app.buttons["settings-delete-all-data-button"], in: app)
+        waitUntilSettled(deleteAllData)
         snapshotBothAppearances("settings-data")
 
         openChangePassphrase(in: app)

@@ -34,6 +34,8 @@ final class LoginFlowState {
     var submittingNotesRepo = false
     var notesRepoError: String?
     var notesRepoIdError: String?
+    /// Shown until a login starts, e.g. the confirmation that all data was deleted.
+    private(set) var notice: String?
     /// Set once a notes repo is created; the login then shows the ID until the user continues.
     private(set) var createdNotesRepoId: String?
     private var inspectionRun = 0
@@ -44,6 +46,7 @@ final class LoginFlowState {
         let preferred = loginProviders.preferredProvider ?? .github
         providerId = preferred
         notesRepoMode = loginProviders.defaultNotesRepoMode
+        notice = entry.notice
         if let message = entry.errorMessage {
             if loginProviders.usesNotesRepoId(preferred) {
                 notesRepoError = message
@@ -96,11 +99,13 @@ final class LoginFlowState {
     }
 
     func createNotesRepo(passphrase: String) async throws {
+        notice = nil
         createdNotesRepoId = try await model.createNotesRepo(
             provider: providerId, passphrase: passphrase)
     }
 
     func openNotesRepo(notesRepoId: String, passphrase: String) async throws {
+        notice = nil
         try await model.openNotesRepo(
             provider: providerId, notesRepoId: NotesRepoValidation.trimmedNotesRepoId(notesRepoId),
             passphrase: passphrase)
@@ -127,6 +132,7 @@ final class LoginFlowState {
 
     func continueWithToken() async {
         guard !listing else { return }
+        notice = nil
         guard !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             tokenError = .message("Enter the access token.")
             return

@@ -1,5 +1,5 @@
 public enum NativeCoreAPIVersion {
-    public static let current = 16
+    public static let current = 17
 }
 
 public protocol NativeCoreCommand: Encodable, Sendable {
@@ -139,6 +139,43 @@ public struct SessionNotesRepoId: NativeCoreCommand {
     public struct Result: Decodable, Equatable, Sendable {
         public var notesRepoId: String?
     }
+    public init() {}
+}
+
+public struct SessionRemoveLocalData: NativeCoreCommand {
+    public static let name = "session.removeLocalData"
+    public typealias Result = Empty
+    public init() {}
+}
+
+public struct DataDeletionFormCommand: NativeCoreCommand {
+    public static let name = "dataDeletion.form"
+    public struct Result: Decodable, Equatable, Sendable {
+        public var form: DataDeletionForm
+    }
+    public init() {}
+}
+
+public struct DataDeletionStart: NativeCoreCommand {
+    public static let name = "dataDeletion.start"
+    public struct Result: Decodable, Equatable, Sendable {
+        public var outcome: DataDeletionOutcome
+    }
+    public var passphrase: String
+    public init(passphrase: String) { self.passphrase = passphrase }
+}
+
+public struct DataDeletionContinue: NativeCoreCommand {
+    public static let name = "dataDeletion.continue"
+    public struct Result: Decodable, Equatable, Sendable {
+        public var outcome: DataDeletionOutcome
+    }
+    public init() {}
+}
+
+public struct DataDeletionCancel: NativeCoreCommand {
+    public static let name = "dataDeletion.cancel"
+    public typealias Result = Empty
     public init() {}
 }
 
@@ -839,6 +876,11 @@ public enum NativeCoreCommands {
         SessionResume.name,
         SessionLogout.name,
         SessionNotesRepoId.name,
+        SessionRemoveLocalData.name,
+        DataDeletionFormCommand.name,
+        DataDeletionStart.name,
+        DataDeletionContinue.name,
+        DataDeletionCancel.name,
         TreeGet.name,
         NoteOpen.name,
         SyncRefresh.name,

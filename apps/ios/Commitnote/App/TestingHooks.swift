@@ -251,6 +251,12 @@ struct FakeClearFailures: NativeCoreCommand {
     var operation: String
 }
 
+struct FakeDeleteNotesRepo: NativeCoreCommand {
+    static let name = "fake.deleteNotesRepo"
+    typealias Result = Empty
+    var notesRepoId: String
+}
+
 struct FakeShareNote: NativeCoreCommand {
     static let name = "fake.shareNote"
     typealias Result = Empty
@@ -389,6 +395,10 @@ struct TestingMenu: View {
                 Task { await model.sendTesting(FakeChangeRepoKey(repo: Self.repo)) }
             }
             .accessibilityIdentifier("testing-change-key")
+            Button("Delete notes repo elsewhere") {
+                Task { await deleteNotesRepoElsewhere() }
+            }
+            .accessibilityIdentifier("testing-delete-notes-repo")
             Button("Finish refresh") {
                 Task { await model.sendTesting(FakeReleaseRefresh()) }
             }
@@ -452,6 +462,12 @@ struct TestingMenu: View {
         await model.sendTesting(
             FakeFailNext(repo: Self.repo, operation: "getHead", kind: kind, count: 1000))
         await model.sendTesting(FakeReleaseRefresh())
+    }
+
+    private func deleteNotesRepoElsewhere() async {
+        guard let notesRepoId = try? await model.send(SessionNotesRepoId()).notesRepoId else { return }
+        await model.sendTesting(FakeDeleteNotesRepo(notesRepoId: notesRepoId))
+        await model.sendTesting(SyncRefresh())
     }
 
     private func remoteEdit(replacing index: Int, with line: String) async {

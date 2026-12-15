@@ -253,6 +253,7 @@ jobs:
                 -only-testing:CommitnoteUITests/MediaFlowTests
                 -only-testing:CommitnoteUITests/SettingsFlowTests
                 -only-testing:CommitnoteUITests/EntryPointFlowTests
+                -only-testing:CommitnoteUITests/DataDeletionFlowTests
                 -only-testing:CommitnoteUITests/SettingsScreenshotTests
               )
               for TEST in "${IPHONE_EDITING[@]}" "${IPHONE_ENTRY_POINTS[@]}"; do SELECTED+=("-skip-testing:CommitnoteUITests/$TEST"); done

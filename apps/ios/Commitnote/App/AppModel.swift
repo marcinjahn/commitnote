@@ -9,6 +9,7 @@ import UIKit
 
 struct LoginEntry: Equatable {
     var errorMessage: String?
+    var notice: String?
 }
 
 struct KeyChangedInfo: Equatable {
@@ -16,6 +17,13 @@ struct KeyChangedInfo: Equatable {
     var message: String
     var detail: String
     var exportLabel: String
+}
+
+struct NotesRepoGoneInfo: Equatable {
+    var title: String
+    var message: String
+    var exportLabel: String
+    var removeLabel: String
 }
 
 enum LogoutState: Equatable {
@@ -83,6 +91,7 @@ final class AppModel {
         case loading(LoadingState)
         case login(LoginEntry)
         case keyChanged(KeyChangedInfo)
+        case notesRepoGone(NotesRepoGoneInfo)
         case notes
         case fatal(String)
     }
@@ -113,6 +122,8 @@ final class AppModel {
     private(set) var draftError: String?
     private(set) var logoutState: LogoutState = .idle
     var exportState: ExportState = .idle
+    /// The core's notice that the last export left notes out.
+    var exportNotice: String?
     var importForm: ImportForm?
     var importPreview: String?
     var importOutcomeMessage: String?
@@ -125,6 +136,8 @@ final class AppModel {
     var dropSetup: DropSetupState?
     var passphraseChange: PassphraseChangeState?
     var isChangePassphrasePresented = false
+    var dataDeletion: DataDeletionState?
+    var isDeleteAllDataPresented = false
     var printState: PrintState = .idle
     private(set) var tagFilter: ColorTag?
     private(set) var usedTags: [ColorTag] = []
@@ -296,9 +309,10 @@ final class AppModel {
                 screen = .login(LoginEntry())
                 postTestingReady()
             case .resumed:
-                if case .keyChanged = screen {
+                switch screen {
+                case .keyChanged, .notesRepoGone:
                     postTestingReady()
-                } else {
+                default:
                     await enterNotes(restoringLastView: true)
                 }
             case .failed(let error, let canRetry):
@@ -1090,6 +1104,16 @@ final class AppModel {
         await finishLogOut()
     }
 
+    /// The login screen follows from the core's `sessionEnded`, which comes even when removing the
+    /// local data fails.
+    func removeFromDevice() async {
+        do {
+            _ = try await send(SessionRemoveLocalData())
+        } catch {
+            showError(error)
+        }
+    }
+
     private func finishLogOut() async {
         await refreshLastRepository()
         logoutState = .idle
@@ -1231,9 +1255,11 @@ final class AppModel {
         cancelTypeToStart()
         typeToStartEnabled = true
         exportState = .idle
+        exportNotice = nil
         printState = .idle
         resetImportState()
         resetPassphraseState()
+        resetDataDeletionState()
         notesRepoId = nil
         tagFilter = nil
         usedTags = []
@@ -1243,6 +1269,7 @@ final class AppModel {
         trashDeleteConfirmation = nil
         trashEmptyConfirmation = nil
         isTrashPresented = false
+        isSettingsPresented = false
         history = nil
         isHistoryPresented = false
         shares = []
@@ -1401,11 +1428,11 @@ final class AppModel {
         case .searchStatusChanged(let status):
             searchStatus = status
             scheduleSearchRefresh()
-        case .sessionEnded:
+        case .sessionEnded(let ended):
             Task {
                 await refreshLastRepository()
                 resetSessionState()
-                screen = .login(LoginEntry())
+                screen = .login(LoginEntry(notice: ended.notice))
             }
         case .historyChanged(let change):
             history = change.history
@@ -1428,6 +1455,13 @@ final class AppModel {
             handlePassphraseProgress(progress)
         case .launchAction(let action):
             handleLaunchAction(action)
+        case .notesRepoGone(let gone):
+            resetImportState()
+            resetPassphraseState()
+            screen = .notesRepoGone(
+                NotesRepoGoneInfo(
+                    title: gone.title, message: gone.message, exportLabel: gone.exportLabel,
+                    removeLabel: gone.removeLabel))
         case .unknown:
             break
         }

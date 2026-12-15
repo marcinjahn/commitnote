@@ -6,7 +6,7 @@ final class LoginRulesTests: XCTestCase {
     private let capabilities = ProviderCapabilities(
         atomicCommits: .native, historyRemoval: false, blobPreUpload: false,
         observedRateLimit: false, sharing: .init(maxImages: 0, needsExtraTokenPermissions: false),
-        repositoryLink: false)
+        repositoryLink: false, dataDeletion: .app)
 
     private func forge(_ id: ProviderId, _ name: String) -> ProviderView {
         ProviderView(

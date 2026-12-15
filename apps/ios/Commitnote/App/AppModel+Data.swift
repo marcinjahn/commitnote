@@ -161,6 +161,7 @@ extension AppModel {
     private func export(includeImages: Bool) async -> URL? {
         guard exportState != .exporting else { return nil }
         exportState = .exporting
+        exportNotice = nil
         let archive: ExportedArchive
         do {
             archive = try await send(ExportNotes(includeImages: includeImages))
@@ -173,6 +174,7 @@ extension AppModel {
             Self.writeArchive(archive)
         }.value
         exportState = url == nil ? .failed : .idle
+        if url != nil { exportNotice = archive.notice }
         haptics.play(.actionFinished(succeeded: url != nil))
         return url
     }

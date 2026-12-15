@@ -31,6 +31,10 @@ final class CommandTests: XCTestCase {
         XCTAssertEqual(try params(DraftLeave()), empty)
         XCTAssertEqual(try params(TreeGet()), empty)
         XCTAssertEqual(try params(SessionNotesRepoId()), empty)
+        XCTAssertEqual(try params(SessionRemoveLocalData()), empty)
+        XCTAssertEqual(try params(DataDeletionFormCommand()), empty)
+        XCTAssertEqual(try params(DataDeletionContinue()), empty)
+        XCTAssertEqual(try params(DataDeletionCancel()), empty)
         XCTAssertEqual(try params(SyncRefresh()), empty)
         XCTAssertEqual(try params(DeviceName()), empty)
         XCTAssertEqual(try params(SettingsOpen()), empty)
@@ -123,18 +127,21 @@ final class CommandTests: XCTestCase {
             {"providers":[{"id":"github","name":"GitHub",
             "capabilities":{"atomicCommits":"native","historyRemoval":true,"blobPreUpload":true,
             "observedRateLimit":true,"sharing":{"maxImages":20,"needsExtraTokenPermissions":true},
-            "repositoryLink":true},
+            "repositoryLink":true,
+            "dataDeletion":{"by":"user","shareNoun":"secret gists","repositoryDeleteHint":"hint"}},
             "loginMethod":{"kind":"access-token-and-repository","accessTokenHint":"hint",
             "accessTokenCreationUrl":"https://a.test/token","repositoryCreationUrl":"https://a.test/new"}},
             {"id":"gitlab","name":"GitLab",
             "capabilities":{"atomicCommits":"afterSetup","historyRemoval":false,"blobPreUpload":false,
             "observedRateLimit":true,"sharing":{"maxImages":9,"needsExtraTokenPermissions":true},
-            "repositoryLink":true},
+            "repositoryLink":true,
+            "dataDeletion":{"by":"user","shareNoun":"snippets","repositoryDeleteHint":"h"}},
             "loginMethod":{"kind":"notes-repo-id"}},
             {"id":"native","name":"Native storage",
             "capabilities":{"atomicCommits":"native","historyRemoval":true,"blobPreUpload":true,
             "observedRateLimit":false,"sharing":{"maxImages":20,"needsExtraTokenPermissions":false},
-            "repositoryLink":false},
+            "repositoryLink":false,
+            "dataDeletion":{"by":"app"}},
             "loginMethod":{"kind":"notes-repo-id"}}]}
             """#)
         XCTAssertEqual(providers.providers.count, 3)
@@ -144,6 +151,10 @@ final class CommandTests: XCTestCase {
         XCTAssertEqual(github.id, .github)
         XCTAssertEqual(github.capabilities.atomicCommits, .native)
         XCTAssertEqual(github.capabilities.sharing.maxImages, 20)
+        XCTAssertEqual(
+            github.capabilities.dataDeletion,
+            .user(shareNoun: "secret gists", repositoryDeleteHint: "hint"))
+        XCTAssertEqual(providers.providers[2].capabilities.dataDeletion, .app)
         XCTAssertEqual(
             github.accessTokenLogin,
             AccessTokenLogin(
@@ -392,6 +403,17 @@ final class CommandTests: XCTestCase {
                 #"{"fileName":"commitnote-export-2026-01-02.zip","mimeType":"application/zip","base64":"UEs="}"#
             ),
             ExportedArchive(fileName: "commitnote-export-2026-01-02.zip", base64: "UEs="))
+        XCTAssertEqual(
+            try result(
+                ExportNotes.self,
+                #"{"fileName":"f.zip","mimeType":"application/zip","base64":"UEs=","notice":"2 notes left out"}"#
+            ),
+            ExportedArchive(fileName: "f.zip", base64: "UEs=", notice: "2 notes left out"))
+        XCTAssertNil(
+            try result(
+                ExportNotes.self,
+                #"{"fileName":"f.zip","mimeType":"application/zip","base64":"UEs=","notice":null}"#
+            ).notice)
     }
 
     func testNewShapesRoundTrip() throws {
@@ -411,6 +433,7 @@ final class CommandTests: XCTestCase {
         try roundTrip(FolderCreateOutcome.created(path: ["a"]))
         try roundTrip(FolderCreateOutcome.error(message: "m"))
         try roundTrip(ExportedArchive(fileName: "f.zip", base64: "UEs="))
+        try roundTrip(ExportedArchive(fileName: "f.zip", base64: "UEs=", notice: "n"))
         try roundTrip(RemoteTextEdit(from: 1, to: 2, insert: "x"))
         try roundTrip(conflict)
         try roundTrip(NoticeAction(kind: .openNote, label: "Open note", path: ["a"]))
@@ -432,7 +455,7 @@ final class CommandTests: XCTestCase {
     }
 
     func testVersion3CommandParams() throws {
-        XCTAssertEqual(NativeCoreAPIVersion.current, 16)
+        XCTAssertEqual(NativeCoreAPIVersion.current, 17)
         XCTAssertEqual(
             try params(NodeRename(path: ["a"], name: "b")), try json(#"{"path":["a"],"name":"b"}"#))
         XCTAssertEqual(
@@ -932,14 +955,77 @@ final class CommandTests: XCTestCase {
     }
 
     private let settingsViewJSON =
-        #"{"values":{"colorMode":"system","accentColor":"system","noteFont":"sans","newNotePlacement":"top","newFolderPlacement":"bottom","typeToStart":true},"scopes":{"colorMode":"synced","accentColor":"device","noteFont":"synced","typeToStart":"device"},"deviceName":"","automaticDeviceName":"iPhone","reopenLastView":true,"canExport":true,"canImport":true,"canChangePassphrase":false}"#
+        #"{"values":{"colorMode":"system","accentColor":"system","noteFont":"sans","newNotePlacement":"top","newFolderPlacement":"bottom","typeToStart":true},"scopes":{"colorMode":"synced","accentColor":"device","noteFont":"synced","typeToStart":"device"},"deviceName":"","automaticDeviceName":"iPhone","reopenLastView":true,"canExport":true,"canImport":true,"canChangePassphrase":false,"canDeleteAllData":false}"#
     private let saveViewJSON =
         #"{"state":"failed","label":"Not saved","detail":"Settings not saved","canRetry":true}"#
     private let choiceJSON =
         #"{"label":"Mode","options":[{"id":"a","label":"A","description":null},{"id":"b","label":"B","description":"d"}]}"#
 
     private var settingsCopyJSON: String {
-        ##"{"title":"Settings","intro":"i","sections":{"appearance":"a","editor":"e","notes":"n","thisDevice":"t","dataSecurity":"d"},"scopeLabels":{"synced":"All devices","device":"This device"},"colorMode":\##(choiceJSON),"accentColor":{"label":"Accent","options":[{"id":"system","label":"System","light":null,"dark":null},{"id":"blue","label":"Blue","light":"#0000ff","dark":"#8888ff"}]},"noteFont":{"label":"Font","options":[{"id":"sans","label":"Sans","description":null}],"previewHeading":"h","previewBody":"b","previewCode":"c"},"editorUnavailable":"u","newNotePlacement":\##(choiceJSON),"newFolderPlacement":\##(choiceJSON),"deviceName":{"label":"l","hint":"h","maxLength":40},"typeToStart":{"label":"Type to start","hint":"th"},"reopenLastView":{"label":"r"},"data":{"exportLabel":"1","exportingLabel":"2","exportShareLabel":"3","exportFilesLabel":"4","exportFailed":"5","importLabel":"6","importingLabel":"7","changePassphraseLabel":"8","notesRepoIdLabel":"9","notesRepoIdCopyLabel":"10","notesRepoIdCopied":"11","notesRepoIdHint":"12"},"retryLabel":"Retry"}"##
+        ##"{"title":"Settings","intro":"i","sections":{"appearance":"a","editor":"e","notes":"n","thisDevice":"t","dataSecurity":"d"},"scopeLabels":{"synced":"All devices","device":"This device"},"colorMode":\##(choiceJSON),"accentColor":{"label":"Accent","options":[{"id":"system","label":"System","light":null,"dark":null},{"id":"blue","label":"Blue","light":"#0000ff","dark":"#8888ff"}]},"noteFont":{"label":"Font","options":[{"id":"sans","label":"Sans","description":null}],"previewHeading":"h","previewBody":"b","previewCode":"c"},"editorUnavailable":"u","newNotePlacement":\##(choiceJSON),"newFolderPlacement":\##(choiceJSON),"deviceName":{"label":"l","hint":"h","maxLength":40},"typeToStart":{"label":"Type to start","hint":"th"},"reopenLastView":{"label":"r"},"data":{"exportLabel":"1","exportingLabel":"2","exportShareLabel":"3","exportFilesLabel":"4","exportFailed":"5","importLabel":"6","importingLabel":"7","changePassphraseLabel":"8","notesRepoIdLabel":"9","notesRepoIdCopyLabel":"10","notesRepoIdCopied":"11","notesRepoIdHint":"12","deleteAllDataLabel":"13"},"retryLabel":"Retry"}"##
+    }
+
+    func testDataDeletionShapes() throws {
+        func roundTrip<T: Codable & Equatable>(_ value: T) throws {
+            let data = try JSONEncoder().encode(value)
+            XCTAssertEqual(try JSONDecoder().decode(T.self, from: data), value)
+        }
+        XCTAssertEqual(
+            try params(DataDeletionStart(passphrase: "p")), try json(#"{"passphrase":"p"}"#))
+        XCTAssertEqual(try result(SessionRemoveLocalData.self, "{}"), Empty())
+        XCTAssertEqual(try result(DataDeletionCancel.self, "{}"), Empty())
+        for capability: ProviderCapabilities.DataDeletion in [
+            .app, .user(shareNoun: "snippets", repositoryDeleteHint: "h"),
+        ] {
+            try roundTrip(capability)
+        }
+        let byApp = try result(
+            DataDeletionFormCommand.self,
+            #"""
+            {"form":{"kind":"byApp","copy":{"title":"t","body":["b1","b2"],"warning":"w",
+            "exportLabel":"e","passphrasePrompt":"pp","passphraseLabel":"pl","cancelLabel":"c",
+            "confirmLabel":"d","workingLabel":"wk"}}}
+            """#
+        ).form
+        guard case .byApp(let confirmation) = byApp else { return XCTFail("byApp") }
+        XCTAssertEqual(confirmation.body, ["b1", "b2"])
+        XCTAssertEqual(confirmation.workingLabel, "wk")
+        try roundTrip(byApp)
+        let byUser = try result(
+            DataDeletionFormCommand.self,
+            #"{"form":{"kind":"byUser","copy":{"title":"t","body":["b"],"closeLabel":"c","logOutLabel":"l"}}}"#
+        ).form
+        XCTAssertEqual(
+            byUser,
+            .byUser(
+                DataDeletionMessageCopy(title: "t", body: ["b"], closeLabel: "c", logOutLabel: "l")
+            ))
+        try roundTrip(byUser)
+        let outcomes: [(String, DataDeletionOutcome)] = [
+            (#"{"kind":"deleted"}"#, .deleted),
+            (
+                #"{"kind":"failed","message":"m","clearPassphrase":true}"#,
+                .failed(message: "m", clearPassphrase: true)
+            ),
+            (
+                #"{"kind":"retry","message":"m","retryLabel":"r","cancelLabel":"c"}"#,
+                .retry(message: "m", retryLabel: "r", cancelLabel: "c")
+            ),
+            (
+                #"{"kind":"confirmAnyway","message":"m","confirmLabel":"d","cancelLabel":"c"}"#,
+                .confirmAnyway(message: "m", confirmLabel: "d", cancelLabel: "c")
+            ),
+            (#"{"kind":"stopped"}"#, .stopped),
+        ]
+        for (text, expected) in outcomes {
+            XCTAssertEqual(
+                try result(DataDeletionStart.self, #"{"outcome":\#(text)}"#).outcome, expected)
+            XCTAssertEqual(
+                try result(DataDeletionContinue.self, #"{"outcome":\#(text)}"#).outcome, expected)
+            try roundTrip(expected)
+        }
+        XCTAssertThrowsError(
+            try result(DataDeletionContinue.self, #"{"outcome":{"kind":"other"}}"#))
     }
 
     func testVersion5SettingsResults() throws {
@@ -959,6 +1045,7 @@ final class CommandTests: XCTestCase {
         XCTAssertEqual(value.copy.data.notesRepoIdCopyLabel, "10")
         XCTAssertEqual(value.copy.data.notesRepoIdCopied, "11")
         XCTAssertEqual(value.copy.data.notesRepoIdHint, "12")
+        XCTAssertEqual(value.copy.data.deleteAllDataLabel, "13")
         XCTAssertEqual(value.view.scopes.accentColor, .device)
         XCTAssertEqual(value.view.values.newFolderPlacement, "bottom")
         XCTAssertTrue(value.view.values.typeToStart)
@@ -967,6 +1054,7 @@ final class CommandTests: XCTestCase {
         XCTAssertEqual(value.copy.typeToStart.hint, "th")
         XCTAssertEqual(value.view.automaticDeviceName, "iPhone")
         XCTAssertFalse(value.view.canChangePassphrase)
+        XCTAssertFalse(value.view.canDeleteAllData)
         XCTAssertEqual(value.save.state, .failed)
         XCTAssertTrue(value.save.canRetry)
 

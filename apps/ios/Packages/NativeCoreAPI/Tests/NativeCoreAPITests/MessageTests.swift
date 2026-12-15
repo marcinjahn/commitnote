@@ -253,7 +253,28 @@ final class MessageTests: XCTestCase {
                     unsavedCount: 2, message: "m", detail: "d", exportLabel: "Export unsaved notes")))
         XCTAssertEqual(
             try event(#"{"kind":"event","event":"sessionEnded","payload":{"reason":"loggedOut"}}"#),
-            .sessionEnded(SessionEnded(reason: .loggedOut)))
+            .sessionEnded(SessionEnded(reason: .loggedOut, notice: nil)))
+        XCTAssertEqual(
+            try event(
+                #"{"kind":"event","event":"sessionEnded","payload":{"reason":"loggedOut","notice":null}}"#
+            ),
+            .sessionEnded(SessionEnded(reason: .loggedOut, notice: nil)))
+        XCTAssertEqual(
+            try event(
+                #"{"kind":"event","event":"sessionEnded","payload":{"reason":"dataDeleted","notice":"n"}}"#
+            ),
+            .sessionEnded(SessionEnded(reason: .dataDeleted, notice: "n")))
+        XCTAssertEqual(
+            try event(
+                #"{"kind":"event","event":"sessionEnded","payload":{"reason":"removedFromDevice","notice":null}}"#
+            ),
+            .sessionEnded(SessionEnded(reason: .removedFromDevice, notice: nil)))
+        XCTAssertEqual(
+            try event(
+                #"{"kind":"event","event":"notesRepoGone","payload":{"title":"t","message":"m","exportLabel":"e","removeLabel":"r"}}"#
+            ),
+            .notesRepoGone(
+                NotesRepoGone(title: "t", message: "m", exportLabel: "e", removeLabel: "r")))
     }
 
     func testHistoryChangedEvents() throws {
@@ -335,7 +356,7 @@ final class MessageTests: XCTestCase {
     }
 
     func testEventNameMatchesCase() throws {
-        XCTAssertEqual(CoreEvent.knownNames.count, 18)
+        XCTAssertEqual(CoreEvent.knownNames.count, 19)
         XCTAssertEqual(
             CoreEvent.noticeCleared(NoticeCleared(id: "x")).name, "noticeCleared")
     }

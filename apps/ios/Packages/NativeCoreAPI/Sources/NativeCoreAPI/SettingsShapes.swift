@@ -91,6 +91,7 @@ public struct SettingsDataCopy: Decodable, Equatable, Sendable {
     public var notesRepoIdCopyLabel: String
     public var notesRepoIdCopied: String
     public var notesRepoIdHint: String
+    public var deleteAllDataLabel: String
 }
 
 public struct SettingsCopy: Decodable, Equatable, Sendable {
@@ -136,6 +137,7 @@ public struct SettingsView: Decodable, Equatable, Sendable {
     public var canExport: Bool
     public var canImport: Bool
     public var canChangePassphrase: Bool
+    public var canDeleteAllData: Bool
 }
 
 public enum SettingsSaveState: String, Decodable, Equatable, Sendable {

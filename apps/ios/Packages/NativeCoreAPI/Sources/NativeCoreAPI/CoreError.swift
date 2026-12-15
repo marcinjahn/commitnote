@@ -43,6 +43,7 @@ extension CoreError {
         public static let treeTruncated = "treeTruncated"
         public static let undecryptable = "undecryptable"
         public static let keyChanged = "keyChanged"
+        public static let notesRepoGone = "notesRepoGone"
         public static let unknownCommand = "unknownCommand"
         public static let invalidParams = "invalidParams"
         public static let notReady = "notReady"
