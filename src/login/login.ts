@@ -130,6 +130,7 @@ function mapInspectError(error: unknown): LoginError {
       return { kind: "network" };
     case "Server":
     case "StorageFull":
+    case "TooLarge":
     case "TreeTruncated":
       return { kind: "server" };
   }

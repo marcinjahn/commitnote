@@ -144,6 +144,7 @@ export type SyncError =
         | "server"
         | "treeTruncated"
         | "storageFull"
+        | "tooLarge"
         | "undecryptable"
         | "keyChanged";
     }
@@ -454,6 +455,8 @@ export function mapStorageError(error: StorageError): SyncError {
       };
     case "StorageFull":
       return { kind: "storageFull" };
+    case "TooLarge":
+      return { kind: "tooLarge" };
     case "Network":
       return { kind: "network" };
     case "Server":
@@ -682,7 +685,7 @@ export function createSyncEngine(options: {
     debounceMs: AUTOSAVE_DEBOUNCE_MS,
     maxWaitMs: AUTOSAVE_MAX_WAIT_MS,
     save: () => {
-      void triggerSave(isStorageFullWait(state.save));
+      void triggerSave(isNonRetryingWait(state.save));
     },
   });
 
@@ -1794,7 +1797,7 @@ export function createSyncEngine(options: {
       update((current) => ({ ...current, save: OFFLINE_WAIT }));
       return;
     }
-    if (error.kind === "storageFull") {
+    if (error.kind === "storageFull" || error.kind === "tooLarge") {
       cancelRetry();
       returnUncommitted();
       update((current) => ({
@@ -3102,12 +3105,12 @@ export function createSyncEngine(options: {
   }
 
   // Retrying on a timer cannot help, but the user's next edit may follow
-  // freed space, so autosave may try again.
-  function isStorageFullWait(save: SaveStatus): boolean {
+  // freed space or a smaller change, so autosave may try again.
+  function isNonRetryingWait(save: SaveStatus): boolean {
     return (
       save.kind === "waiting" &&
       save.reason === "failed" &&
-      save.error?.kind === "storageFull"
+      (save.error?.kind === "storageFull" || save.error?.kind === "tooLarge")
     );
   }
 

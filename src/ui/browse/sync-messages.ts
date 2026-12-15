@@ -6,6 +6,8 @@ export const KEY_CHANGED_MESSAGE =
   "The passphrase was changed on another device. Log in again.";
 export const STORAGE_FULL_MESSAGE =
   "Your notes repo is full. Removing history or images frees space.";
+export const TOO_LARGE_MESSAGE =
+  "This change is too large to save. Remove large images or split the change.";
 export const SERVICE_LIMIT_REACHED_MESSAGE =
   "The storage service has reached its daily limit. Your edits are kept on this device and will sync after 00:00 UTC.";
 
@@ -87,6 +89,8 @@ export function describeSyncError(
       return SERVICE_LIMIT_REACHED_MESSAGE;
     case "storageFull":
       return STORAGE_FULL_MESSAGE;
+    case "tooLarge":
+      return TOO_LARGE_MESSAGE;
     case "network":
       return `Could not reach ${providerName}. Showing the last loaded notes.`;
     case "server":

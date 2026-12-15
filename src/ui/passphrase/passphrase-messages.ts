@@ -11,6 +11,7 @@ import {
   KEY_CHANGED_MESSAGE,
   SERVICE_LIMIT_REACHED_MESSAGE,
   STORAGE_FULL_MESSAGE,
+  TOO_LARGE_MESSAGE,
 } from "../browse/sync-messages";
 import { describeMinutes, plural } from "../plural";
 
@@ -160,6 +161,8 @@ function describeStorageError(error: SyncError, providerName: string): string {
       return SERVICE_LIMIT_REACHED_MESSAGE;
     case "storageFull":
       return STORAGE_FULL_MESSAGE;
+    case "tooLarge":
+      return TOO_LARGE_MESSAGE;
     case "network":
       return `Could not reach ${providerName}. Check your connection and try again.`;
     case "server":

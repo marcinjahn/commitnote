@@ -55,6 +55,20 @@ describe("toCoreError", () => {
     });
   });
 
+  it("maps a too large request as a non-transient sync error", () => {
+    expect(
+      toCoreError(
+        { kind: "tooLarge" },
+        { source: "sync", providerName: "GitHub" },
+      ),
+    ).toEqual({
+      kind: "tooLarge",
+      message:
+        "This change is too large to save. Remove large images or split the change.",
+      transient: false,
+    });
+  });
+
   it("maps an error of another source's kind or an unknown error to internal", () => {
     const internal = { kind: "internal", message: "Something went wrong. Try again.", transient: false };
     expect(toCoreError({ kind: "keyChanged" }, { source: "login", providerName: "GitHub" })).toEqual(internal);

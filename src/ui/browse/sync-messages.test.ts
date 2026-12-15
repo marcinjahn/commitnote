@@ -131,6 +131,12 @@ describe("describeSyncError", () => {
     );
   });
 
+  it("explains a too large change", () => {
+    expect(describeSyncError({ kind: "tooLarge" }, "GitHub")).toBe(
+      "This change is too large to save. Remove large images or split the change.",
+    );
+  });
+
   it("explains a reached service limit", () => {
     const error: SyncError = {
       kind: "serviceLimitReached",

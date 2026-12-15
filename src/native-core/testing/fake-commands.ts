@@ -182,6 +182,7 @@ const STORAGE_ERROR_KINDS: readonly StorageErrorKind[] = [
   "NotFound",
   "RateLimited",
   "StorageFull",
+  "TooLarge",
   "ServiceLimitReached",
   "Network",
   "Server",

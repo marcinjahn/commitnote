@@ -38,6 +38,7 @@ export type CoreErrorKind =
   | "undecryptable"
   | "keyChanged"
   | "storageFull"
+  | "tooLarge"
   | "serviceLimitReached"
   | "unknownCommand"
   | "invalidParams"

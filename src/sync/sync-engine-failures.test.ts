@@ -257,6 +257,32 @@ describe("sync engine failure handling", () => {
     expect(await mainContent(h.fake, WELCOME)).toBe("freed up");
   });
 
+  it("keeps the edits pending without a retry when the request is too large, until the next edit", async () => {
+    const h = await setup();
+    h.fake.failNext("commit", new StorageError("TooLarge"));
+
+    h.engine.editNote(WELCOME, "too big");
+    await h.engine.flush();
+    expect(h.engine.getState().save).toEqual({
+      kind: "waiting",
+      reason: "failed",
+      retryAt: null,
+      error: { kind: "tooLarge" },
+    });
+    expect(h.engine.getState().pending).toEqual([
+      { kind: "update-note", path: WELCOME, content: "too big" },
+    ]);
+
+    await advance(h, 3_600_000);
+    expect(h.commits).toHaveLength(1);
+
+    h.engine.editNote(WELCOME, "smaller");
+    await advance(h, 2_000);
+    expect(h.commits).toHaveLength(2);
+    expect(h.engine.getState().save).toEqual({ kind: "idle" });
+    expect(await mainContent(h.fake, WELCOME)).toBe("smaller");
+  });
+
   it("does not count a full storage as a consecutive failure", async () => {
     const h = await setup();
     h.fake.failNext("commit", new StorageError("StorageFull"));
@@ -489,6 +515,12 @@ describe("mapStorageError", () => {
   it("maps a full storage", () => {
     expect(mapStorageError(new StorageError("StorageFull"))).toEqual({
       kind: "storageFull",
+    });
+  });
+
+  it("maps a too large request", () => {
+    expect(mapStorageError(new StorageError("TooLarge"))).toEqual({
+      kind: "tooLarge",
     });
   });
 });

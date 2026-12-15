@@ -4,6 +4,7 @@ export type StorageErrorKind =
   | "NotFound"
   | "RateLimited"
   | "StorageFull"
+  | "TooLarge"
   | "ServiceLimitReached"
   | "Network"
   | "Server"

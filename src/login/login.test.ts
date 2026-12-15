@@ -181,6 +181,7 @@ describe("inspecting and unlocking", () => {
     ],
     ["Network", new StorageError("Network"), { kind: "network" }],
     ["Server", new StorageError("Server"), { kind: "server" }],
+    ["TooLarge", new StorageError("TooLarge"), { kind: "server" }],
   ])("maps a %s inspect failure", async (_label, storageError, error) => {
     const adapter = new FakeForgeAdapter();
     adapter.failNext("inspect", storageError);

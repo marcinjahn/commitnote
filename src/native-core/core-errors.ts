@@ -44,6 +44,7 @@ const SYNC_KINDS: ReadonlySet<string> = new Set<SyncError["kind"]>([
   "keyChanged",
   "rateLimited",
   "storageFull",
+  "tooLarge",
   "serviceLimitReached",
 ]);
 
