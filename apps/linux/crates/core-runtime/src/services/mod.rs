@@ -81,15 +81,54 @@ pub trait Http {
 pub type HttpFactory = Box<dyn FnOnce() -> Rc<dyn Http> + Send>;
 
 #[derive(Clone, PartialEq, Eq)]
-pub struct RepoCoordinates {
-    pub provider: ProviderId,
-    pub owner: String,
-    pub repo: String,
+pub enum RepoCoordinates {
+    Repository {
+        provider: ProviderId,
+        owner: String,
+        repo: String,
+    },
+    NotesRepo {
+        provider: ProviderId,
+        notes_repo_id: String,
+    },
+}
+
+impl RepoCoordinates {
+    /// Native storage is identified by its notes repo ID and every forge by owner and repo; any
+    /// other mix of parts is rejected.
+    pub(crate) fn from_parts(
+        provider: ProviderId,
+        owner: Option<String>,
+        repo: Option<String>,
+        notes_repo_id: Option<String>,
+    ) -> Option<Self> {
+        match (provider, owner, repo, notes_repo_id) {
+            (ProviderId::Native, None, None, Some(notes_repo_id)) => Some(Self::NotesRepo {
+                provider,
+                notes_repo_id,
+            }),
+            (ProviderId::Github | ProviderId::Gitlab, Some(owner), Some(repo), None) => {
+                Some(Self::Repository {
+                    provider,
+                    owner,
+                    repo,
+                })
+            }
+            _ => None,
+        }
+    }
+
+    pub fn provider(&self) -> ProviderId {
+        match self {
+            Self::Repository { provider, .. } | Self::NotesRepo { provider, .. } => *provider,
+        }
+    }
 }
 
 #[derive(Clone)]
 pub struct RememberedSessionRecord {
-    pub repo_url: String,
+    /// `None` exactly when the coordinates are a notes repo.
+    pub repo_url: Option<String>,
     pub coordinates: RepoCoordinates,
     pub access_token: Secret,
     pub content_key: Zeroizing<Vec<u8>>,
@@ -97,6 +136,16 @@ pub struct RememberedSessionRecord {
     pub name_iv_key: Zeroizing<Vec<u8>>,
     pub key_check_key: Zeroizing<Vec<u8>>,
     pub auth_key: Option<Zeroizing<Vec<u8>>>,
+}
+
+impl RememberedSessionRecord {
+    pub(crate) fn is_consistent(&self) -> bool {
+        matches!(
+            (&self.repo_url, &self.coordinates),
+            (Some(_), RepoCoordinates::Repository { .. })
+                | (None, RepoCoordinates::NotesRepo { .. })
+        )
+    }
 }
 
 pub trait RememberedSessionStore: Send + Sync {

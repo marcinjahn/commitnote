@@ -91,8 +91,8 @@ const APP_ID: &str = "test.commitnote.cpak";
 
 fn record(token: &str) -> RememberedSessionRecord {
     RememberedSessionRecord {
-        repo_url: "https://github.com/test/notes".to_owned(),
-        coordinates: RepoCoordinates {
+        repo_url: Some("https://github.com/test/notes".to_owned()),
+        coordinates: RepoCoordinates::Repository {
             provider: ProviderId::Github,
             owner: "test".to_owned(),
             repo: "notes".to_owned(),
@@ -103,6 +103,18 @@ fn record(token: &str) -> RememberedSessionRecord {
         name_iv_key: Zeroizing::new(vec![3; 32]),
         key_check_key: Zeroizing::new(vec![4; 32]),
         auth_key: None,
+    }
+}
+
+fn native_record(token: &str) -> RememberedSessionRecord {
+    RememberedSessionRecord {
+        repo_url: None,
+        coordinates: RepoCoordinates::NotesRepo {
+            provider: ProviderId::Native,
+            notes_repo_id: "7k3m9q2x5b8d4f6h1j0n3p5r7t9v".to_owned(),
+        },
+        auth_key: Some(Zeroizing::new(vec![5; 32])),
+        ..record(token)
     }
 }
 
@@ -143,6 +155,26 @@ fn round_trips_through_the_shim_across_reopening() {
     block_on(reopened.clear()).unwrap();
     assert!(block_on(reopened.load()).unwrap().is_none());
     assert!(!directory.path().join("value").exists());
+}
+
+#[test]
+fn a_native_storage_session_round_trips_through_the_shim() {
+    let directory = tempfile::tempdir().unwrap();
+    let shim = shim_in(&directory, "fake");
+    let store = block_on(open_remembered_session_store_with(APP_ID, &shim)).store;
+    let saved = native_record("token");
+    block_on(store.save(saved.clone())).unwrap();
+
+    let put = &requests(&directory)[1];
+    let stored: Value = serde_json::from_str(put["value"].as_str().unwrap()).unwrap();
+    assert_eq!(stored["repoUrl"], Value::Null);
+    assert_eq!(
+        stored["coordinates"],
+        json!({"provider": "native", "notesRepoId": "7k3m9q2x5b8d4f6h1j0n3p5r7t9v"})
+    );
+
+    let reopened = block_on(open_remembered_session_store_with(APP_ID, &shim)).store;
+    assert_same(&block_on(reopened.load()).unwrap().unwrap(), &saved);
 }
 
 #[test]

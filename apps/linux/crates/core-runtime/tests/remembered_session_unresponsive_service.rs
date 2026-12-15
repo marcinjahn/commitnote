@@ -99,8 +99,8 @@ fn remembered_session_unresponsive_service() {
     let store = session.store;
     assert!(block_on(store.load()).unwrap().is_none());
     block_on(store.save(RememberedSessionRecord {
-        repo_url: "https://github.com/test/notes".to_owned(),
-        coordinates: RepoCoordinates {
+        repo_url: Some("https://github.com/test/notes".to_owned()),
+        coordinates: RepoCoordinates::Repository {
             provider: ProviderId::Github,
             owner: "test".to_owned(),
             repo: "notes".to_owned(),

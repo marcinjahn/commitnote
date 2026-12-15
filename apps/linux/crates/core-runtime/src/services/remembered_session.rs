@@ -53,17 +53,24 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SessionOut<'a> {
-    repo_url: &'a str,
+    repo_url: Option<&'a str>,
     coordinates: CoordinatesOut<'a>,
     access_token: &'a str,
     keys: KeysOut<'a>,
 }
 
 #[derive(Serialize)]
-struct CoordinatesOut<'a> {
-    provider: ProviderId,
-    owner: &'a str,
-    repo: &'a str,
+#[serde(untagged, rename_all_fields = "camelCase")]
+enum CoordinatesOut<'a> {
+    Repository {
+        provider: ProviderId,
+        owner: &'a str,
+        repo: &'a str,
+    },
+    NotesRepo {
+        provider: ProviderId,
+        notes_repo_id: &'a str,
+    },
 }
 
 #[derive(Serialize)]
@@ -80,19 +87,24 @@ struct KeysOut<'a> {
 #[derive(Deserialize, Zeroize, ZeroizeOnDrop)]
 #[serde(rename_all = "camelCase")]
 struct SessionIn {
-    repo_url: String,
+    repo_url: Option<String>,
     coordinates: CoordinatesIn,
     access_token: String,
     keys: KeysIn,
 }
 
 #[derive(Deserialize, Zeroize, ZeroizeOnDrop)]
+#[serde(rename_all = "camelCase")]
 struct CoordinatesIn {
     #[zeroize(skip)]
     #[serde(alias = "forge")]
     provider: ProviderId,
-    owner: String,
-    repo: String,
+    #[serde(default)]
+    owner: Option<String>,
+    #[serde(default)]
+    repo: Option<String>,
+    #[serde(default)]
+    notes_repo_id: Option<String>,
 }
 
 #[derive(Deserialize, Zeroize, ZeroizeOnDrop)]
@@ -107,6 +119,9 @@ struct KeysIn {
 }
 
 fn encode_record(record: &RememberedSessionRecord) -> Option<Zeroizing<Vec<u8>>> {
+    if !record.is_consistent() {
+        return None;
+    }
     let encode = |key: &[u8]| Zeroizing::new(STANDARD.encode(key));
     let content_key = encode(&record.content_key);
     let name_key = encode(&record.name_key);
@@ -114,11 +129,24 @@ fn encode_record(record: &RememberedSessionRecord) -> Option<Zeroizing<Vec<u8>>>
     let key_check_key = encode(&record.key_check_key);
     let auth_key = record.auth_key.as_deref().map(|key| encode(key));
     let out = SessionOut {
-        repo_url: &record.repo_url,
-        coordinates: CoordinatesOut {
-            provider: record.coordinates.provider,
-            owner: &record.coordinates.owner,
-            repo: &record.coordinates.repo,
+        repo_url: record.repo_url.as_deref(),
+        coordinates: match &record.coordinates {
+            RepoCoordinates::Repository {
+                provider,
+                owner,
+                repo,
+            } => CoordinatesOut::Repository {
+                provider: *provider,
+                owner,
+                repo,
+            },
+            RepoCoordinates::NotesRepo {
+                provider,
+                notes_repo_id,
+            } => CoordinatesOut::NotesRepo {
+                provider: *provider,
+                notes_repo_id,
+            },
         },
         access_token: record.access_token.expose(),
         keys: KeysOut {
@@ -129,10 +157,13 @@ fn encode_record(record: &RememberedSessionRecord) -> Option<Zeroizing<Vec<u8>>>
             auth_key: auth_key.as_deref().map(String::as_str),
         },
     };
+    let coordinates_len = match &record.coordinates {
+        RepoCoordinates::Repository { owner, repo, .. } => owner.len() + repo.len(),
+        RepoCoordinates::NotesRepo { notes_repo_id, .. } => notes_repo_id.len(),
+    };
     let capacity = 512
-        + record.repo_url.len()
-        + record.coordinates.owner.len()
-        + record.coordinates.repo.len()
+        + record.repo_url.as_deref().map_or(0, str::len)
+        + coordinates_len
         + record.access_token.expose().len();
     let mut buffer = Zeroizing::new(Vec::with_capacity(capacity));
     serde_json::to_writer(&mut *buffer, &out).ok()?;
@@ -150,20 +181,23 @@ fn decode_record(bytes: &[u8]) -> Option<RememberedSessionRecord> {
         Some(text) => Some(decode(text)?),
         None => None,
     };
-    Some(RememberedSessionRecord {
-        repo_url: std::mem::take(&mut stored.repo_url),
-        coordinates: RepoCoordinates {
-            provider: stored.coordinates.provider,
-            owner: std::mem::take(&mut stored.coordinates.owner),
-            repo: std::mem::take(&mut stored.coordinates.repo),
-        },
+    let coordinates = RepoCoordinates::from_parts(
+        stored.coordinates.provider,
+        stored.coordinates.owner.take(),
+        stored.coordinates.repo.take(),
+        stored.coordinates.notes_repo_id.take(),
+    )?;
+    let record = RememberedSessionRecord {
+        repo_url: stored.repo_url.take(),
+        coordinates,
         access_token: Secret::new(std::mem::take(&mut stored.access_token)),
         content_key,
         name_key,
         name_iv_key,
         key_check_key,
         auth_key,
-    })
+    };
+    record.is_consistent().then_some(record)
 }
 
 struct KeyringInner {

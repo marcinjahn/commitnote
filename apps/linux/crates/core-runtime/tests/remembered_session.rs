@@ -33,8 +33,8 @@ fn app_id(name: &str) -> String {
 
 fn record(token: &str) -> RememberedSessionRecord {
     RememberedSessionRecord {
-        repo_url: "https://github.com/test/notes".to_owned(),
-        coordinates: RepoCoordinates {
+        repo_url: Some("https://github.com/test/notes".to_owned()),
+        coordinates: RepoCoordinates::Repository {
             provider: ProviderId::Github,
             owner: "test".to_owned(),
             repo: "notes".to_owned(),
@@ -45,6 +45,20 @@ fn record(token: &str) -> RememberedSessionRecord {
         name_iv_key: Zeroizing::new(vec![3; 32]),
         key_check_key: Zeroizing::new(vec![4; 32]),
         auth_key: None,
+    }
+}
+
+const NOTES_REPO_ID: &str = "7k3m9q2x5b8d4f6h1j0n3p5r7t9v";
+
+fn native_record(token: &str) -> RememberedSessionRecord {
+    RememberedSessionRecord {
+        repo_url: None,
+        coordinates: RepoCoordinates::NotesRepo {
+            provider: ProviderId::Native,
+            notes_repo_id: NOTES_REPO_ID.to_owned(),
+        },
+        auth_key: Some(Zeroizing::new(vec![5; 32])),
+        ..record(token)
     }
 }
 
@@ -141,6 +155,97 @@ fn item_holds_the_documented_secret_and_attributes() {
             },
         })
     );
+
+    block_on(store.clear()).unwrap();
+}
+
+#[test]
+fn a_native_storage_session_round_trips_with_a_null_repo_url() {
+    let id = app_id("native-round-trip");
+    let store = open_keyring_store(&id);
+    let saved = native_record("token");
+    block_on(store.save(saved.clone())).unwrap();
+    assert_same(&block_on(store.load()).unwrap().unwrap(), &saved);
+
+    let items = block_on(stored_items(&id));
+    assert_eq!(items.len(), 1);
+    let secret = block_on(items[0].secret()).unwrap();
+    let json: serde_json::Value = serde_json::from_slice(secret.as_bytes()).unwrap();
+    assert_eq!(json["repoUrl"], serde_json::Value::Null);
+    assert_eq!(
+        json["coordinates"],
+        json!({"provider": "native", "notesRepoId": NOTES_REPO_ID})
+    );
+
+    block_on(store.clear()).unwrap();
+}
+
+fn store_secret(id: &str, secret: &serde_json::Value) {
+    block_on(async {
+        let keyring = oo7::Keyring::new().await.expect("keyring");
+        keyring
+            .create_item(
+                ITEM_LABEL,
+                &[("application", id), ("kind", "remembered-session")],
+                oo7::Secret::text(secret.to_string()),
+                true,
+            )
+            .await
+            .expect("store the secret");
+    });
+}
+
+#[test]
+fn secrets_whose_repo_url_and_coordinates_disagree_do_not_load() {
+    let id = app_id("mismatched-shapes");
+    let key = |byte: u8| STANDARD.encode([byte; 32]);
+    let secret = |repo_url: serde_json::Value, coordinates: serde_json::Value| {
+        json!({
+            "repoUrl": repo_url,
+            "coordinates": coordinates,
+            "accessToken": "token",
+            "keys": {
+                "contentKey": key(1),
+                "nameKey": key(2),
+                "nameIvKey": key(3),
+                "keyCheckKey": key(4),
+            },
+        })
+    };
+    let url = json!("https://github.com/test/notes");
+    let cases = [
+        secret(
+            url.clone(),
+            json!({"provider": "native", "notesRepoId": NOTES_REPO_ID}),
+        ),
+        secret(
+            json!(null),
+            json!({"provider": "github", "owner": "test", "repo": "notes"}),
+        ),
+        secret(
+            url.clone(),
+            json!({"provider": "github", "owner": "test", "repo": "notes", "notesRepoId": NOTES_REPO_ID}),
+        ),
+        secret(
+            json!(null),
+            json!({"provider": "native", "owner": "test", "repo": "notes", "notesRepoId": NOTES_REPO_ID}),
+        ),
+        secret(url.clone(), json!({"provider": "github"})),
+        secret(json!(null), json!({"provider": "native"})),
+        secret(
+            url.clone(),
+            json!({"provider": "native", "owner": "test", "repo": "notes"}),
+        ),
+        secret(
+            json!(null),
+            json!({"provider": "github", "notesRepoId": NOTES_REPO_ID}),
+        ),
+    ];
+    let store = open_keyring_store(&id);
+    for case in cases {
+        store_secret(&id, &case);
+        assert!(block_on(store.load()).unwrap().is_none(), "{case}");
+    }
 
     block_on(store.clear()).unwrap();
 }

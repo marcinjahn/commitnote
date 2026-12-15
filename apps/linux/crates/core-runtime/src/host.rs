@@ -466,10 +466,23 @@ fn save_remembered_session(host: &Rc<Host>, arguments: &[jsc::Value]) -> HostRes
         |object: &jsc::Value, name: &str| js::string_arg(js::property(object, name).as_ref());
     let coordinates = js::object_arg(js::property(&record, "coordinates").as_ref())?;
     let keys = js::object_arg(js::property(&record, "keys").as_ref())?;
-    let repo_url = text(&record, "repoUrl")?;
+    let optional_text = |object: &jsc::Value, name: &str| {
+        let value = js::property(object, name);
+        if js::is_absent(value.as_ref()) {
+            Ok(None)
+        } else {
+            js::string_arg(value.as_ref()).map(Some)
+        }
+    };
+    let repo_url = optional_text(&record, "repoUrl")?;
     let provider = provider_id(&text(&coordinates, "provider")?)?;
-    let owner = text(&coordinates, "owner")?;
-    let repo = text(&coordinates, "repo")?;
+    let coordinates = RepoCoordinates::from_parts(
+        provider,
+        optional_text(&coordinates, "owner")?,
+        optional_text(&coordinates, "repo")?,
+        optional_text(&coordinates, "notesRepoId")?,
+    )
+    .ok_or_else(|| HostError::new("Invalid remembered session coordinates"))?;
     let access_token = Secret::new(text(&record, "accessToken")?);
     let handles = [
         text(&keys, "contentKey")?,
@@ -501,11 +514,7 @@ fn save_remembered_session(host: &Rc<Host>, arguments: &[jsc::Value]) -> HostRes
     };
     let record = RememberedSessionRecord {
         repo_url,
-        coordinates: RepoCoordinates {
-            provider,
-            owner,
-            repo,
-        },
+        coordinates,
         access_token,
         content_key,
         name_key,
@@ -513,6 +522,9 @@ fn save_remembered_session(host: &Rc<Host>, arguments: &[jsc::Value]) -> HostRes
         key_check_key,
         auth_key,
     };
+    if !record.is_consistent() {
+        return Err(HostError::new("Invalid remembered session"));
+    }
     let store = host.remembered_session.clone();
     host.storage(
         SAVE_SESSION_FAILED,
@@ -555,24 +567,33 @@ fn load_remembered_session(host: &Rc<Host>, _arguments: &[jsc::Value]) -> HostRe
                 key_properties.push(("authKey", host.string(auth_key)));
             }
             let keys = js::object(&host.context, &key_properties);
+            let provider = host.string(provider_name(record.coordinates.provider()));
+            let coordinates = match &record.coordinates {
+                RepoCoordinates::Repository { owner, repo, .. } => js::object(
+                    &host.context,
+                    &[
+                        ("provider", provider),
+                        ("owner", host.string(owner)),
+                        ("repo", host.string(repo)),
+                    ],
+                ),
+                RepoCoordinates::NotesRepo { notes_repo_id, .. } => js::object(
+                    &host.context,
+                    &[
+                        ("provider", provider),
+                        ("notesRepoId", host.string(notes_repo_id)),
+                    ],
+                ),
+            };
+            let repo_url = match &record.repo_url {
+                Some(url) => host.string(url),
+                None => js::null(&host.context),
+            };
             Ok(js::object(
                 &host.context,
                 &[
-                    ("repoUrl", host.string(&record.repo_url)),
-                    (
-                        "coordinates",
-                        js::object(
-                            &host.context,
-                            &[
-                                (
-                                    "provider",
-                                    host.string(provider_name(record.coordinates.provider)),
-                                ),
-                                ("owner", host.string(&record.coordinates.owner)),
-                                ("repo", host.string(&record.coordinates.repo)),
-                            ],
-                        ),
-                    ),
+                    ("repoUrl", repo_url),
+                    ("coordinates", coordinates),
                     ("accessToken", host.string(record.access_token.expose())),
                     ("keys", keys),
                 ],
