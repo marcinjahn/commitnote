@@ -18,6 +18,7 @@ pub enum ColorTag {
 pub enum ProviderId {
     Github,
     Gitlab,
+    Native,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

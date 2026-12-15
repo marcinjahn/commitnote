@@ -77,6 +77,8 @@ fn every_command_has_a_distinct_name() {
         LoginInspectRepository::NAME,
         LoginUnlock::NAME,
         LoginInitialize::NAME,
+        LoginCreateNotesRepo::NAME,
+        LoginOpenNotesRepo::NAME,
         PassphraseStrengthCheck::NAME,
         SessionResume::NAME,
         SessionLogout::NAME,
@@ -190,6 +192,21 @@ fn params_use_camel_case_wire_names() {
         json!({"passphrase":"pw"})
     );
     assert_eq!(
+        round_trip(&LoginCreateNotesRepoParams {
+            provider: ProviderId::Native,
+            passphrase: "pw".into()
+        }),
+        json!({"provider":"native","passphrase":"pw"})
+    );
+    assert_eq!(
+        round_trip(&LoginOpenNotesRepoParams {
+            provider: ProviderId::Native,
+            notes_repo_id: "abcd-efgh-jkmn-pqrs-tvwx-yz01-2345".into(),
+            passphrase: "pw".into()
+        }),
+        json!({"provider":"native","notesRepoId":"abcd-efgh-jkmn-pqrs-tvwx-yz01-2345","passphrase":"pw"})
+    );
+    assert_eq!(
         round_trip(&PassphraseStrengthParams {
             passphrase: "pw".into(),
             repository_label: "a/b".into(),
@@ -269,7 +286,7 @@ fn providers_and_repository_results() {
         "repositoryLink":true},
         "loginMethod":{"kind":"access-token-and-repository","accessTokenHint":"hint",
         "accessTokenCreationUrl":"https://a.test/token","repositoryCreationUrl":"https://a.test/new"}},
-        {"id":"gitlab","name":"GitLab",
+        {"id":"native","name":"Native storage",
         "capabilities":{"atomicCommits":"afterSetup","historyRemoval":false,"blobPreUpload":false,
         "observedRateLimit":true,"sharing":{"maxImages":9,"needsExtraTokenPermissions":false},
         "repositoryLink":false},
@@ -297,6 +314,7 @@ fn providers_and_repository_results() {
         notes_repo_id.capabilities.atomic_commits,
         AtomicCommits::AfterSetup
     );
+    assert_eq!(notes_repo_id.id, ProviderId::Native);
     assert_eq!(notes_repo_id.login_method, LoginMethodView::NotesRepoId);
     assert!(notes_repo_id.access_token_login().is_none());
 
@@ -385,6 +403,18 @@ fn login_and_strength_results() {
     assert_eq!(
         decode::<LoginInitialize>(r#"{"kind":"loggedIn"}"#),
         LoggedIn::LoggedIn
+    );
+    assert_eq!(
+        decode::<LoginOpenNotesRepo>(r#"{"kind":"loggedIn"}"#),
+        LoggedIn::LoggedIn
+    );
+    assert_eq!(
+        decode::<LoginCreateNotesRepo>(
+            r#"{"kind":"loggedIn","notesRepoId":"abcd-efgh-jkmn-pqrs-tvwx-yz01-2345"}"#
+        ),
+        LoginCreateNotesRepoResult::LoggedIn {
+            notes_repo_id: "abcd-efgh-jkmn-pqrs-tvwx-yz01-2345".into()
+        }
     );
     assert_eq!(round_trip(&LoggedIn::LoggedIn), json!({"kind":"loggedIn"}));
     assert_eq!(

@@ -1,4 +1,4 @@
-pub const NATIVE_CORE_API_VERSION: u32 = 14;
+pub const NATIVE_CORE_API_VERSION: u32 = 15;
 pub const NATIVE_CORE_MARKER: &str = "commitnote-native-core";
 
 pub const CORE_COMMAND_NAMES: &[&str] = &[
@@ -8,6 +8,8 @@ pub const CORE_COMMAND_NAMES: &[&str] = &[
     "login.inspectRepository",
     "login.unlock",
     "login.initialize",
+    "login.createNotesRepo",
+    "login.openNotesRepo",
     "passphrase.strength",
     "session.resume",
     "session.logout",

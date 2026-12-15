@@ -44,10 +44,12 @@ error_kinds! {
     WrongPassphrase => "wrongPassphrase",
     InitializationRaced => "initializationRaced",
     RepositoryChanged => "repositoryChanged",
+    UnknownNotesRepo => "unknownNotesRepo",
     TreeTruncated => "treeTruncated",
     Undecryptable => "undecryptable",
     KeyChanged => "keyChanged",
     StorageFull => "storageFull",
+    TooLarge => "tooLarge",
     ServiceLimitReached => "serviceLimitReached",
     UnknownCommand => "unknownCommand",
     InvalidParams => "invalidParams",
@@ -113,7 +115,7 @@ mod tests {
             let json = serde_json::to_string(&kind).unwrap();
             assert_eq!(serde_json::from_str::<CoreErrorKind>(&json).unwrap(), kind);
         }
-        assert_eq!(KNOWN_ERROR_KINDS.len(), 23);
+        assert_eq!(KNOWN_ERROR_KINDS.len(), 25);
     }
 
     #[test]

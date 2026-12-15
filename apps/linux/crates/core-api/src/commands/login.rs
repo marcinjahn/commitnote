@@ -70,6 +70,33 @@ pub struct PassphraseParams {
     pub passphrase: Secret,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoginCreateNotesRepoParams {
+    pub provider: ProviderId,
+    pub passphrase: Secret,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum LoginCreateNotesRepoResult {
+    LoggedIn { notes_repo_id: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoginOpenNotesRepoParams {
+    pub provider: ProviderId,
+    pub notes_repo_id: String,
+    pub passphrase: Secret,
+}
+
+pub type LoginOpenNotesRepoResult = LoggedIn;
+
 pub type LoginUnlockParams = PassphraseParams;
 pub type LoginInitializeParams = PassphraseParams;
 pub type LoginUnlockResult = LoggedIn;
@@ -119,6 +146,18 @@ command!(
     "login.initialize",
     LoginInitializeParams,
     LoginInitializeResult
+);
+command!(
+    LoginCreateNotesRepo,
+    "login.createNotesRepo",
+    LoginCreateNotesRepoParams,
+    LoginCreateNotesRepoResult
+);
+command!(
+    LoginOpenNotesRepo,
+    "login.openNotesRepo",
+    LoginOpenNotesRepoParams,
+    LoginOpenNotesRepoResult
 );
 command!(
     PassphraseStrengthCheck,

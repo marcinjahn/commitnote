@@ -49,6 +49,8 @@ fn typed_commands_are_declared_in_typescript() {
         LoginInspectRepository::NAME,
         LoginUnlock::NAME,
         LoginInitialize::NAME,
+        LoginCreateNotesRepo::NAME,
+        LoginOpenNotesRepo::NAME,
         PassphraseStrengthCheck::NAME,
         SessionResume::NAME,
         SessionLogout::NAME,

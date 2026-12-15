@@ -447,6 +447,7 @@ fn provider_id(name: &str) -> Result<ProviderId, HostError> {
     match name {
         "github" => Ok(ProviderId::Github),
         "gitlab" => Ok(ProviderId::Gitlab),
+        "native" => Ok(ProviderId::Native),
         _ => Err(HostError::new("Unknown provider")),
     }
 }
@@ -455,6 +456,7 @@ fn provider_name(provider: ProviderId) -> &'static str {
     match provider {
         ProviderId::Github => "github",
         ProviderId::Gitlab => "gitlab",
+        ProviderId::Native => "native",
     }
 }
 

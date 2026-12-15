@@ -2440,6 +2440,7 @@ fn parse_provider(provider: &str) -> Option<ProviderId> {
     match provider {
         "github" => Some(ProviderId::Github),
         "gitlab" => Some(ProviderId::Gitlab),
+        "native" => Some(ProviderId::Native),
         _ => None,
     }
 }
@@ -2448,6 +2449,7 @@ fn provider_id(provider: ProviderId) -> &'static str {
     match provider {
         ProviderId::Github => "github",
         ProviderId::Gitlab => "gitlab",
+        ProviderId::Native => "native",
     }
 }
 

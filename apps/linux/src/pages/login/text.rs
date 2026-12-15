@@ -13,6 +13,7 @@ pub fn provider_id(provider: ProviderId) -> &'static str {
     match provider {
         ProviderId::Github => "github",
         ProviderId::Gitlab => "gitlab",
+        ProviderId::Native => "native",
     }
 }
 
@@ -237,6 +238,7 @@ mod tests {
     fn provider_ids_match_the_model() {
         assert_eq!(provider_id(ProviderId::Github), "github");
         assert_eq!(provider_id(ProviderId::Gitlab), "gitlab");
+        assert_eq!(provider_id(ProviderId::Native), "native");
     }
 
     #[test]
