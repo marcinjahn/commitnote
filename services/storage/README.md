@@ -130,6 +130,12 @@ plan uses and leaves behind the following.
 - Run them rarely on a free-plan account, and not near the end of a UTC day if the service is in
   use, because the allowances reset at 00:00 UTC.
 
+A zone with Cloudflare's Browser Integrity Check on may refuse a request with an unusual or missing
+User-Agent, for example the default one of a scripting language's HTTP library, with a 403 from
+Cloudflare before it reaches the service. That answer is not part of the API and has no JSON error
+body. Clients and test tools should therefore send an ordinary User-Agent. A self-hoster can turn
+Browser Integrity Check off for the API host.
+
 ## Putting it in production
 
 These steps are manual and are done once. Follow them in order, in one sitting. Each says who does it

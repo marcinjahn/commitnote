@@ -40,6 +40,9 @@ info:
     `Retry-After`, until 00:00 UTC. When the platform's daily request allowance is used up, requests
     do not reach the service at all: until 00:00 UTC the platform answers with its own error
     (Cloudflare error 1027), whose status and body this document does not define.
+    The platform may also refuse a request at the edge with status 403 before it reaches the service,
+    for example a request with an unusual User-Agent when the zone checks browser integrity; the body
+    of that answer is not defined by this document either.
 
     **Tokens.** An auth token and a share write secret are 16 to 512 printable ASCII characters
     without spaces. The service stores only their verifier, the lowercase hex SHA-256 of the token,
