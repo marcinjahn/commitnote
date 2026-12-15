@@ -201,6 +201,7 @@ import { flushBeforeLogOut } from "./app/log-out";
         readonly repoLabel: string;
         readonly repoUrl: string | null;
         readonly repositoryLink: boolean;
+        readonly notesRepoId: string | null;
         readonly provider: ProviderWording;
       };
 
@@ -507,6 +508,10 @@ import { flushBeforeLogOut } from "./app/log-out";
       repositoryLink:
         providerFor(registry, session.coordinates.provider)?.capabilities
           .repositoryLink ?? false,
+      notesRepoId:
+        loginMethodOf(session.coordinates.provider)?.kind === "notes-repo-id"
+          ? repositoryLabel(session.coordinates)
+          : null,
       provider: providerWordingFor(registry, session.coordinates.provider),
     };
   }
@@ -1190,6 +1195,7 @@ import { flushBeforeLogOut } from "./app/log-out";
       repoLabel={phase.repoLabel}
       repoUrl={phase.repoUrl}
       repositoryLink={phase.repositoryLink}
+      notesRepoId={phase.notesRepoId}
       providerName={phase.provider.name}
       providerWording={phase.provider}
       passphraseChange={phase.passphraseChange}

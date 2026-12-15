@@ -283,6 +283,7 @@
     repoLabel: string;
     repoUrl: string | null;
     repositoryLink: boolean;
+    notesRepoId: string | null;
     providerName: string;
     providerWording: ProviderWording;
     passphraseChange: PassphraseChange;
@@ -325,6 +326,7 @@
     repoLabel,
     repoUrl,
     repositoryLink,
+    notesRepoId,
     providerName,
     providerWording,
     passphraseChange,
@@ -584,6 +586,7 @@
     | "share"
     | "import"
     | "history"
+    | "copy"
     | "session";
   const TOAST_ORDER = [
     "refresh",
@@ -596,6 +599,7 @@
     "share",
     "import",
     "history",
+    "copy",
     "session",
   ] as const satisfies readonly ToastChannel[];
   let toasts = $state<Partial<Record<ToastChannel, ToastMessage>>>(
@@ -2225,6 +2229,11 @@
     return ok;
   }
 
+  async function copyNotesRepoId(id: string): Promise<void> {
+    if (await copyText(id)) showToast("copy", "success", "Notes repo ID copied.");
+    else showToast("copy", "error", COPY_FAILED_TEXT);
+  }
+
   function handleOpenSharedNote(entry: ShareEntry): void {
     if (entry.note.state !== "active") return;
     sharedLinksOpen = false;
@@ -2603,6 +2612,21 @@
             <CommitSha sha={head} />
           {/if}
         </svelte:element>
+        {#if notesRepoId !== null}
+          <button
+            type="button"
+            class="button button-icon button-ghost copy-notes-repo-id"
+            aria-label="Copy notes repo ID"
+            title="Copy notes repo ID"
+            onclick={() => void copyNotesRepoId(notesRepoId)}
+          >
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+              {#each commandIcons.copy as d (d)}
+                <path {d} />
+              {/each}
+            </svg>
+          </button>
+        {/if}
         <SettingsSaveIndicator state={settingsSave} onOpen={openSettings} />
         <button
           type="button"
@@ -3290,13 +3314,15 @@
     }
   }
 
-  .log-out {
+  .log-out,
+  .copy-notes-repo-id {
     flex-shrink: 0;
     color: var(--color-text-muted);
   }
 
   @media (hover: hover) {
-    .log-out:hover:not(:disabled) {
+    .log-out:hover:not(:disabled),
+    .copy-notes-repo-id:hover:not(:disabled) {
       color: var(--color-text);
     }
   }
