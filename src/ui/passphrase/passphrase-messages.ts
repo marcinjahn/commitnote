@@ -14,6 +14,7 @@ import {
   TOO_LARGE_MESSAGE,
 } from "../browse/sync-messages";
 import { describeMinutes, plural } from "../plural";
+import type { ProviderWording } from "../provider-wording";
 
 export const PASSPHRASE_CHANGED_MESSAGE = "Passphrase changed.";
 export const PASSPHRASE_CHANGED_MISMATCH_MESSAGE =
@@ -55,16 +56,26 @@ export const CHANGE_PASSPHRASE_INTRO =
   "Change your passphrase if someone else may know it, or to switch to a stronger one. Your notes are re-encrypted so only the new passphrase opens them from now on.";
 export const VERSION_HISTORY_NOTICE =
   "Version history starts over: commitnote can't show or restore versions of your notes from before the change.";
-export const HISTORY_WARNING =
-  "Earlier versions of your notes stay in the repository's history, so the current passphrase still decrypts them after the change, though commitnote can no longer restore them.";
 export const REMOVE_HISTORY_LABEL = "Also delete the old history";
 
-export function describeRemoveHistory(providerName: string): string {
-  return `Every earlier version of your notes and images stays in the repository's history, encrypted with the passphrase that was current back then. Selecting this replaces the whole history with the one commit of re-encrypted notes, so earlier versions and older passphrases no longer unlock anything in it. It can't be undone and the notes' change history is lost. Copies made before, such as clones or forks, keep the old history, and ${providerName} may keep old commits reachable by their direct link for a while.`;
+function historyOwner(provider: ProviderWording): string {
+  return provider.repositoryLink ? "repository's" : "notes repo's";
 }
 
-export const REMOVE_HISTORY_REVIEW =
-  "Afterwards, the repository's history is replaced with just that commit. All earlier versions of your notes are deleted for good.";
+export function historyWarning(provider: ProviderWording): string {
+  return `Earlier versions of your notes stay in the ${historyOwner(provider)} history, so the current passphrase still decrypts them after the change, though commitnote can no longer restore them.`;
+}
+
+export function describeRemoveHistory(provider: ProviderWording): string {
+  const replaced = `Every earlier version of your notes and images stays in the ${historyOwner(provider)} history, encrypted with the passphrase that was current back then. Selecting this replaces the whole history with the one commit of re-encrypted notes, so earlier versions and older passphrases no longer unlock anything in it. It can't be undone and the notes' change history is lost.`;
+  return provider.repositoryLink
+    ? `${replaced} Copies made before, such as clones or forks, keep the old history, and ${provider.name} may keep old commits reachable by their direct link for a while.`
+    : replaced;
+}
+
+export function describeRemoveHistoryReview(provider: ProviderWording): string {
+  return `Afterwards, the ${historyOwner(provider)} history is replaced with just that commit. All earlier versions of your notes are deleted for good.`;
+}
 
 export function otherDevicesWarning(standalone: boolean): string {
   return standalone
@@ -147,15 +158,24 @@ export function describeChangeAtomicSetup(
     : `${need} Ask a project Maintainer to change it in the project's merge request settings, then try again.`;
 }
 
-function describeStorageError(error: SyncError, providerName: string): string {
+function describeStorageError(
+  error: SyncError,
+  provider: ProviderWording,
+): string {
+  const { name } = provider;
+  const usesNotesRepoId = provider.loginMethod === "notes-repo-id";
   switch (error.kind) {
     case "unauthorized":
-      return "Your access token is no longer valid.";
+      return usesNotesRepoId
+        ? `${name} no longer accepts the saved login for this notes repo.`
+        : "Your access token is no longer valid.";
     case "forbidden":
     case "notFound":
-      return "The notes repo is no longer accessible with this access token.";
+      return usesNotesRepoId
+        ? `This notes repo can no longer be found on ${name}.`
+        : "The notes repo is no longer accessible with this access token.";
     case "rateLimited": {
-      return `${providerName}'s rate limit was reached. Try again in ${describeMinutes(error.retryAfterMs)}.`;
+      return `${name}'s rate limit was reached. Try again in ${describeMinutes(error.retryAfterMs)}.`;
     }
     case "serviceLimitReached":
       return SERVICE_LIMIT_REACHED_MESSAGE;
@@ -164,9 +184,9 @@ function describeStorageError(error: SyncError, providerName: string): string {
     case "tooLarge":
       return TOO_LARGE_MESSAGE;
     case "network":
-      return `Could not reach ${providerName}. Check your connection and try again.`;
+      return `Could not reach ${name}. Check your connection and try again.`;
     case "server":
-      return `${providerName} returned an error. Try again later.`;
+      return `${name} returned an error. Try again later.`;
     case "treeTruncated":
       return "This notes repo is too large to load.";
     case "undecryptable":
@@ -178,7 +198,7 @@ function describeStorageError(error: SyncError, providerName: string): string {
 
 export function describeChangeFailure(
   failure: PassphraseChangeFailure,
-  providerName: string,
+  provider: ProviderWording,
   now: number,
 ): string {
   switch (failure.kind) {
@@ -207,12 +227,12 @@ export function describeChangeFailure(
     case "outcomeUnknown":
       return "Couldn't confirm whether the passphrase was changed. Editing is paused until that is known, so check again in a moment. If you log out instead, try the new passphrase first when logging in.";
     case "needsSetup":
-      return describeChangeAtomicSetup(providerName, failure.canConfigure);
+      return describeChangeAtomicSetup(provider.name, failure.canConfigure);
     case "rateBudget": {
-      return `commitnote is pacing its requests to ${providerName}. ${NOTHING_CHANGED} Try again in ${describeMinutes(failure.retryAt - now)}.`;
+      return `commitnote is pacing its requests to ${provider.name}. ${NOTHING_CHANGED} Try again in ${describeMinutes(failure.retryAt - now)}.`;
     }
     case "storage":
-      return `${describeStorageError(failure.error, providerName)} ${NOTHING_CHANGED}`;
+      return `${describeStorageError(failure.error, provider)} ${NOTHING_CHANGED}`;
   }
 }
 

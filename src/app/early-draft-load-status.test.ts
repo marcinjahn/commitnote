@@ -3,7 +3,14 @@ import type { LoginError } from "../login/login";
 import { KEY_CHANGED_MESSAGE } from "../ui/browse/sync-messages";
 import { describeLoginError } from "../ui/login/login-messages";
 import { describeSyncError } from "../ui/browse/sync-messages";
+import type { ProviderWording } from "../ui/provider-wording";
 import { earlyDraftLoadStatus, type EarlyDraftLoadInputs } from "./early-draft-load-status";
+
+const gitHub: ProviderWording = {
+  name: "GitHub",
+  loginMethod: "access-token-and-repository",
+  repositoryLink: true,
+};
 
 const base: EarlyDraftLoadInputs = {
   resumeError: null,
@@ -12,7 +19,7 @@ const base: EarlyDraftLoadInputs = {
   treeLoaded: false,
   keyChanged: false,
   sessionRemembered: true,
-  providerName: "GitHub",
+  provider: gitHub,
 };
 
 const failed = (
@@ -50,7 +57,7 @@ describe("earlyDraftLoadStatus", () => {
   ];
   it.each(transient)("offers try again and log in for transient resume error $kind", (error) => {
     expect(earlyDraftLoadStatus({ ...base, resumeError: error })).toEqual(
-      failed(describeLoginError(error, "GitHub"), ["tryAgain", "logIn"], false),
+      failed(describeLoginError(error, gitHub), ["tryAgain", "logIn"], false),
     );
   });
 
@@ -62,14 +69,14 @@ describe("earlyDraftLoadStatus", () => {
   ];
   it.each(nonTransient)("offers only log in for non-transient resume error $kind", (error) => {
     expect(earlyDraftLoadStatus({ ...base, resumeError: error })).toEqual(
-      failed(describeLoginError(error, "GitHub"), ["logIn"], true),
+      failed(describeLoginError(error, gitHub), ["logIn"], true),
     );
   });
 
   it("reports a late refresh error without actions", () => {
     expect(
       earlyDraftLoadStatus({ ...base, phase: "app", refreshError: { kind: "server" } }),
-    ).toEqual(failed(describeSyncError({ kind: "server" }, "GitHub"), [], false));
+    ).toEqual(failed(describeSyncError({ kind: "server" }, gitHub), [], false));
   });
 
   it("reports key changed with log in only, taking precedence over other errors", () => {

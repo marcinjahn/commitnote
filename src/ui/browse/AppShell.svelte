@@ -261,6 +261,7 @@
   } from "./drag-motion";
   import { playViewSlide } from "../note/switch-motion-driver";
   import { trashReveal } from "./trash-reveal";
+  import type { ProviderWording } from "../provider-wording";
   import { getStandalone } from "../standalone-context";
   import { createTreeExpansion } from "./tree-expansion.svelte";
   import { createNoteNavigation, type NavigationEntry } from "../../app/note-navigation";
@@ -283,6 +284,7 @@
     repoUrl: string | null;
     repositoryLink: boolean;
     providerName: string;
+    providerWording: ProviderWording;
     passphraseChange: PassphraseChange;
     noteHistory: NoteHistory;
     imageSource: ImageSource;
@@ -324,6 +326,7 @@
     repoUrl,
     repositoryLink,
     providerName,
+    providerWording,
     passphraseChange,
     noteHistory,
     imageSource,
@@ -1739,7 +1742,7 @@
       });
       failureReport = state;
       if (action.kind === "show") {
-        showRefreshError(describeSyncError(action.error, providerName));
+        showRefreshError(describeSyncError(action.error, providerWording));
       } else if (action.kind === "clear") {
         clearToast("refresh");
       }
@@ -1754,7 +1757,7 @@
       const { state, action } = startupRefreshFailureReport(engine.getState());
       failureReport = state;
       if (action.kind === "show") {
-        showRefreshError(describeSyncError(action.error, providerName));
+        showRefreshError(describeSyncError(action.error, providerWording));
       }
     });
     return () => {
@@ -1790,7 +1793,7 @@
       return true;
     }
     failureReport = manualRefreshFailureState(error);
-    showRefreshError(describeSyncError(error, providerName));
+    showRefreshError(describeSyncError(error, providerWording));
     return false;
   }
 
@@ -2527,7 +2530,7 @@
     {/if}
     {#if tree === null && engineState.refresh.lastError !== null}
       <p role="alert" class="alert-error">
-        {describeSyncError(engineState.refresh.lastError, providerName)}
+        {describeSyncError(engineState.refresh.lastError, providerWording)}
       </p>
     {/if}
     <NoteTree
@@ -2720,7 +2723,7 @@
     <NotePane
       bind:this={notePane}
       {engine}
-      {providerName}
+      {providerWording}
       {imageSource}
       imageInsertion={imageInsertionConfig}
       openNote={engineState.openNote}
@@ -2898,7 +2901,7 @@
 
 {#if changePassphraseOpen}
   <ChangePassphraseDialog
-    {providerName}
+    {providerWording}
     repositoryLabel={repoLabel}
     change={passphraseChange}
     onChanged={onPassphraseChanged}
@@ -2916,7 +2919,7 @@
     current={historyCurrent}
     currentName={noteName(historyDialog.path)}
     sharedShas={historySharedShas}
-    {providerName}
+    {providerWording}
     conflicted={openConflicted}
     canSave={engineState.stopped === null && !engineState.suspended}
     onRestore={handleHistoryRestore}
@@ -2981,7 +2984,7 @@
   <SharedVersionDialog
     entry={sharedVersionEntry}
     {noteHistory}
-    {providerName}
+    {providerWording}
     noteFont={settings.noteFont}
     {imageSource}
     onClose={() => (sharedVersionEntry = null)}

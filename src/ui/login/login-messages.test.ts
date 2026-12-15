@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LoginError, LoginStep } from "../../login/login";
+import type { ProviderWording } from "../provider-wording";
 import {
   describeLoginError,
   describeLoginStep,
@@ -7,113 +8,167 @@ import {
   GENERIC_LOGIN_ERROR,
 } from "./login-messages";
 
+const GITHUB: ProviderWording = {
+  name: "GitHub",
+  loginMethod: "access-token-and-repository",
+  repositoryLink: true,
+};
+const NATIVE: ProviderWording = {
+  name: "Native storage",
+  loginMethod: "notes-repo-id",
+  repositoryLink: false,
+};
+
 describe("describeLoginError", () => {
   it("describes an unauthorized error", () => {
     const error: LoginError = { kind: "unauthorized" };
-    expect(describeLoginError(error, "GitHub")).toBe(
+    expect(describeLoginError(error, GITHUB)).toBe(
       "The access token is invalid or has expired.",
     );
   });
 
   it("describes a noAccess error", () => {
     const error: LoginError = { kind: "noAccess" };
-    expect(describeLoginError(error, "GitHub")).toBe(
+    expect(describeLoginError(error, GITHUB)).toBe(
       "The repository was not found, or the access token has no access to it.",
     );
   });
 
   it("describes a network error", () => {
     const error: LoginError = { kind: "network" };
-    expect(describeLoginError(error, "GitHub")).toBe(
+    expect(describeLoginError(error, GITHUB)).toBe(
       "Could not reach GitHub. Check your connection and try again.",
     );
   });
 
   it("describes a server error", () => {
     const error: LoginError = { kind: "server" };
-    expect(describeLoginError(error, "GitHub")).toBe(
+    expect(describeLoginError(error, GITHUB)).toBe(
       "GitHub returned an error. Try again later.",
     );
   });
 
   it("describes a readOnly error", () => {
     const error: LoginError = { kind: "readOnly" };
-    expect(describeLoginError(error, "GitHub")).toBe(
+    expect(describeLoginError(error, GITHUB)).toBe(
       'This access token cannot write to the repository. Give it read and write access to the repository contents.',
     );
   });
 
   it("describes a foreign repository error", () => {
     const error: LoginError = { kind: "foreign" };
-    expect(describeLoginError(error, "GitHub")).toBe(
+    expect(describeLoginError(error, GITHUB)).toBe(
       "This repository has files commitnote does not use. commitnote accepts an empty repository, one with only a README, LICENSE or .gitignore, or a notes repo. Nothing was changed here.",
     );
   });
 
   it("describes a newerFormat error", () => {
     const error: LoginError = { kind: "newerFormat", formatVersion: 3 };
-    expect(describeLoginError(error, "GitHub")).toBe(
+    expect(describeLoginError(error, GITHUB)).toBe(
       "This notes repo was created by a newer version of commitnote. Update the app to open it.",
     );
   });
 
   it("describes a wrongPassphrase error", () => {
     const error: LoginError = { kind: "wrongPassphrase" };
-    expect(describeLoginError(error, "GitHub")).toBe("Wrong passphrase.");
+    expect(describeLoginError(error, GITHUB)).toBe("Wrong passphrase.");
   });
 
   it("describes an initializationRaced error", () => {
     const error: LoginError = { kind: "initializationRaced" };
-    expect(describeLoginError(error, "GitHub")).toBe(
+    expect(describeLoginError(error, GITHUB)).toBe(
       "The repository changed while it was being set up. Check it again.",
     );
   });
 
   it("describes an unknownNotesRepo error", () => {
     const error: LoginError = { kind: "unknownNotesRepo" };
-    expect(describeLoginError(error, "Native storage")).toBe(
-      "No notes repo has this ID.",
+    expect(describeLoginError(error, NATIVE)).toBe(
+      "No notes repo has this ID. Check the ID and try again.",
+    );
+  });
+
+  it("words a notes repo login that is no longer accepted", () => {
+    const error: LoginError = { kind: "unauthorized" };
+    expect(describeLoginError(error, NATIVE)).toBe(
+      "Native storage no longer accepts the saved login for this notes repo. Log in again.",
+    );
+  });
+
+  it("words a notes repo that can no longer be found", () => {
+    const error: LoginError = { kind: "noAccess" };
+    expect(describeLoginError(error, NATIVE)).toBe(
+      "This notes repo can no longer be found on Native storage.",
+    );
+  });
+
+  it("words a colliding notes repo ID", () => {
+    const error: LoginError = { kind: "initializationRaced" };
+    expect(describeLoginError(error, NATIVE)).toBe(
+      "This notes repo ID is already taken. Try again.",
+    );
+  });
+
+  it.each([
+    [{ kind: "network" }, "Could not reach Native storage. Check your connection and try again."],
+    [{ kind: "server" }, "Native storage returned an error. Try again later."],
+    [{ kind: "wrongPassphrase" }, "Wrong passphrase."],
+    [
+      { kind: "newerFormat", formatVersion: 3 },
+      "This notes repo was created by a newer version of commitnote. Update the app to open it.",
+    ],
+  ] as [LoginError, string][])("words %j for Native storage", (error, text) => {
+    expect(describeLoginError(error, NATIVE)).toBe(text);
+  });
+
+  it("describes a reached service limit for both login methods", () => {
+    const error: LoginError = { kind: "serviceLimitReached", retryAfterMs: 3_600_000 };
+    expect(describeLoginError(error, NATIVE)).toBe(
+      "Native storage has reached its daily limit. Try again in 60 minutes.",
+    );
+    expect(describeLoginError({ ...error, retryAfterMs: 1_000 }, GITHUB)).toBe(
+      "GitHub has reached its daily limit. Try again in 1 minute.",
     );
   });
 
   it("describes a repositoryChanged error", () => {
     const error: LoginError = { kind: "repositoryChanged" };
-    expect(describeLoginError(error, "GitHub")).toBe(
+    expect(describeLoginError(error, GITHUB)).toBe(
       "The repository changed since it was checked. Check it again.",
     );
   });
 
   it("describes a noMainBranch error", () => {
     const error: LoginError = { kind: "noMainBranch" };
-    expect(describeLoginError(error, "GitHub")).toBe(
+    expect(describeLoginError(error, GITHUB)).toBe(
       "commitnote needs a branch named main, and this repository has none. Nothing was changed here.",
     );
   });
 
   it("rounds up to whole minutes for rateLimited", () => {
     const error: LoginError = { kind: "rateLimited", retryAfterMs: 61_000 };
-    expect(describeLoginError(error, "GitHub")).toBe(
+    expect(describeLoginError(error, GITHUB)).toBe(
       "GitHub's rate limit was reached. Try again in 2 minutes.",
     );
   });
 
   it("floors to a minimum of one minute for rateLimited", () => {
     const error: LoginError = { kind: "rateLimited", retryAfterMs: 1_000 };
-    expect(describeLoginError(error, "GitHub")).toBe(
+    expect(describeLoginError(error, GITHUB)).toBe(
       "GitHub's rate limit was reached. Try again in 1 minute.",
     );
   });
 
   it("uses the singular form for exactly one minute", () => {
     const error: LoginError = { kind: "rateLimited", retryAfterMs: 60_000 };
-    expect(describeLoginError(error, "GitHub")).toBe(
+    expect(describeLoginError(error, GITHUB)).toBe(
       "GitHub's rate limit was reached. Try again in 1 minute.",
     );
   });
 
   it("uses the plural form for exactly two minutes", () => {
     const error: LoginError = { kind: "rateLimited", retryAfterMs: 120_000 };
-    expect(describeLoginError(error, "GitHub")).toBe(
+    expect(describeLoginError(error, GITHUB)).toBe(
       "GitHub's rate limit was reached. Try again in 2 minutes.",
     );
   });

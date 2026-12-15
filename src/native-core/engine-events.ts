@@ -328,7 +328,9 @@ export function createEngineEvents(options: {
       });
       failureReport = state;
       if (action.kind === "show") {
-        showRefreshError(describeSyncError(action.error, app.activeProviderName()));
+        showRefreshError(
+          describeSyncError(action.error, app.activeProviderWording()),
+        );
       } else if (action.kind === "clear") {
         clearRefreshNotice();
       }
@@ -342,7 +344,7 @@ export function createEngineEvents(options: {
       failureReport = state;
       if (action.kind === "show") {
         showRefreshError(
-          describeSyncError(action.error, app.activeProviderName()),
+          describeSyncError(action.error, app.activeProviderWording()),
         );
       }
     });
@@ -415,7 +417,7 @@ export function createEngineEvents(options: {
 
   function onState(engine: SyncEngine): void {
     const state = engine.getState();
-    const providerName = app.activeProviderName();
+    const provider = app.activeProviderWording();
 
     emitTree(state);
     emitTrash(state);
@@ -426,7 +428,7 @@ export function createEngineEvents(options: {
     }
 
     const view = toOpenNote(state, {
-      providerName,
+      provider,
       deviceName: app.deviceName,
     });
     const viewKey = JSON.stringify(view);
@@ -466,7 +468,7 @@ export function createEngineEvents(options: {
     const lastRefreshError =
       state.refresh.lastError === null
         ? null
-        : toCoreError(state.refresh.lastError, { source: "sync", providerName });
+        : toCoreError(state.refresh.lastError, { source: "sync", provider });
     const sync = syncStatePayload(state, lastRefreshError);
     const syncKey = JSON.stringify(sync);
     if (syncKey !== syncState) {
@@ -501,7 +503,7 @@ export function createEngineEvents(options: {
         return;
       }
       failureReport = manualRefreshFailureState(error);
-      showRefreshError(describeSyncError(error, app.activeProviderName()));
+      showRefreshError(describeSyncError(error, app.activeProviderWording()));
     },
     clearRefreshNotice,
     noteSwitched() {

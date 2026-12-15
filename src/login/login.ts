@@ -41,6 +41,7 @@ export type LoginError =
   | { readonly kind: "unauthorized" }
   | { readonly kind: "noAccess" }
   | { readonly kind: "rateLimited"; readonly retryAfterMs: number }
+  | { readonly kind: "serviceLimitReached"; readonly retryAfterMs: number }
   | { readonly kind: "network" }
   | { readonly kind: "server" }
   | { readonly kind: "readOnly" }
@@ -131,7 +132,8 @@ export function isTransient(error: LoginError): boolean {
   return (
     error.kind === "network" ||
     error.kind === "server" ||
-    error.kind === "rateLimited"
+    error.kind === "rateLimited" ||
+    error.kind === "serviceLimitReached"
   );
 }
 

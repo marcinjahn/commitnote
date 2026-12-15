@@ -7,6 +7,7 @@ import type { StorageAdapter } from "../../forge/storage-adapter";
 import type { ProviderId } from "../../forge/provider-id";
 import type { Session } from "../../session/session";
 import { describeLoginStep } from "../../ui/login/login-messages";
+import { UNKNOWN_PROVIDER_WORDING } from "../../ui/provider-wording";
 import { describeLogoutUnsaved } from "../../ui/session/session-messages";
 import type { CoreCommands } from "../api";
 import type { AppSession, NativeRunningApp } from "../app-session";
@@ -90,10 +91,10 @@ export function createSessionCommands(context: {
             kind: "failed",
             error: toCoreError(result.error, {
               source: "login",
-              providerName:
+              provider:
                 loaded.providerId === null
-                  ? ""
-                  : await app.providerName(loaded.providerId),
+                  ? UNKNOWN_PROVIDER_WORDING
+                  : await app.providerWording(loaded.providerId),
             }),
             canRetry: result.transient,
           };

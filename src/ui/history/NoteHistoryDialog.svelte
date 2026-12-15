@@ -22,6 +22,7 @@
     type RestorePlan,
   } from "../../history/plan-restore";
   import Dialog from "../dialogs/Dialog.svelte";
+  import type { ProviderWording } from "../provider-wording";
   import {
     DESKTOP_MEDIA_QUERY,
     isNarrowLayout,
@@ -48,7 +49,7 @@
     current: string | null;
     currentName: string;
     sharedShas: ReadonlySet<string>;
-    providerName: string;
+    providerWording: ProviderWording;
     conflicted: boolean;
     /** False when syncing stopped or is suspended. */
     canSave: boolean;
@@ -67,7 +68,7 @@
     current,
     currentName,
     sharedShas,
-    providerName,
+    providerWording,
     conflicted,
     canSave,
     onRestore,
@@ -309,7 +310,7 @@
             end={history.end}
             loading={history.loading}
             error={history.error}
-            {providerName}
+            {providerWording}
             {currentName}
             {sharedShas}
             {selectedSha}
@@ -343,7 +344,7 @@
                   content={selectedContent}
                   {current}
                   {currentName}
-                  {providerName}
+                  {providerWording}
                   onRetry={retryContent}
                 />
               </div>

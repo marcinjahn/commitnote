@@ -13,6 +13,7 @@
   import type { ImageSource } from "../../images/image-source";
   import type { NoteFont } from "../../settings/note-font";
   import type { ShareEntry } from "../../share/share-index";
+  import type { ProviderWording } from "../provider-wording";
   import Dialog from "../dialogs/Dialog.svelte";
   import MarkdownEditor from "../editor/MarkdownEditor.svelte";
   import { loadImageLightbox } from "../images/load-image-lightbox";
@@ -27,13 +28,13 @@
   interface Props {
     entry: ShareEntry;
     noteHistory: NoteHistory;
-    providerName: string;
+    providerWording: ProviderWording;
     noteFont: NoteFont;
     imageSource: ImageSource;
     onClose: () => void;
   }
 
-  const { entry, noteHistory, providerName, noteFont, imageSource, onClose }: Props = $props();
+  const { entry, noteHistory, providerWording, noteFont, imageSource, onClose }: Props = $props();
 
   const editorExtensions = [
     livePreview(),
@@ -78,7 +79,7 @@
     if (entry.source === null) return;
     outcome = null;
     let current = true;
-    void readSharedVersion({ noteHistory, providerName }, entry).then((result) => {
+    void readSharedVersion({ noteHistory, providerWording }, entry).then((result) => {
       if (current) outcome = result;
     });
     return () => {

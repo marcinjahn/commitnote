@@ -9,6 +9,7 @@ import {
   describeLoginError,
   GENERIC_LOGIN_ERROR,
 } from "../ui/login/login-messages";
+import type { ProviderWording } from "../ui/provider-wording";
 import type { CoreError, CoreErrorKind } from "./api";
 
 export const CORE_GENERIC_MESSAGE = GENERIC_LOGIN_ERROR;
@@ -22,6 +23,7 @@ const LOGIN_KINDS: ReadonlySet<string> = new Set<LoginError["kind"]>([
   "unauthorized",
   "noAccess",
   "rateLimited",
+  "serviceLimitReached",
   "network",
   "server",
   "readOnly",
@@ -70,14 +72,16 @@ function withRetryAfter(
 
 export function toCoreError(
   error: unknown,
-  context: { readonly source: "login" | "sync"; readonly providerName: string },
+  context:
+    | { readonly source: "login"; readonly provider: ProviderWording }
+    | { readonly source: "sync"; readonly provider: ProviderWording },
 ): CoreError {
   const kind = kindOf(error);
   if (context.source === "login" && kind !== null && LOGIN_KINDS.has(kind)) {
     const loginError = error as LoginError;
     const base: CoreError = {
       kind: loginError.kind,
-      message: describeLoginError(loginError, context.providerName),
+      message: describeLoginError(loginError, context.provider),
       transient: isTransient(loginError),
     };
     if (loginError.kind === "newerFormat") {
@@ -90,7 +94,7 @@ export function toCoreError(
     return withRetryAfter(
       {
         kind: syncError.kind,
-        message: describeSyncError(syncError, context.providerName),
+        message: describeSyncError(syncError, context.provider),
         transient:
           syncError.kind === "network" ||
           syncError.kind === "server" ||
@@ -105,7 +109,7 @@ export function toCoreError(
 
 export function toCoreErrorFromStorage(
   result: Extract<RepositoryListResult, { kind: "failed" }>,
-  providerName: string,
+  provider: ProviderWording,
 ): CoreError {
-  return toCoreError(result.error, { source: "login", providerName });
+  return toCoreError(result.error, { source: "login", provider });
 }

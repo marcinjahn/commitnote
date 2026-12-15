@@ -2,6 +2,7 @@
   import { diffNote } from "../../history/line-diff";
   import type { VersionContent } from "../../history/note-history";
   import { describeSyncError } from "../browse/sync-messages";
+  import type { ProviderWording } from "../provider-wording";
   import {
     describeFinalNewline,
     describeFold,
@@ -20,11 +21,11 @@
     /** Null when the note is no longer open. */
     current: string | null;
     currentName: string;
-    providerName: string;
+    providerWording: ProviderWording;
     onRetry: () => void;
   }
 
-  const { content, current, currentName, providerName, onRetry }: Props =
+  const { content, current, currentName, providerWording, onRetry }: Props =
     $props();
 
   const diff = $derived(
@@ -64,7 +65,7 @@
     <span class="visually-hidden" role="status">Loading version…</span>
   {:else if content.kind === "failed"}
     <div class="diff-message diff-error" role="alert">
-      <span>{describeSyncError(content.error, providerName)}</span>
+      <span>{describeSyncError(content.error, providerWording)}</span>
       <button type="button" class="button" onclick={onRetry}>Retry</button>
     </div>
   {:else if content.kind === "undecryptable"}

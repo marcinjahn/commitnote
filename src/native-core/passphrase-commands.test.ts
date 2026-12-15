@@ -10,12 +10,14 @@ import {
   describeChangeFailure,
   describeChangeStep,
   describeRemoveHistory,
+  describeRemoveHistoryReview,
+  historyWarning,
   HISTORY_REMOVED_MESSAGE,
   LOG_OUT_LABEL,
   PASSPHRASE_CHANGED_MESSAGE,
-  REMOVE_HISTORY_REVIEW,
 } from "../ui/passphrase/passphrase-messages";
 import { ENABLE_ATOMIC_LABEL } from "../ui/import/import-messages";
+import { providerWording } from "../ui/provider-wording";
 import { readBackNativeRepo } from "../../scripts/native-core/read-back";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
 import { NATIVE_CAPABILITIES } from "../forge/native/native-capabilities";
@@ -123,7 +125,7 @@ describe("passphrase change", () => {
       copy: {
         title: "Change passphrase",
         removeHistoryLabel: "Also delete the old history",
-        removeHistoryDescription: describeRemoveHistory("GitHub"),
+        removeHistoryDescription: describeRemoveHistory(providerWording(ctx.registry.github)),
         enableAtomicLabel: ENABLE_ATOMIC_LABEL,
         logOutLabel: LOG_OUT_LABEL,
       },
@@ -215,7 +217,9 @@ describe("passphrase change", () => {
     const { outcome } = await prepare(core, { removeHistory: true });
     expect(outcome).toMatchObject({
       kind: "review",
-      historyWarning: REMOVE_HISTORY_REVIEW,
+      historyWarning: describeRemoveHistoryReview(
+        providerWording(ctx.registry.github),
+      ),
     });
     expect(await ctx.call(core, "passphrase.commitChange")).toEqual({
       outcome: { kind: "changed" },
@@ -234,7 +238,7 @@ describe("passphrase change", () => {
         kind: "failed",
         message: describeChangeFailure(
           { kind: "wrongPassphrase" },
-          "GitHub",
+          providerWording(ctx.registry.github),
           NOW,
         ),
         clearCurrent: true,
@@ -253,7 +257,7 @@ describe("passphrase change", () => {
         kind: "failed",
         message: describeChangeFailure(
           { kind: "unsaved", count: 1 },
-          "GitHub",
+          providerWording(ctx.registry.github),
           NOW,
         ),
         clearCurrent: false,
@@ -269,7 +273,11 @@ describe("passphrase change", () => {
     expect(await prepare(core)).toEqual({
       outcome: {
         kind: "failed",
-        message: describeChangeFailure({ kind: "conflicts" }, "GitHub", NOW),
+        message: describeChangeFailure(
+          { kind: "conflicts" },
+          providerWording(ctx.registry.github),
+          NOW,
+        ),
         clearCurrent: false,
       },
     });
@@ -338,7 +346,7 @@ describe("passphrase change", () => {
         kind: "unsettled",
         message: describeChangeFailure(
           { kind: "outcomeUnknown" },
-          "GitHub",
+          providerWording(ctx.registry.github),
           NOW,
         ),
       },
@@ -398,8 +406,7 @@ describe("passphrase change of a notes repo ID session", () => {
     return { ...base, native };
   }
 
-  it("continues with the auth token of the new keyring", async () => {
-    const commits: CommitRequest[] = [];
+  async function startedOnNative(commits: CommitRequest[]) {
     const core = await started((base) => withNativeStorage(base, commits));
     const registry = await app.registry();
     const coordinates = {
@@ -418,6 +425,26 @@ describe("passphrase change of a notes repo ID session", () => {
       }),
       resumed: false,
     });
+    return { core, coordinates, native: providerWording(registry.native!) };
+  }
+
+  it("words the change form and review for the notes repo", async () => {
+    const { core, native } = await startedOnNative([]);
+
+    const { copy } = await ctx.call(core, "passphrase.changeForm");
+    expect(copy.removeHistoryDescription).toBe(describeRemoveHistory(native));
+    expect(copy.historyWarning).toBe(historyWarning(native));
+    expect(copy.historyWarning).toContain("notes repo's history");
+
+    expect((await prepare(core, { removeHistory: true })).outcome).toMatchObject({
+      kind: "review",
+      historyWarning: describeRemoveHistoryReview(native),
+    });
+  });
+
+  it("continues with the auth token of the new keyring", async () => {
+    const commits: CommitRequest[] = [];
+    const { core, coordinates } = await startedOnNative(commits);
 
     expect((await prepare(core)).outcome).toMatchObject({ kind: "review" });
     expect(await ctx.call(core, "passphrase.commitChange")).toEqual({

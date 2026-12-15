@@ -48,6 +48,7 @@ function isTransient(error: ShareError): boolean {
     case "network":
     case "server":
     case "rateLimited":
+    case "serviceLimitReached":
     case "notSaved":
       return true;
     default:
@@ -192,7 +193,7 @@ export function createShareAutoUpdater(
     const retrying = isTransient(error);
     const backoff = Math.min(RETRY_BASE_MS * 2 ** (failures - 1), RETRY_MAX_MS);
     const delay =
-      error.kind === "rateLimited"
+      error.kind === "rateLimited" || error.kind === "serviceLimitReached"
         ? Math.max(error.retryAfterMs, RETRY_BASE_MS)
         : backoff;
     attempts.set(id, {

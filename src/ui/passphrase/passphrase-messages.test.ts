@@ -1,4 +1,11 @@
 import { describe, expect, it } from "vitest";
+import type { SyncError } from "../../sync/sync-engine";
+import {
+  SERVICE_LIMIT_REACHED_MESSAGE,
+  STORAGE_FULL_MESSAGE,
+  TOO_LARGE_MESSAGE,
+} from "../browse/sync-messages";
+import type { ProviderWording } from "../provider-wording";
 import {
   CANCEL_LABEL,
   CHANGE_PASSPHRASE_CONFIRM_LABEL,
@@ -23,12 +30,26 @@ import {
   describeRekeySummary,
   HISTORY_NOT_REMOVED_MESSAGE,
   HISTORY_REMOVED_MESSAGE,
-  HISTORY_WARNING,
+  describeRemoveHistory,
+  describeRemoveHistoryReview,
+  historyWarning,
   otherDevicesWarning,
   VERSION_HISTORY_NOTICE,
   PASSPHRASE_CHANGED_MESSAGE,
   PASSPHRASE_CHANGED_MISMATCH_MESSAGE,
 } from "./passphrase-messages";
+
+const GITHUB: ProviderWording = {
+  name: "GitHub",
+  loginMethod: "access-token-and-repository",
+  repositoryLink: true,
+};
+const GITLAB: ProviderWording = { ...GITHUB, name: "GitLab" };
+const NATIVE: ProviderWording = {
+  name: "Native storage",
+  loginMethod: "notes-repo-id",
+  repositoryLink: false,
+};
 
 const SUMMARY = {
   notes: 3,
@@ -76,12 +97,12 @@ describe("passphrase change messages", () => {
 
   it("says nothing changed when a failure leaves the notes as they were", () => {
     expect(
-      describeChangeFailure({ kind: "changedElsewhere" }, "GitHub", 0),
+      describeChangeFailure({ kind: "changedElsewhere" }, GITHUB, 0),
     ).toContain("Nothing was changed.");
     expect(
       describeChangeFailure(
         { kind: "storage", error: { kind: "network" } },
-        "GitHub",
+        GITHUB,
         0,
       ),
     ).toBe(
@@ -90,7 +111,7 @@ describe("passphrase change messages", () => {
     expect(
       describeChangeFailure(
         { kind: "rateBudget", retryAt: 90_000 },
-        "GitLab",
+        GITLAB,
         0,
       ),
     ).toBe(
@@ -100,7 +121,7 @@ describe("passphrase change messages", () => {
 
   it("does not claim nothing changed when the outcome is unknown", () => {
     expect(
-      describeChangeFailure({ kind: "outcomeUnknown" }, "GitHub", 0),
+      describeChangeFailure({ kind: "outcomeUnknown" }, GITHUB, 0),
     ).not.toContain("Nothing was changed");
   });
 
@@ -125,7 +146,80 @@ describe("passphrase change messages", () => {
 
   it("says version history can't reach back past the change", () => {
     expect(VERSION_HISTORY_NOTICE).toMatch(/can't show or restore versions/);
-    expect(HISTORY_WARNING).toMatch(/no longer restore them/);
+    expect(historyWarning(GITHUB)).toMatch(/no longer restore them/);
+  });
+});
+
+describe("storage errors", () => {
+  const storage = (error: SyncError) =>
+    describeChangeFailure({ kind: "storage", error }, GITHUB, 0);
+
+  it("keeps the access token wording for a forge", () => {
+    expect(storage({ kind: "unauthorized" })).toBe(
+      "Your access token is no longer valid. Nothing was changed.",
+    );
+    expect(storage({ kind: "notFound" })).toBe(
+      "The notes repo is no longer accessible with this access token. Nothing was changed.",
+    );
+  });
+
+  it("words the notes repo ID login failures without an access token", () => {
+    const native = (error: SyncError) =>
+      describeChangeFailure({ kind: "storage", error }, NATIVE, 0);
+    expect(native({ kind: "unauthorized" })).toBe(
+      "Native storage no longer accepts the saved login for this notes repo. Nothing was changed.",
+    );
+    expect(native({ kind: "forbidden" })).toBe(
+      "This notes repo can no longer be found on Native storage. Nothing was changed.",
+    );
+    expect(native({ kind: "network" })).toBe(
+      "Could not reach Native storage. Check your connection and try again. Nothing was changed.",
+    );
+  });
+
+  it("uses the provider independent limit messages", () => {
+    expect(storage({ kind: "storageFull" })).toBe(
+      `${STORAGE_FULL_MESSAGE} Nothing was changed.`,
+    );
+    expect(storage({ kind: "tooLarge" })).toBe(
+      `${TOO_LARGE_MESSAGE} Nothing was changed.`,
+    );
+    expect(storage({ kind: "serviceLimitReached", retryAfterMs: 1_000 })).toBe(
+      `${SERVICE_LIMIT_REACHED_MESSAGE} Nothing was changed.`,
+    );
+  });
+});
+
+describe("history wording", () => {
+  it("keeps the repository wording for a provider with a repository link", () => {
+    expect(historyWarning(GITHUB)).toBe(
+      "Earlier versions of your notes stay in the repository's history, so the current passphrase still decrypts them after the change, though commitnote can no longer restore them.",
+    );
+    expect(describeRemoveHistory(GITHUB)).toBe(
+      "Every earlier version of your notes and images stays in the repository's history, encrypted with the passphrase that was current back then. Selecting this replaces the whole history with the one commit of re-encrypted notes, so earlier versions and older passphrases no longer unlock anything in it. It can't be undone and the notes' change history is lost. Copies made before, such as clones or forks, keep the old history, and GitHub may keep old commits reachable by their direct link for a while.",
+    );
+    expect(describeRemoveHistoryReview(GITHUB)).toBe(
+      "Afterwards, the repository's history is replaced with just that commit. All earlier versions of your notes are deleted for good.",
+    );
+  });
+
+  it("talks about the notes repo's history without clones or direct links otherwise", () => {
+    expect(historyWarning(NATIVE)).toBe(
+      "Earlier versions of your notes stay in the notes repo's history, so the current passphrase still decrypts them after the change, though commitnote can no longer restore them.",
+    );
+    expect(describeRemoveHistory(NATIVE)).toBe(
+      "Every earlier version of your notes and images stays in the notes repo's history, encrypted with the passphrase that was current back then. Selecting this replaces the whole history with the one commit of re-encrypted notes, so earlier versions and older passphrases no longer unlock anything in it. It can't be undone and the notes' change history is lost.",
+    );
+    expect(describeRemoveHistoryReview(NATIVE)).toBe(
+      "Afterwards, the notes repo's history is replaced with just that commit. All earlier versions of your notes are deleted for good.",
+    );
+    for (const text of [
+      historyWarning(NATIVE),
+      describeRemoveHistory(NATIVE),
+      describeRemoveHistoryReview(NATIVE),
+    ]) {
+      expect(text).not.toMatch(/clone|repository's/i);
+    }
   });
 });
 

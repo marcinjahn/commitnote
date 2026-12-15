@@ -33,6 +33,7 @@
     GENERIC_LOGIN_ERROR,
     PUBLIC_REPOSITORY_WARNING,
   } from "./login-messages";
+  import { providerWording } from "../provider-wording";
   import { rawSettingsOf } from "../../settings/settings";
   import { resolveEffectiveSettings } from "../../settings/setting-scope";
   import type { DeviceSettingsStore } from "../../settings/device-settings-store";
@@ -117,8 +118,9 @@
             kind: "message",
             text: describeLoginError(
               initialError,
-              (providers.find((p) => p.id === initialProviderId) ?? providers[0])
-                .name,
+              providerWording(
+                providers.find((p) => p.id === initialProviderId) ?? providers[0],
+              ),
             ),
           }
         : null,
@@ -166,6 +168,7 @@
   const provider = $derived(
     providers.find((p) => p.id === providerId) ?? providers[0],
   );
+  const wording = $derived(providerWording(provider));
   const accessTokenLogin = $derived(
     provider.loginMethod.kind === "access-token-and-repository"
       ? provider.loginMethod
@@ -280,7 +283,7 @@
     if (result.kind === "failed") {
       tokenError = {
         kind: "message",
-        text: describeLoginError(result.error, provider.name),
+        text: describeLoginError(result.error, wording),
       };
       return;
     }
@@ -326,12 +329,12 @@
       if (result.target !== undefined) {
         inspection = { kind: "notesRepo", target: result.target };
       }
-      formError = describeLoginError(result.error, provider.name);
+      formError = describeLoginError(result.error, wording);
       passphrase = "";
       await tick();
       passphraseForm?.focus();
     } else if (isTransient(result.error)) {
-      formError = describeLoginError(result.error, provider.name);
+      formError = describeLoginError(result.error, wording);
     } else {
       inspection = { kind: "unusable", error: result.error };
     }
@@ -537,7 +540,7 @@
         <p role="alert" class="alert-error">
           {inspection.error === null
             ? GENERIC_LOGIN_ERROR
-            : describeLoginError(inspection.error, provider.name)}
+            : describeLoginError(inspection.error, wording)}
         </p>
         {#if inspection.error?.kind === "foreign" && repositoryCreationUrl !== undefined}
           {@const [beforeLink, afterLink] = FOREIGN_REPOSITORY_HINT.split(

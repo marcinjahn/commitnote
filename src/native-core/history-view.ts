@@ -34,6 +34,7 @@ import {
   TOO_LARGE_MESSAGE,
   UNDECRYPTABLE_VERSION_MESSAGE,
 } from "../ui/history/history-messages";
+import type { ProviderWording } from "../ui/provider-wording";
 import type {
   DiffItemView,
   DiffLineView,
@@ -102,7 +103,7 @@ export function buildHistoryView(input: {
   readonly phase: HistoryPhase["kind"];
   readonly state: NoteHistoryState | null;
   readonly shared: ReadonlySet<string>;
-  readonly providerName: string;
+  readonly provider: ProviderWording;
   readonly now: number;
 }): HistoryView {
   const { path, state, shared } = input;
@@ -160,7 +161,7 @@ export function buildHistoryView(input: {
   const error =
     state.error === null
       ? null
-      : describeSyncError(state.error, input.providerName);
+      : describeSyncError(state.error, input.provider);
   const end = state.end === null ? null : describeHistoryEnd(state.end);
   return {
     ...base,
@@ -226,13 +227,13 @@ export function buildVersionPreview(input: {
   readonly content: VersionContent;
   readonly context: RestoreContext;
   readonly restoreTitle: boolean;
-  readonly providerName: string;
+  readonly provider: ProviderWording;
 }): VersionPreview {
   const { content, context } = input;
   if (content.kind === "failed") {
     return {
       kind: "failed",
-      message: describeSyncError(content.error, input.providerName),
+      message: describeSyncError(content.error, input.provider),
     };
   }
   if (content.kind === "undecryptable") {
@@ -309,7 +310,7 @@ export function createHistoryViews(options: {
         shares === null
           ? new Set()
           : sharedVersionShas(sharesOfNote(shares, history.path)),
-      providerName: app.activeProviderName(),
+      provider: app.activeProviderWording(),
       now: now(),
     });
     const key = JSON.stringify(view);

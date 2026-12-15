@@ -54,7 +54,6 @@ import { flushBeforeLogOut } from "./app/log-out";
   import type { StorageAdapterFactory, StorageProviderRegistry } from "./forge/registry";
   import {
     adapterFactoryFor,
-    nameOfProvider,
     providerFor,
     storageProviders,
   } from "./forge/registry";
@@ -96,6 +95,11 @@ import { flushBeforeLogOut } from "./app/log-out";
   import { createNoteDates, type NoteDatesResolver } from "./history/note-dates";
   import type { ToastMessage } from "./ui/notices/notice-messages";
   import { describePassphraseChanged } from "./ui/passphrase/passphrase-messages";
+  import {
+    providerWordingFor,
+    UNKNOWN_PROVIDER_WORDING,
+    type ProviderWording,
+  } from "./ui/provider-wording";
   import {
     accentCustomProperties,
     type AccentColorId,
@@ -195,7 +199,7 @@ import { flushBeforeLogOut } from "./app/log-out";
         readonly repoLabel: string;
         readonly repoUrl: string | null;
         readonly repositoryLink: boolean;
-        readonly providerName: string;
+        readonly provider: ProviderWording;
       };
 
   interface WebServices {
@@ -507,7 +511,7 @@ import { flushBeforeLogOut } from "./app/log-out";
       repositoryLink:
         providerFor(registry, session.coordinates.provider)?.capabilities
           .repositoryLink ?? false,
-      providerName: nameOfProvider(registry, session.coordinates.provider),
+      provider: providerWordingFor(registry, session.coordinates.provider),
     };
   }
 
@@ -940,7 +944,7 @@ import { flushBeforeLogOut } from "./app/log-out";
   const EARLY_DRAFT_SAVE_DEBOUNCE_MS = 300;
 
   let resumeError = $state.raw<LoginError | null>(null);
-  let resumeProviderName = $state("");
+  let resumeProvider = $state.raw<ProviderWording>(UNKNOWN_PROVIDER_WORDING);
 
   const earlyDraftStatus = $derived(
     earlyDraftLoadStatus({
@@ -950,7 +954,7 @@ import { flushBeforeLogOut } from "./app/log-out";
       treeLoaded: appTreeLoaded,
       keyChanged: keyChanged !== null,
       sessionRemembered: phase.kind === "app" ? phase.remembered : true,
-      providerName: phase.kind === "app" ? phase.providerName : resumeProviderName,
+      provider: phase.kind === "app" ? phase.provider : resumeProvider,
     }),
   );
 
@@ -976,7 +980,7 @@ import { flushBeforeLogOut } from "./app/log-out";
       earlyDraftOpen = true;
     }
     earlyDraftOffered = true;
-    resumeProviderName = nameOfProvider(registry, session.coordinates.provider);
+    resumeProvider = providerWordingFor(registry, session.coordinates.provider);
   }
 
   async function clearRememberedData(session: Session | null): Promise<void> {
@@ -1165,7 +1169,8 @@ import { flushBeforeLogOut } from "./app/log-out";
       repoLabel={phase.repoLabel}
       repoUrl={phase.repoUrl}
       repositoryLink={phase.repositoryLink}
-      providerName={phase.providerName}
+      providerName={phase.provider.name}
+      providerWording={phase.provider}
       passphraseChange={phase.passphraseChange}
       noteHistory={phase.noteHistory}
       imageSource={phase.imageResolver.resolve}

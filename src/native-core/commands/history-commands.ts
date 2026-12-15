@@ -151,7 +151,7 @@ export function createHistoryCommands(context: {
       if (content.kind === "failed") {
         return {
           kind: "error",
-          message: describeSyncError(content.error, app.activeProviderName()),
+          message: describeSyncError(content.error, app.activeProviderWording()),
         };
       }
       if (content.kind === "undecryptable") {
@@ -235,7 +235,7 @@ export function createHistoryCommands(context: {
             history.path,
           ),
           restoreTitle,
-          providerName: app.activeProviderName(),
+          provider: app.activeProviderWording(),
         }),
       };
     },

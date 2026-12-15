@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { NoteHistory, VersionContent } from "../history/note-history";
 import type { ShareEntry } from "../share/share-index";
 import { describeSyncError } from "../ui/browse/sync-messages";
+import type { ProviderWording } from "../ui/provider-wording";
 import {
   describeShareDate,
   SHARED_VERSION_GONE_MESSAGE,
@@ -38,7 +39,11 @@ function history(
   };
 }
 
-const providerName = "GitHub";
+const providerWording: ProviderWording = {
+  name: "GitHub",
+  loginMethod: "access-token-and-repository",
+  repositoryLink: true,
+};
 
 describe("readSharedVersion", () => {
   it("reads the shared commit and returns the content with its date", async () => {
@@ -47,7 +52,7 @@ describe("readSharedVersion", () => {
     const outcome = await readSharedVersion(
       {
         noteHistory: history({ kind: "readable", content: "text", name: "N" }, calls),
-        providerName,
+        providerWording,
       },
       shared,
     );
@@ -71,7 +76,7 @@ describe("readSharedVersion", () => {
   it("explains a changed passphrase without reading when there is no source", async () => {
     const calls: unknown[] = [];
     const outcome = await readSharedVersion(
-      { noteHistory: history({ kind: "undecryptable", name: null }, calls), providerName },
+      { noteHistory: history({ kind: "undecryptable", name: null }, calls), providerWording },
       entry({ source: null }),
     );
     expect(outcome).toEqual({
@@ -83,7 +88,7 @@ describe("readSharedVersion", () => {
 
   it("reports an undecryptable version as gone", async () => {
     const outcome = await readSharedVersion(
-      { noteHistory: history({ kind: "undecryptable", name: null }), providerName },
+      { noteHistory: history({ kind: "undecryptable", name: null }), providerWording },
       entry(),
     );
     expect(outcome).toEqual({ kind: "message", message: SHARED_VERSION_GONE_MESSAGE });
@@ -93,7 +98,7 @@ describe("readSharedVersion", () => {
     const outcome = await readSharedVersion(
       {
         noteHistory: history({ kind: "failed", error: { kind: "notFound" } }),
-        providerName,
+        providerWording,
       },
       entry(),
     );
@@ -104,24 +109,24 @@ describe("readSharedVersion", () => {
     const outcome = await readSharedVersion(
       {
         noteHistory: history({ kind: "failed", error: { kind: "network" } }),
-        providerName,
+        providerWording,
       },
       entry(),
     );
     expect(outcome).toEqual({
       kind: "failed",
-      message: describeSyncError({ kind: "network" }, providerName),
+      message: describeSyncError({ kind: "network" }, providerWording),
     });
   });
 
   it("treats a thrown read as a server failure", async () => {
     const outcome = await readSharedVersion(
-      { noteHistory: history(new Error("boom")), providerName },
+      { noteHistory: history(new Error("boom")), providerWording },
       entry(),
     );
     expect(outcome).toEqual({
       kind: "failed",
-      message: describeSyncError({ kind: "server" }, providerName),
+      message: describeSyncError({ kind: "server" }, providerWording),
     });
   });
 });

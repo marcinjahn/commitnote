@@ -60,7 +60,7 @@ export function createNotesCommands(context: {
       await engine.openNote(path);
       return {
         note: toOpenNote(engine.getState(), {
-          providerName: app.activeProviderName(),
+          provider: app.activeProviderWording(),
           deviceName: app.deviceName,
         }),
       };
@@ -85,7 +85,7 @@ export function createNotesCommands(context: {
       }
       events.refreshFailed(error);
       throw new CoreCommandError(
-        toCoreError(error, { source: "sync", providerName: app.activeProviderName() }),
+        toCoreError(error, { source: "sync", provider: app.activeProviderWording() }),
       );
     },
 

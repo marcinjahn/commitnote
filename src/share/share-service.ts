@@ -42,7 +42,10 @@ export type ShareError =
         | "labelTooLong"
         | "shareGone";
     }
-  | { readonly kind: "rateLimited"; readonly retryAfterMs: number };
+  | {
+      readonly kind: "rateLimited" | "serviceLimitReached";
+      readonly retryAfterMs: number;
+    };
 
 export type CreateShareResult =
   | {
@@ -140,8 +143,12 @@ export function shareErrorOf(
         ? { kind: "shareMissing" }
         : { kind: "server" };
     case "RateLimited":
-    case "ServiceLimitReached":
       return { kind: "rateLimited", retryAfterMs: error.retryAfterMs ?? 0 };
+    case "ServiceLimitReached":
+      return {
+        kind: "serviceLimitReached",
+        retryAfterMs: error.retryAfterMs ?? 0,
+      };
     case "Network":
       return { kind: "network" };
     case "Unauthorized":
@@ -235,7 +242,7 @@ export function createShareService(deps: ShareServiceDeps): ShareService {
       error?.kind === "rateLimited" ||
       error?.kind === "serviceLimitReached"
     ) {
-      return { kind: "rateLimited", retryAfterMs: error.retryAfterMs };
+      return { kind: error.kind, retryAfterMs: error.retryAfterMs };
     }
     if (error?.kind === "network" || error?.kind === "unauthorized") {
       return { kind: error.kind };

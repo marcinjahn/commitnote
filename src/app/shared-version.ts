@@ -1,6 +1,7 @@
 import type { NoteHistory } from "../history/note-history";
 import type { ShareEntry } from "../share/share-index";
 import { describeSyncError } from "../ui/browse/sync-messages";
+import type { ProviderWording } from "../ui/provider-wording";
 import {
   describeShareDate,
   SHARED_VERSION_GONE_MESSAGE,
@@ -20,7 +21,7 @@ export type SharedVersionOutcome =
 export async function readSharedVersion(
   deps: {
     readonly noteHistory: Pick<NoteHistory, "readVersion">;
-    readonly providerName: string;
+    readonly providerWording: ProviderWording;
   },
   entry: ShareEntry,
 ): Promise<SharedVersionOutcome> {
@@ -52,7 +53,7 @@ export async function readSharedVersion(
         ? { kind: "message", message: SHARED_VERSION_GONE_MESSAGE }
         : {
             kind: "failed",
-            message: describeSyncError(result.error, deps.providerName),
+            message: describeSyncError(result.error, deps.providerWording),
           };
   }
 }

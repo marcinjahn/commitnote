@@ -10,6 +10,7 @@ import {
 } from "../ui/note/conflict-copy";
 import type { OpenNote, OpenNoteConflict } from "./api";
 import { findWorkingNode } from "../sync/working-tree";
+import type { ProviderWording } from "../ui/provider-wording";
 import { toCoreError } from "./core-errors";
 
 export const MISSING_NOTE_MESSAGE = "This note no longer exists.";
@@ -35,7 +36,10 @@ function toConflict(
 
 export function toOpenNote(
   state: Pick<SyncEngineState, "openNote" | "conflicts" | "workingTree">,
-  context: { readonly providerName: string; readonly deviceName: () => string },
+  context: {
+    readonly provider: ProviderWording;
+    readonly deviceName: () => string;
+  },
 ): OpenNote | null {
   const open = state.openNote;
   if (open === null) return null;
@@ -66,7 +70,7 @@ export function toOpenNote(
     case "failed": {
       const error = toCoreError(open.error, {
         source: "sync",
-        providerName: context.providerName,
+        provider: context.provider,
       });
       return { state: "failed", path, message: error.message, error };
     }

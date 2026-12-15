@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PROVIDER_IDS } from "../../forge/provider-id";
 import type { ShareError, UpdateShareResult } from "../../share/share-service";
 import {
   describeShareDate,
@@ -127,6 +128,82 @@ describe("describeShareError", () => {
     expect(messageText(parts)).toBe(
       `Too many requests to GitLab right now. Try again in ${wait}.`,
     );
+  });
+});
+
+describe("describeShareError for Native storage", () => {
+  const ALL_KINDS: readonly ShareError[] = [
+    { kind: "permissionMissing" },
+    { kind: "network" },
+    { kind: "server" },
+    { kind: "unauthorized" },
+    { kind: "notSaved" },
+    { kind: "tooLarge" },
+    { kind: "tooManyImages" },
+    { kind: "sharesUnavailable" },
+    { kind: "shareMissing" },
+    { kind: "labelTooLong" },
+    { kind: "shareGone" },
+    { kind: "rateLimited", retryAfterMs: 120_000 },
+    { kind: "serviceLimitReached", retryAfterMs: 120_000 },
+  ];
+
+  it("explains what sharing does", () => {
+    expect(shareExplanation("native")).toBe(
+      "Creates an encrypted copy of the saved version of this note in Native storage. Anyone with the link can read it. Later edits are included only while the link is kept up to date.",
+    );
+  });
+
+  it("says sharing isn't available when the permission is missing", () => {
+    expect(
+      messageText(describeShareError({ kind: "permissionMissing" }, "native")),
+    ).toBe("Sharing isn't available for this notes repo.");
+  });
+
+  it("asks to log in again when the saved login is refused", () => {
+    expect(
+      messageText(describeShareError({ kind: "unauthorized" }, "native")),
+    ).toBe(
+      "Native storage no longer accepts the saved login for this notes repo. Log out and log in again.",
+    );
+  });
+
+  it("names Native storage in the host-specific messages", () => {
+    expect(
+      messageText(describeShareError({ kind: "network" }, "native")),
+    ).toBe("Couldn't reach Native storage. Check your connection and try again.");
+    expect(
+      messageText(describeShareError({ kind: "shareMissing" }, "native")),
+    ).toBe(
+      "This link no longer exists on Native storage. Revoke it to remove it from the list.",
+    );
+  });
+
+  it.each(ALL_KINDS)("never mentions forge concepts in $kind", (error) => {
+    expect(
+      [
+        messageText(describeShareError(error, "native")),
+        shareExplanation("native"),
+      ].join(" "),
+    ).not.toMatch(/token|gist|snippet|permission/i);
+  });
+
+  it("keeps the forge explanations about gists and snippets", () => {
+    expect(shareExplanation("github")).toContain("secret gist");
+    expect(shareExplanation("gitlab")).toContain("public snippet");
+  });
+
+  it("words the service limit the same for every provider", () => {
+    for (const providerId of PROVIDER_IDS) {
+      expect(
+        messageText(
+          describeShareError(
+            { kind: "serviceLimitReached", retryAfterMs: 61_000 },
+            providerId,
+          ),
+        ),
+      ).toBe("The storage service has reached its daily limit. Try again in 2 minutes.");
+    }
   });
 });
 

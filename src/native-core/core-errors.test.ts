@@ -1,10 +1,27 @@
 import { describe, expect, it } from "vitest";
+import {
+  SERVICE_LIMIT_REACHED_MESSAGE,
+  STORAGE_FULL_MESSAGE,
+  TOO_LARGE_MESSAGE,
+} from "../ui/browse/sync-messages";
+import type { ProviderWording } from "../ui/provider-wording";
 import { toCoreError, toCoreErrorFromStorage } from "./core-errors";
+
+const GITHUB: ProviderWording = {
+  name: "GitHub",
+  loginMethod: "access-token-and-repository",
+  repositoryLink: true,
+};
+const NATIVE: ProviderWording = {
+  name: "Native storage",
+  loginMethod: "notes-repo-id",
+  repositoryLink: false,
+};
 
 describe("toCoreError", () => {
   it("maps a login error with the login copy and transience", () => {
     expect(
-      toCoreError({ kind: "rateLimited", retryAfterMs: 120_000 }, { source: "login", providerName: "GitHub" }),
+      toCoreError({ kind: "rateLimited", retryAfterMs: 120_000 }, { source: "login", provider: GITHUB }),
     ).toEqual({
       kind: "rateLimited",
       message: "GitHub's rate limit was reached. Try again in 2 minutes.",
@@ -17,17 +34,31 @@ describe("toCoreError", () => {
     expect(
       toCoreError(
         { kind: "unknownNotesRepo" },
-        { source: "login", providerName: "Native storage" },
+        { source: "login", provider: NATIVE },
       ),
     ).toEqual({
       kind: "unknownNotesRepo",
-      message: "No notes repo has this ID.",
+      message: "No notes repo has this ID. Check the ID and try again.",
       transient: false,
     });
   });
 
+  it("maps a reached service limit to the service limit core kind", () => {
+    expect(
+      toCoreError(
+        { kind: "serviceLimitReached", retryAfterMs: 3_600_000 },
+        { source: "login", provider: NATIVE },
+      ),
+    ).toEqual({
+      kind: "serviceLimitReached",
+      message: "Native storage has reached its daily limit. Try again in 60 minutes.",
+      transient: true,
+      retryAfterMs: 3_600_000,
+    });
+  });
+
   it("maps a sync error of a kind shared with login errors with the sync copy", () => {
-    expect(toCoreError({ kind: "unauthorized" }, { source: "sync", providerName: "GitHub" })).toEqual({
+    expect(toCoreError({ kind: "unauthorized" }, { source: "sync", provider: GITHUB })).toEqual({
       kind: "unauthorized",
       message: "Your access token is no longer valid. Log out and log in again.",
       transient: false,
@@ -35,20 +66,19 @@ describe("toCoreError", () => {
   });
 
   it("treats network, server and rate-limit sync errors as transient", () => {
-    expect(toCoreError({ kind: "server" }, { source: "sync", providerName: "GitLab" }).transient).toBe(true);
-    expect(toCoreError({ kind: "keyChanged" }, { source: "sync", providerName: "GitLab" }).transient).toBe(false);
+    expect(toCoreError({ kind: "server" }, { source: "sync", provider: GITHUB }).transient).toBe(true);
+    expect(toCoreError({ kind: "keyChanged" }, { source: "sync", provider: GITHUB }).transient).toBe(false);
   });
 
   it("maps a reached service limit as a transient sync error carrying its wait", () => {
     expect(
       toCoreError(
         { kind: "serviceLimitReached", retryAfterMs: 3_600_000 },
-        { source: "sync", providerName: "GitHub" },
+        { source: "sync", provider: GITHUB },
       ),
     ).toEqual({
       kind: "serviceLimitReached",
-      message:
-        "The storage service has reached its daily limit. Your edits are kept on this device and will sync after 00:00 UTC.",
+      message: SERVICE_LIMIT_REACHED_MESSAGE,
       transient: true,
       retryAfterMs: 3_600_000,
     });
@@ -58,12 +88,11 @@ describe("toCoreError", () => {
     expect(
       toCoreError(
         { kind: "storageFull" },
-        { source: "sync", providerName: "GitHub" },
+        { source: "sync", provider: GITHUB },
       ),
     ).toEqual({
       kind: "storageFull",
-      message:
-        "Your notes repo is full. Removing history or images frees space.",
+      message: STORAGE_FULL_MESSAGE,
       transient: false,
     });
   });
@@ -72,24 +101,23 @@ describe("toCoreError", () => {
     expect(
       toCoreError(
         { kind: "tooLarge" },
-        { source: "sync", providerName: "GitHub" },
+        { source: "sync", provider: GITHUB },
       ),
     ).toEqual({
       kind: "tooLarge",
-      message:
-        "This change is too large to save. Remove large images or split the change.",
+      message: TOO_LARGE_MESSAGE,
       transient: false,
     });
   });
 
   it("maps an error of another source's kind or an unknown error to internal", () => {
     const internal = { kind: "internal", message: "Something went wrong. Try again.", transient: false };
-    expect(toCoreError({ kind: "keyChanged" }, { source: "login", providerName: "GitHub" })).toEqual(internal);
-    expect(toCoreError(new Error("boom"), { source: "sync", providerName: "GitHub" })).toEqual(internal);
+    expect(toCoreError({ kind: "keyChanged" }, { source: "login", provider: GITHUB })).toEqual(internal);
+    expect(toCoreError(new Error("boom"), { source: "sync", provider: GITHUB })).toEqual(internal);
   });
 
   it("maps a failed repository listing as a login error", () => {
-    expect(toCoreErrorFromStorage({ kind: "failed", error: { kind: "network" } }, "GitHub")).toEqual({
+    expect(toCoreErrorFromStorage({ kind: "failed", error: { kind: "network" } }, GITHUB)).toEqual({
       kind: "network",
       message: "Could not reach GitHub. Check your connection and try again.",
       transient: true,

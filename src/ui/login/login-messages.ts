@@ -1,24 +1,33 @@
 import type { LoginError, LoginStep } from "../../login/login";
 import { describeMinutes } from "../plural";
+import type { ProviderWording } from "../provider-wording";
 
 export const GENERIC_LOGIN_ERROR = "Something went wrong. Try again.";
 
 export function describeLoginError(
   error: LoginError,
-  providerName: string,
+  provider: ProviderWording,
 ): string {
+  const { name } = provider;
+  const byNotesRepoId = provider.loginMethod === "notes-repo-id";
   switch (error.kind) {
     case "unauthorized":
-      return "The access token is invalid or has expired.";
+      return byNotesRepoId
+        ? `${name} no longer accepts the saved login for this notes repo. Log in again.`
+        : "The access token is invalid or has expired.";
     case "noAccess":
-      return "The repository was not found, or the access token has no access to it.";
+      return byNotesRepoId
+        ? `This notes repo can no longer be found on ${name}.`
+        : "The repository was not found, or the access token has no access to it.";
     case "rateLimited": {
-      return `${providerName}'s rate limit was reached. Try again in ${describeMinutes(error.retryAfterMs)}.`;
+      return `${name}'s rate limit was reached. Try again in ${describeMinutes(error.retryAfterMs)}.`;
     }
+    case "serviceLimitReached":
+      return `${name} has reached its daily limit. Try again in ${describeMinutes(error.retryAfterMs)}.`;
     case "network":
-      return `Could not reach ${providerName}. Check your connection and try again.`;
+      return `Could not reach ${name}. Check your connection and try again.`;
     case "server":
-      return `${providerName} returned an error. Try again later.`;
+      return `${name} returned an error. Try again later.`;
     case "readOnly":
       return 'This access token cannot write to the repository. Give it read and write access to the repository contents.';
     case "foreign":
@@ -30,11 +39,13 @@ export function describeLoginError(
     case "wrongPassphrase":
       return "Wrong passphrase.";
     case "initializationRaced":
-      return "The repository changed while it was being set up. Check it again.";
+      return byNotesRepoId
+        ? "This notes repo ID is already taken. Try again."
+        : "The repository changed while it was being set up. Check it again.";
     case "repositoryChanged":
       return "The repository changed since it was checked. Check it again.";
     case "unknownNotesRepo":
-      return "No notes repo has this ID.";
+      return "No notes repo has this ID. Check the ID and try again.";
   }
 }
 

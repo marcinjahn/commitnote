@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { imageFilePath } from "../images/image-id";
 import { parseImageReferences } from "../images/image-reference";
 import { describeSyncError } from "../ui/browse/sync-messages";
+import { providerWording } from "../ui/provider-wording";
 import { describeNameError } from "../ui/dialogs/name-messages";
 import {
   describeRestoreBlock,
@@ -305,7 +306,10 @@ describe("history.preview", () => {
 
     expect(await preview(core, older.sha)).toEqual({
       kind: "failed",
-      message: describeSyncError({ kind: "network" }, ctx.registry.github.name),
+      message: describeSyncError(
+        { kind: "network" },
+        providerWording(ctx.registry.github),
+      ),
     });
     expect((await preview(core, older.sha)).kind).toBe("version");
   });
@@ -423,7 +427,10 @@ describe("history.restore", () => {
 
     expect(await restore(core, older.sha)).toEqual({
       kind: "error",
-      message: describeSyncError({ kind: "network" }, ctx.registry.github.name),
+      message: describeSyncError(
+        { kind: "network" },
+        providerWording(ctx.registry.github),
+      ),
     });
     expect(await currentContent(core, WELCOME)).toBe(edited);
   });

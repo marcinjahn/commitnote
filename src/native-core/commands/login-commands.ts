@@ -36,6 +36,7 @@ import {
   loadStrengthChecker,
   strengthUserInputs,
 } from "../../ui/passphrase/passphrase-strength";
+import { providerWording } from "../../ui/provider-wording";
 import type { CoreCommands, LoginMethodView, RepositoryView } from "../api";
 import type { AppSession } from "../app-session";
 import { toCoreError, toCoreErrorFromStorage } from "../core-errors";
@@ -106,7 +107,7 @@ export function createLoginCommands(context: {
     return new CoreCommandError(
       toCoreError(error, {
         source: "login",
-        providerName: await app.providerName(providerId),
+        provider: await app.providerWording(providerId),
       }),
     );
   }
@@ -176,7 +177,7 @@ export function createLoginCommands(context: {
       onStep("listingRepositories");
       const result = await listRepositories(login, accessToken);
       if (result.kind === "failed") {
-        throw new CoreCommandError(toCoreErrorFromStorage(result, provider.name));
+        throw new CoreCommandError(toCoreErrorFromStorage(result, providerWording(provider)));
       }
       listing = { providerId, accessToken, repositories: result.repositories };
       return {
@@ -234,7 +235,7 @@ export function createLoginCommands(context: {
             repository,
             error: toCoreError(state.error, {
               source: "login",
-              providerName: await app.providerName(providerId),
+              provider: await app.providerWording(providerId),
             }),
             canCheckAgain: state.error.kind !== "unauthorized",
             foreignHint:

@@ -1254,6 +1254,11 @@ describe("shareErrorOf", () => {
       "create",
       { kind: "rateLimited", retryAfterMs: 5000 },
     ],
+    [
+      new StorageError("ServiceLimitReached", { retryAfterMs: 3_600_000 }),
+      "update",
+      { kind: "serviceLimitReached", retryAfterMs: 3_600_000 },
+    ],
   ] as const)("maps %s on %s", (error, operation, expected) => {
     expect(shareErrorOf(error, operation)).toEqual(expected);
   });

@@ -29,18 +29,19 @@ import {
   describePassphraseChanged,
   describeRekeySummary,
   describeRemoveHistory,
+  describeRemoveHistoryReview,
   ENTER_CURRENT_PASSPHRASE,
-  HISTORY_WARNING,
+  historyWarning,
   LOG_OUT_LABEL,
   NEW_PASSPHRASE_HINT,
   NEW_PASSPHRASE_LABEL,
   otherDevicesWarning,
   PASSPHRASES_DIFFER,
   REMOVE_HISTORY_LABEL,
-  REMOVE_HISTORY_REVIEW,
   REPEAT_PASSPHRASE_LABEL,
   VERSION_HISTORY_NOTICE,
 } from "../../ui/passphrase/passphrase-messages";
+import type { ProviderWording } from "../../ui/provider-wording";
 import type { ActionNotices } from "../action-notices";
 import type {
   CoreCommands,
@@ -69,7 +70,7 @@ interface HeldChange {
   readonly stage: "review" | "unsettled";
 }
 
-function changeCopy(providerName: string): PassphraseChangeCopy {
+function changeCopy(provider: ProviderWording): PassphraseChangeCopy {
   return {
     title: CHANGE_PASSPHRASE_TITLE,
     intro: CHANGE_PASSPHRASE_INTRO,
@@ -78,8 +79,8 @@ function changeCopy(providerName: string): PassphraseChangeCopy {
     repeatLabel: REPEAT_PASSPHRASE_LABEL,
     newHint: NEW_PASSPHRASE_HINT,
     removeHistoryLabel: REMOVE_HISTORY_LABEL,
-    removeHistoryDescription: describeRemoveHistory(providerName),
-    historyWarning: HISTORY_WARNING,
+    removeHistoryDescription: describeRemoveHistory(provider),
+    historyWarning: historyWarning(provider),
     otherDevicesWarning: otherDevicesWarning(true),
     versionHistoryNotice: VERSION_HISTORY_NOTICE,
     continueLabel: CHANGE_PASSPHRASE_CONTINUE_LABEL,
@@ -140,8 +141,10 @@ export function createPassphraseCommands(context: {
     });
   }
 
-  function providerNameOf(current: NativeRunningApp): Promise<string> {
-    return app.providerName(current.session.coordinates.provider);
+  function providerWordingOf(
+    current: NativeRunningApp,
+  ): Promise<ProviderWording> {
+    return app.providerWording(current.session.coordinates.provider);
   }
 
   const onStep = (step: PassphraseChangeStep) => {
@@ -152,18 +155,18 @@ export function createPassphraseCommands(context: {
     current: NativeRunningApp,
     failure: PassphraseChangeFailure,
   ): Promise<PassphraseChangeOutcome> {
-    const providerName = await providerNameOf(current);
+    const provider = await providerWordingOf(current);
     if (failure.kind === "needsSetup") {
       return {
         kind: "needsSetup",
         canConfigure: failure.canConfigure,
-        message: describeChangeAtomicSetup(providerName, failure.canConfigure),
+        message: describeChangeAtomicSetup(provider.name, failure.canConfigure),
         actionLabel: ENABLE_ATOMIC_LABEL,
       };
     }
     return {
       kind: "failed",
-      message: describeChangeFailure(failure, providerName, host.clock.now()),
+      message: describeChangeFailure(failure, provider, host.clock.now()),
       clearCurrent: failure.kind === "wrongPassphrase",
     };
   }
@@ -218,7 +221,7 @@ export function createPassphraseCommands(context: {
         kind: "unsettled",
         message: describeChangeFailure(
           result.failure,
-          await providerNameOf(current),
+          await providerWordingOf(current),
           host.clock.now(),
         ),
       };
@@ -245,7 +248,7 @@ export function createPassphraseCommands(context: {
     async "passphrase.changeForm"(): Promise<Result<"passphrase.changeForm">> {
       const current = running();
       return {
-        copy: changeCopy(await providerNameOf(current)),
+        copy: changeCopy(await providerWordingOf(current)),
         canRemoveHistory: changeFor(current).canRemoveHistory,
         repositoryLabel: repositoryLabel(current.session.coordinates),
       };
@@ -286,7 +289,7 @@ export function createPassphraseCommands(context: {
             summary: describeRekeySummary(prepared.summary),
             carriedOver: describeCarriedOver(prepared.summary),
             historyWarning: prepared.removeHistory
-              ? REMOVE_HISTORY_REVIEW
+              ? describeRemoveHistoryReview(await providerWordingOf(current))
               : null,
           },
         };
@@ -344,7 +347,9 @@ export function createPassphraseCommands(context: {
         return {
           error: enabled
             ? null
-            : describeEnableAtomicChangeFailure(await providerNameOf(current)),
+            : describeEnableAtomicChangeFailure(
+                (await providerWordingOf(current)).name,
+              ),
         };
       });
     },

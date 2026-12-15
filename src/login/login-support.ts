@@ -14,9 +14,13 @@ export function mapInspectError(error: unknown): LoginError {
     case "Forbidden":
       return { kind: "noAccess" };
     case "RateLimited":
-    case "ServiceLimitReached":
       return {
         kind: "rateLimited",
+        retryAfterMs: error.retryAfterMs ?? 60_000,
+      };
+    case "ServiceLimitReached":
+      return {
+        kind: "serviceLimitReached",
         retryAfterMs: error.retryAfterMs ?? 60_000,
       };
     case "Network":

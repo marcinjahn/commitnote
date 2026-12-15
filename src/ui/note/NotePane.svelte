@@ -39,10 +39,11 @@
   import { createVimWiring, type VimInitialMode } from "./vim-wiring.svelte";
 
   import type { NoteFont } from "../../settings/note-font";
+  import type { ProviderWording } from "../provider-wording";
 
   interface Props {
     engine: SyncEngine;
-    providerName: string;
+    providerWording: ProviderWording;
     imageSource: ImageSource;
     imageInsertion: ImageInsertionConfig;
     openNote: OpenNoteState | null;
@@ -68,7 +69,7 @@
 
   const {
     engine,
-    providerName,
+    providerWording,
     imageSource,
     imageInsertion: imageInsertionConfig,
     openNote,
@@ -480,7 +481,7 @@
     </div>
   {:else if shown.openNote.kind === "failed"}
     <p role="alert" class="alert-error">
-      {describeSyncError(shown.openNote.error, providerName)}
+      {describeSyncError(shown.openNote.error, providerWording)}
     </p>
   {/if}
   {#if loadingRevealed}

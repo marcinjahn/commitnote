@@ -180,6 +180,16 @@ describe("inspecting and unlocking", () => {
       new StorageError("RateLimited", { retryAfterMs: 120_000 }),
       { kind: "rateLimited", retryAfterMs: 120_000 },
     ],
+    [
+      "ServiceLimitReached",
+      new StorageError("ServiceLimitReached", { retryAfterMs: 3_600_000 }),
+      { kind: "serviceLimitReached", retryAfterMs: 3_600_000 },
+    ],
+    [
+      "ServiceLimitReached without a delay",
+      new StorageError("ServiceLimitReached"),
+      { kind: "serviceLimitReached", retryAfterMs: 60_000 },
+    ],
     ["Network", new StorageError("Network"), { kind: "network" }],
     ["Server", new StorageError("Server"), { kind: "server" }],
     ["TooLarge", new StorageError("TooLarge"), { kind: "server" }],

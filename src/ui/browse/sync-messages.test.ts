@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SyncError } from "../../sync/sync-engine";
 import type { SyncState } from "../../sync/sync-state";
+import type { ProviderWording } from "../provider-wording";
 import {
   describeKeyChangedUnsaved,
   describeOffline,
@@ -9,7 +10,21 @@ import {
   describeSyncState,
   describeSyncStatus,
   describeUndecryptableFiles,
+  SERVICE_LIMIT_REACHED_MESSAGE,
+  STORAGE_FULL_MESSAGE,
+  TOO_LARGE_MESSAGE,
 } from "./sync-messages";
+
+const GITHUB: ProviderWording = {
+  name: "GitHub",
+  loginMethod: "access-token-and-repository",
+  repositoryLink: true,
+};
+const NATIVE: ProviderWording = {
+  name: "Native storage",
+  loginMethod: "notes-repo-id",
+  repositoryLink: false,
+};
 
 describe("describeSyncState", () => {
   it("describes synced", () => {
@@ -45,95 +60,95 @@ describe("describeSyncState", () => {
 describe("describeSyncError", () => {
   it("describes an unauthorized error", () => {
     const error: SyncError = { kind: "unauthorized" };
-    expect(describeSyncError(error, "GitHub")).toBe(
+    expect(describeSyncError(error, GITHUB)).toBe(
       "Your access token is no longer valid. Log out and log in again.",
     );
   });
 
   it("describes a forbidden error", () => {
     const error: SyncError = { kind: "forbidden" };
-    expect(describeSyncError(error, "GitHub")).toBe(
+    expect(describeSyncError(error, GITHUB)).toBe(
       "The notes repo is no longer accessible with this access token.",
     );
   });
 
   it("describes a notFound error", () => {
     const error: SyncError = { kind: "notFound" };
-    expect(describeSyncError(error, "GitHub")).toBe(
+    expect(describeSyncError(error, GITHUB)).toBe(
       "The notes repo is no longer accessible with this access token.",
     );
   });
 
   it("describes a network error", () => {
     const error: SyncError = { kind: "network" };
-    expect(describeSyncError(error, "GitHub")).toBe(
+    expect(describeSyncError(error, GITHUB)).toBe(
       "Could not reach GitHub. Showing the last loaded notes.",
     );
   });
 
   it("describes a server error", () => {
     const error: SyncError = { kind: "server" };
-    expect(describeSyncError(error, "GitHub")).toBe(
+    expect(describeSyncError(error, GITHUB)).toBe(
       "GitHub returned an error. Try Refresh again later.",
     );
   });
 
   it("describes a treeTruncated error", () => {
     const error: SyncError = { kind: "treeTruncated" };
-    expect(describeSyncError(error, "GitHub")).toBe(
+    expect(describeSyncError(error, GITHUB)).toBe(
       "This notes repo is too large to load.",
     );
   });
 
   it("describes an undecryptable error", () => {
     const error: SyncError = { kind: "undecryptable" };
-    expect(describeSyncError(error, "GitHub")).toBe("This note could not be decrypted.");
+    expect(describeSyncError(error, GITHUB)).toBe("This note could not be decrypted.");
   });
 
   it("describes a keyChanged error", () => {
     const error: SyncError = { kind: "keyChanged" };
-    expect(describeSyncError(error, "GitHub")).toBe(
+    expect(describeSyncError(error, GITHUB)).toBe(
       "The passphrase was changed on another device. Log in again.",
     );
   });
 
   it("rounds up to whole minutes for rateLimited", () => {
     const error: SyncError = { kind: "rateLimited", retryAfterMs: 61_000 };
-    expect(describeSyncError(error, "GitHub")).toBe(
+    expect(describeSyncError(error, GITHUB)).toBe(
       "GitHub's rate limit was reached. Refresh again in 2 minutes.",
     );
   });
 
   it("floors to a minimum of one minute for rateLimited", () => {
     const error: SyncError = { kind: "rateLimited", retryAfterMs: 1_000 };
-    expect(describeSyncError(error, "GitHub")).toBe(
+    expect(describeSyncError(error, GITHUB)).toBe(
       "GitHub's rate limit was reached. Refresh again in 1 minute.",
     );
   });
 
   it("uses the singular form for exactly one minute", () => {
     const error: SyncError = { kind: "rateLimited", retryAfterMs: 60_000 };
-    expect(describeSyncError(error, "GitHub")).toBe(
+    expect(describeSyncError(error, GITHUB)).toBe(
       "GitHub's rate limit was reached. Refresh again in 1 minute.",
     );
   });
 
   it("uses the plural form for exactly two minutes", () => {
     const error: SyncError = { kind: "rateLimited", retryAfterMs: 120_000 };
-    expect(describeSyncError(error, "GitHub")).toBe(
+    expect(describeSyncError(error, GITHUB)).toBe(
       "GitHub's rate limit was reached. Refresh again in 2 minutes.",
     );
   });
 
   it("explains a full notes repo", () => {
-    expect(describeSyncError({ kind: "storageFull" }, "GitHub")).toBe(
-      "Your notes repo is full. Removing history or images frees space.",
+    expect(describeSyncError({ kind: "storageFull" }, GITHUB)).toBe(
+      "Your notes repo is full. Your edits are kept on this device. Deleting the old history when you change your passphrase, or removing images, frees space.",
     );
   });
 
   it("explains a too large change", () => {
-    expect(describeSyncError({ kind: "tooLarge" }, "GitHub")).toBe(
-      "This change is too large to save. Remove large images or split the change.",
+    expect(describeSyncError({ kind: "tooLarge" }, GITHUB)).toBe(
+      "This change is too large to save. Your edits are kept on this device. Remove a large image or make the change in smaller steps.",
     );
   });
 
@@ -142,9 +157,48 @@ describe("describeSyncError", () => {
       kind: "serviceLimitReached",
       retryAfterMs: 1_000,
     };
-    expect(describeSyncError(error, "GitHub")).toBe(
-      "The storage service has reached its daily limit. Your edits are kept on this device and will sync after 00:00 UTC.",
+    expect(describeSyncError(error, GITHUB)).toBe(
+      "The storage service has reached its daily limit. Your edits are kept on this device and will sync later.",
     );
+  });
+
+  it("words the notes repo ID login failures without an access token", () => {
+    expect(describeSyncError({ kind: "unauthorized" }, NATIVE)).toBe(
+      "Native storage no longer accepts the saved login for this notes repo. Log out and log in again.",
+    );
+    for (const kind of ["forbidden", "notFound"] as const) {
+      expect(describeSyncError({ kind }, NATIVE)).toBe(
+        "This notes repo can no longer be found on Native storage.",
+      );
+    }
+  });
+
+  it("names the storage in network and server errors", () => {
+    expect(describeSyncError({ kind: "network" }, NATIVE)).toBe(
+      "Could not reach Native storage. Showing the last loaded notes.",
+    );
+    expect(describeSyncError({ kind: "server" }, NATIVE)).toBe(
+      "Native storage returned an error. Try Refresh again later.",
+    );
+  });
+
+  it("words the storage limits the same for every provider", () => {
+    expect(STORAGE_FULL_MESSAGE).toBe(
+      "Your notes repo is full. Your edits are kept on this device. Deleting the old history when you change your passphrase, or removing images, frees space.",
+    );
+    expect(TOO_LARGE_MESSAGE).toBe(
+      "This change is too large to save. Your edits are kept on this device. Remove a large image or make the change in smaller steps.",
+    );
+    expect(SERVICE_LIMIT_REACHED_MESSAGE).toBe(
+      "The storage service has reached its daily limit. Your edits are kept on this device and will sync later.",
+    );
+    for (const provider of [GITHUB, NATIVE]) {
+      expect(describeSyncError({ kind: "storageFull" }, provider)).toBe(STORAGE_FULL_MESSAGE);
+      expect(describeSyncError({ kind: "tooLarge" }, provider)).toBe(TOO_LARGE_MESSAGE);
+      expect(
+        describeSyncError({ kind: "serviceLimitReached", retryAfterMs: 1_000 }, provider),
+      ).toBe(SERVICE_LIMIT_REACHED_MESSAGE);
+    }
   });
 });
 

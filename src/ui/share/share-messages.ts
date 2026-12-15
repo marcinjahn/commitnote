@@ -112,6 +112,18 @@ const PERMISSION_MISSING: Readonly<Record<ProviderId, readonly MessagePart[]>> =
     native: [text("Sharing isn't available for this notes repo.")],
   };
 
+const SHARE_UNAUTHORIZED: Readonly<Record<ProviderId, string>> = {
+  github: "GitHub no longer accepts your access token. Log out and log in again.",
+  gitlab: "GitLab no longer accepts your access token. Log out and log in again.",
+  native:
+    "Native storage no longer accepts the saved login for this notes repo. Log out and log in again.",
+};
+
+function waitText(retryAfterMs: number): string {
+  const minutes = Math.max(1, Math.ceil(retryAfterMs / MINUTE_MS));
+  return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+}
+
 export function describeShareError(
   error: ShareError,
   providerId: ProviderId,
@@ -120,15 +132,18 @@ export function describeShareError(
   switch (error.kind) {
     case "permissionMissing":
       return PERMISSION_MISSING[providerId];
-    case "rateLimited": {
-      const minutes = Math.max(1, Math.ceil(error.retryAfterMs / MINUTE_MS));
-      const unit = minutes === 1 ? "minute" : "minutes";
+    case "rateLimited":
       return [
         text(
-          `Too many requests to ${providerName} right now. Try again in ${minutes} ${unit}.`,
+          `Too many requests to ${providerName} right now. Try again in ${waitText(error.retryAfterMs)}.`,
         ),
       ];
-    }
+    case "serviceLimitReached":
+      return [
+        text(
+          `The storage service has reached its daily limit. Try again in ${waitText(error.retryAfterMs)}.`,
+        ),
+      ];
     case "network":
       return [
         text(`Couldn't reach ${providerName}. Check your connection and try again.`),
@@ -136,9 +151,7 @@ export function describeShareError(
     case "server":
       return [text(`${providerName} had a problem. Try again later.`)];
     case "unauthorized":
-      return [
-        text(`${providerName} no longer accepts your access token. Log out and log in again.`),
-      ];
+      return [text(SHARE_UNAUTHORIZED[providerId])];
     case "notSaved":
       return [
         text(

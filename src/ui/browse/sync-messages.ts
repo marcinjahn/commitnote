@@ -1,15 +1,16 @@
 import type { SyncError } from "../../sync/sync-engine";
 import type { SyncState } from "../../sync/sync-state";
 import { describeMinutes } from "../plural";
+import type { ProviderWording } from "../provider-wording";
 
 export const KEY_CHANGED_MESSAGE =
   "The passphrase was changed on another device. Log in again.";
 export const STORAGE_FULL_MESSAGE =
-  "Your notes repo is full. Removing history or images frees space.";
+  "Your notes repo is full. Your edits are kept on this device. Deleting the old history when you change your passphrase, or removing images, frees space.";
 export const TOO_LARGE_MESSAGE =
-  "This change is too large to save. Remove large images or split the change.";
+  "This change is too large to save. Your edits are kept on this device. Remove a large image or make the change in smaller steps.";
 export const SERVICE_LIMIT_REACHED_MESSAGE =
-  "The storage service has reached its daily limit. Your edits are kept on this device and will sync after 00:00 UTC.";
+  "The storage service has reached its daily limit. Your edits are kept on this device and will sync later.";
 
 export function describeKeyChangedUnsaved(unsavedCount: number): string {
   return unsavedCount === 0
@@ -74,16 +75,22 @@ export function describeSyncStatus(input: {
 
 export function describeSyncError(
   error: SyncError,
-  providerName: string,
+  provider: ProviderWording,
 ): string {
+  const { name } = provider;
+  const usesNotesRepoId = provider.loginMethod === "notes-repo-id";
   switch (error.kind) {
     case "unauthorized":
-      return "Your access token is no longer valid. Log out and log in again.";
+      return usesNotesRepoId
+        ? `${name} no longer accepts the saved login for this notes repo. Log out and log in again.`
+        : "Your access token is no longer valid. Log out and log in again.";
     case "forbidden":
     case "notFound":
-      return "The notes repo is no longer accessible with this access token.";
+      return usesNotesRepoId
+        ? `This notes repo can no longer be found on ${name}.`
+        : "The notes repo is no longer accessible with this access token.";
     case "rateLimited": {
-      return `${providerName}'s rate limit was reached. Refresh again in ${describeMinutes(error.retryAfterMs)}.`;
+      return `${name}'s rate limit was reached. Refresh again in ${describeMinutes(error.retryAfterMs)}.`;
     }
     case "serviceLimitReached":
       return SERVICE_LIMIT_REACHED_MESSAGE;
@@ -92,9 +99,9 @@ export function describeSyncError(
     case "tooLarge":
       return TOO_LARGE_MESSAGE;
     case "network":
-      return `Could not reach ${providerName}. Showing the last loaded notes.`;
+      return `Could not reach ${name}. Showing the last loaded notes.`;
     case "server":
-      return `${providerName} returned an error. Try Refresh again later.`;
+      return `${name} returned an error. Try Refresh again later.`;
     case "treeTruncated":
       return "This notes repo is too large to load.";
     case "undecryptable":

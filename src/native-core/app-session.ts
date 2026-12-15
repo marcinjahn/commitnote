@@ -32,6 +32,11 @@ import {
   describeKeyChangedUnsaved,
   KEY_CHANGED_MESSAGE,
 } from "../ui/browse/sync-messages";
+import {
+  providerWordingFor,
+  UNKNOWN_PROVIDER_WORDING,
+  type ProviderWording,
+} from "../ui/provider-wording";
 import { exportNotesLabel } from "../ui/session/session-messages";
 import type { NativePlatform } from "./api";
 import type { EmitCoreEvent } from "./commands/command-context";
@@ -66,8 +71,9 @@ export interface AppSession {
   readonly platform: NativePlatform;
   deviceName(): string;
   registry(): Promise<StorageProviderRegistry>;
-  providerName(provider: ProviderId): Promise<string>;
+  providerWording(provider: ProviderId): Promise<ProviderWording>;
   activeProviderName(): string;
+  activeProviderWording(): ProviderWording;
   loginDeps(): Promise<LoginDependencies>;
   readonly clock: Clock;
   rateBudgetFor(provider: ProviderId, adapter: StorageAdapter): RateBudget;
@@ -278,13 +284,17 @@ export function createAppSession(options: {
     platform: options.platform,
     deviceName,
     registry,
-    async providerName(provider) {
-      return nameOfProvider(await registry(), provider);
+    async providerWording(provider) {
+      return providerWordingFor(await registry(), provider);
     },
     activeProviderName: () =>
       activeProviderId === null || loadedRegistry === null
         ? ""
         : nameOfProvider(loadedRegistry, activeProviderId),
+    activeProviderWording: () =>
+      activeProviderId === null || loadedRegistry === null
+        ? UNKNOWN_PROVIDER_WORDING
+        : providerWordingFor(loadedRegistry, activeProviderId),
     loginDeps,
     clock,
     rateBudgetFor,

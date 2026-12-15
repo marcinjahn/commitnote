@@ -13,6 +13,7 @@
   import { inputKindAttributes } from "../../input-kind/input-kind";
   import Dialog from "../dialogs/Dialog.svelte";
   import { ENABLE_ATOMIC_LABEL } from "../import/import-messages";
+  import type { ProviderWording } from "../provider-wording";
   import { getStandalone } from "../standalone-context";
   import PassphraseStrength from "./PassphraseStrength.svelte";
   import { warningReveal } from "./warning-reveal";
@@ -40,20 +41,20 @@
     describeChangeStep,
     describeRekeySummary,
     describeRemoveHistory,
+    describeRemoveHistoryReview,
     ENTER_CURRENT_PASSPHRASE,
-    HISTORY_WARNING,
+    historyWarning,
     NEW_PASSPHRASE_HINT,
     otherDevicesWarning,
     PASSPHRASES_DIFFER,
     REMOVE_HISTORY_LABEL,
-    REMOVE_HISTORY_REVIEW,
     VERSION_HISTORY_NOTICE,
   } from "./passphrase-messages";
 
   const standalone = getStandalone();
 
   interface Props {
-    providerName: string;
+    providerWording: ProviderWording;
     repositoryLabel: string;
     change: PassphraseChange;
     onChanged: (
@@ -66,7 +67,7 @@
   }
 
   const {
-    providerName,
+    providerWording,
     repositoryLabel,
     change,
     onChanged,
@@ -176,7 +177,7 @@
       return;
     }
     stage = { kind: "form" };
-    error = describeChangeFailure(failure, providerName, Date.now());
+    error = describeChangeFailure(failure, providerWording, Date.now());
     if (failure.kind === "wrongPassphrase") {
       currentPassphrase = "";
       queueMicrotask(() => currentInput?.focus());
@@ -221,7 +222,7 @@
       onChanged(result.keyring, result.check, result.history);
     } else if (result.unsettled === true) {
       stage = { kind: "unsettled", prepared, checking: false };
-      error = describeChangeFailure(result.failure, providerName, Date.now());
+      error = describeChangeFailure(result.failure, providerWording, Date.now());
     } else {
       showFailure(result.failure);
     }
@@ -252,7 +253,7 @@
     }
     if (!enabled) {
       stage = { kind: "form" };
-      error = describeEnableAtomicChangeFailure(providerName);
+      error = describeEnableAtomicChangeFailure(providerWording.name);
       return;
     }
     await prepare();
@@ -286,7 +287,7 @@
         <p>{describeRekeySummary(stage.prepared.summary)}</p>
         <p>{VERSION_HISTORY_NOTICE}</p>
         {#if stage.prepared.removeHistory}
-          <p>{REMOVE_HISTORY_REVIEW}</p>
+          <p>{describeRemoveHistoryReview(providerWording)}</p>
         {/if}
         {#each describeCarriedOver(stage.prepared.summary) as line (line)}
           <p class="field-hint">{line}</p>
@@ -294,7 +295,7 @@
         <p class="field-hint">{otherDevicesWarning(standalone)}</p>
       </div>
     {:else if stage.kind === "setup"}
-      <p>{describeChangeAtomicSetup(providerName, stage.canConfigure)}</p>
+      <p>{describeChangeAtomicSetup(providerWording.name, stage.canConfigure)}</p>
     {:else if stage.kind === "unsettled"}
       <p class="field-hint">{otherDevicesWarning(standalone)}</p>
     {:else}
@@ -314,7 +315,7 @@
               </label>
               <div>
                 <p id={removeHistoryHintId} class="field-hint">
-                  {describeRemoveHistory(providerName)}
+                  {describeRemoveHistory(providerWording)}
                 </p>
                 {#if !removeHistory}
                   <p
@@ -322,13 +323,13 @@
                     class="alert-warning history-warning"
                     transition:warningReveal
                   >
-                    {HISTORY_WARNING}
+                    {historyWarning(providerWording)}
                   </p>
                 {/if}
               </div>
             </div>
           {:else}
-            <p role="note" class="alert-warning">{HISTORY_WARNING}</p>
+            <p role="note" class="alert-warning">{historyWarning(providerWording)}</p>
           {/if}
           <p class="field-hint">{otherDevicesWarning(standalone)}</p>
           {#if formError !== null}

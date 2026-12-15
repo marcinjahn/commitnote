@@ -183,7 +183,7 @@ export function createShareCommands(context: {
         outcome: await readSharedVersion(
           {
             noteHistory: owner.services.noteHistory,
-            providerName: app.activeProviderName(),
+            providerWording: app.activeProviderWording(),
           },
           entry,
         ),

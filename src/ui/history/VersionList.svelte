@@ -11,6 +11,7 @@
   } from "../../history/note-history";
   import type { SyncError } from "../../sync/sync-engine";
   import { describeSyncError } from "../browse/sync-messages";
+  import type { ProviderWording } from "../provider-wording";
   import {
     describeDateTime,
     describeDay,
@@ -26,7 +27,7 @@
     end: HistoryEnd | null;
     loading: boolean;
     error: SyncError | null;
-    providerName: string;
+    providerWording: ProviderWording;
     currentName: string;
     sharedShas: ReadonlySet<string>;
     selectedSha: string | null;
@@ -41,7 +42,7 @@
     end,
     loading,
     error,
-    providerName,
+    providerWording,
     currentName,
     sharedShas,
     selectedSha,
@@ -237,7 +238,7 @@
   <div class="list-end">
     {#if error !== null}
       <div class="list-error" role="alert">
-        <span>{describeSyncError(error, providerName)}</span>
+        <span>{describeSyncError(error, providerWording)}</span>
         <button type="button" class="button" onclick={onRetry}>Retry</button>
       </div>
     {:else if end !== null}

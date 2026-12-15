@@ -214,7 +214,7 @@ describe("createNotesRepo", () => {
     expect(result).toEqual({ kind: "failed", error: { kind: "network" } });
   });
 
-  it("maps a reached service limit to rateLimited", async () => {
+  it("maps a reached service limit to serviceLimitReached", async () => {
     const service = fakeStorageService();
     service.failWith("ServiceLimitReached", 3_600_000);
 
@@ -225,7 +225,7 @@ describe("createNotesRepo", () => {
 
     expect(result).toEqual({
       kind: "failed",
-      error: { kind: "rateLimited", retryAfterMs: 3_600_000 },
+      error: { kind: "serviceLimitReached", retryAfterMs: 3_600_000 },
     });
   });
 });
@@ -375,7 +375,7 @@ describe("openNotesRepo", () => {
     expect(result).toEqual({ kind: "failed", error: { kind: "network" } });
   });
 
-  it("maps a reached service limit to rateLimited", async () => {
+  it("maps a reached service limit to serviceLimitReached", async () => {
     const { service, created } = await createdNotesRepo();
     service.failWith("ServiceLimitReached");
 
@@ -390,7 +390,7 @@ describe("openNotesRepo", () => {
 
     expect(result).toEqual({
       kind: "failed",
-      error: { kind: "rateLimited", retryAfterMs: 60_000 },
+      error: { kind: "serviceLimitReached", retryAfterMs: 60_000 },
     });
   });
 });
