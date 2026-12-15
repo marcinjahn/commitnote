@@ -83,7 +83,7 @@ final class EntryPointFlowTests: XCTestCase {
 
     func testEColdLinkWithoutSession() {
         let previous = launchApp(reset: true)
-        waitFor(previous.secureTextFields["login-token-field"], timeout: 30)
+        waitFor(loginScreen(in: previous), timeout: 30)
         previous.terminate()
         XCTAssertTrue(poll(timeout: 20) { previous.state == .notRunning }, "The app stopped")
 

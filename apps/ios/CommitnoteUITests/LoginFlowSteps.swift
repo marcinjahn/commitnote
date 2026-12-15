@@ -1,7 +1,26 @@
 import XCTest
 
 extension XCTestCase {
+    /// The provider picker shows on every login screen, as the fake core lists several providers.
+    func loginScreen(in app: XCUIApplication) -> XCUIElement {
+        app.segmentedControls["login-provider-picker"]
+    }
+
+    func chooseSegment(
+        _ label: String, of picker: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let segment = app.segmentedControls[picker].buttons[label]
+        waitFor(segment, timeout: 30, file: file, line: line)
+        for _ in 0..<3 where !segment.isSelected {
+            segment.tap()
+            if poll(timeout: 5, until: { segment.isSelected }) { break }
+        }
+        XCTAssertTrue(segment.isSelected, "\(label) is chosen", file: file, line: line)
+    }
+
+    /// The fake core lists Native storage first, so a token login picks the fake GitHub.
     func submitToken(_ token: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        chooseSegment("GitHub", of: "login-provider-picker", in: app, file: file, line: line)
         let field = app.secureTextFields["login-token-field"]
         typeInto(field, token, in: app)
         XCTAssertTrue(
@@ -26,6 +45,14 @@ extension XCTestCase {
         // read as a wrong passphrase, so the typed length is checked before unlocking.
         typeNewPassphrase(app.secureTextFields["login-passphrase-field"], Fixture.passphrase, in: app)
         tapRevealed(app.buttons["login-unlock-button"], in: app)
+    }
+
+    func openNotesRepo(_ notesRepoId: String, passphrase: String, in app: XCUIApplication) {
+        chooseSegment("Native storage", of: "login-provider-picker", in: app)
+        chooseSegment("Open a notes repo", of: "login-notes-repo-mode-picker", in: app)
+        typeInto(app.textFields["notes-repo-id-field"], notesRepoId, in: app)
+        typeNewPassphrase(app.secureTextFields["notes-repo-passphrase-field"], passphrase, in: app)
+        tapRevealed(app.buttons["notes-repo-submit-button"], in: app)
     }
 
     func logInToNotes(_ repository: String = Fixture.notes, in app: XCUIApplication) {

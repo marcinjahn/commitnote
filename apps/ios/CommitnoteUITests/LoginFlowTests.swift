@@ -30,7 +30,7 @@ final class LoginFlowTests: XCTestCase {
         let logOut = app.buttons["log-out-button"]
         waitFor(logOut)
         logOut.tap()
-        waitFor(app.secureTextFields["login-token-field"])
+        waitFor(loginScreen(in: app))
     }
 
     func testRememberedSessionResumes() {
@@ -40,7 +40,7 @@ final class LoginFlowTests: XCTestCase {
 
         let relaunched = launchApp(reset: false)
         waitFor(relaunched.element("notes-tree"), timeout: 60)
-        XCTAssertFalse(relaunched.secureTextFields["login-token-field"].exists)
+        XCTAssertFalse(loginScreen(in: relaunched).exists)
     }
 
     func testInitialiseEmptyRepository() {
@@ -81,6 +81,53 @@ final class LoginFlowTests: XCTestCase {
         submitToken(Fixture.token, in: app)
         pickRepository(Fixture.publicEmpty, in: app)
         waitFor(app.element("login-public-warning"))
+    }
+
+    func testCreateAndOpenNotesRepo() {
+        let app = launchApp(reset: true)
+        chooseSegment("Native storage", of: "login-provider-picker", in: app)
+        chooseSegment("Create a notes repo", of: "login-notes-repo-mode-picker", in: app)
+        typeNewPassphrase(app.secureTextFields["notes-repo-passphrase-field"], Fixture.passphrase, in: app)
+        waitFor(app.element("notes-repo-strength"))
+        typeNewPassphrase(app.secureTextFields["notes-repo-repeat-field"], Fixture.passphrase, in: app)
+        tapRevealed(app.buttons["notes-repo-submit-button"], in: app)
+
+        let createdId = app.element("notes-repo-created-id")
+        waitFor(createdId, timeout: 60)
+        let notesRepoId = createdId.label
+        XCTAssertNotNil(
+            notesRepoId.range(of: "^[0-9a-z]{4}(-[0-9a-z]{4}){6}$", options: .regularExpression),
+            "The notes repo ID in display form")
+        XCTAssertTrue(app.buttons["notes-repo-copy-button"].exists)
+        tapRevealed(app.buttons["notes-repo-continue-button"], in: app)
+        waitFor(app.element("notes-empty"), timeout: 60)
+
+        logOutFromTree(in: app)
+        let provider = app.segmentedControls["login-provider-picker"].buttons["Native storage"]
+        let mode = app.segmentedControls["login-notes-repo-mode-picker"].buttons["Open a notes repo"]
+        waitFor(provider)
+        XCTAssertTrue(poll(timeout: 10) { provider.isSelected }, "Native storage is preselected after logout")
+        waitFor(mode)
+        XCTAssertTrue(poll(timeout: 10) { mode.isSelected }, "Open a notes repo is preselected after logout")
+        openNotesRepo(notesRepoId, passphrase: "wrong passphrase", in: app)
+        waitFor(app.element("login-error"), timeout: 60)
+        typeNewPassphrase(app.secureTextFields["notes-repo-passphrase-field"], Fixture.passphrase, in: app)
+        tapRevealed(app.buttons["notes-repo-submit-button"], in: app)
+        waitFor(app.element("notes-empty"), timeout: 60)
+
+        logOutFromTree(in: app)
+        openNotesRepo(Fixture.notesRepoId, passphrase: Fixture.passphrase, in: app)
+        waitFor(app.element("notes-tree"), timeout: 60)
+        openSettings(in: app)
+        revealInSettings(app.element("settings-notes-repo-id"), tappable: false, in: app)
+    }
+
+    private func logOutFromTree(in app: XCUIApplication) {
+        hittable(app.buttons.matching(identifier: "notes-menu-button")).tap()
+        let logOut = app.buttons["log-out-button"]
+        waitFor(logOut)
+        logOut.tap()
+        waitFor(loginScreen(in: app))
     }
 
     func testInvalidToken() {

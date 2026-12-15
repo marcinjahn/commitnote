@@ -20,7 +20,7 @@ final class CachedStartFlowTests: XCTestCase {
 
         let app = launchApp(reset: false, holdRefresh: true)
         waitForText(editor(in: app), startingWith: SampleNote.welcomeFirstLine, timeout: 90)
-        XCTAssertFalse(app.secureTextFields["login-token-field"].exists, "The cached start asks for no token")
+        XCTAssertFalse(loginScreen(in: app).exists, "The cached start asks for no login")
         XCTAssertFalse(app.element("loading-screen").exists, "The cached start shows no loading screen")
         return app
     }
@@ -77,7 +77,7 @@ final class CachedStartFlowTests: XCTestCase {
         useTestingMenu("testing-revoke-refresh", in: app)
         let notice = text(containing: "Your access token is no longer valid.", in: app)
         waitForCondition("The revoked token is reported", timeout: 30) { notice.exists }
-        XCTAssertFalse(app.secureTextFields["login-token-field"].exists, "The session stays")
+        XCTAssertFalse(loginScreen(in: app).exists, "The session stays")
         waitForText(editor, containing: "Typed before the token check")
     }
 

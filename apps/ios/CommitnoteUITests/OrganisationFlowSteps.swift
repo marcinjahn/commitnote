@@ -28,12 +28,12 @@ extension XCTestCase {
         }
         let tree = app.element("notes-tree")
         let noteView = app.element("note-view")
-        let tokenField = app.secureTextFields["login-token-field"]
+        let login = loginScreen(in: app)
         waitForCondition("Notes or login screen appears", timeout: 30, file: file, line: line) {
-            tree.exists || noteView.exists || tokenField.exists
+            tree.exists || noteView.exists || login.exists
         }
         // Unlocking reopens the last view too, so a login also ends up in the loop below.
-        let loggedIn = tokenField.exists
+        let loggedIn = login.exists
         if loggedIn {
             logInToNotes(in: app)
         }

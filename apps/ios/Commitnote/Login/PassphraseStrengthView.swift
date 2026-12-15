@@ -3,6 +3,7 @@ import SwiftUI
 
 struct PassphraseStrengthView: View {
     let strength: PassphraseStrength
+    var identifier = "init-strength"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -19,7 +20,7 @@ struct PassphraseStrengthView: View {
                 .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("init-strength")
+        .accessibilityIdentifier(identifier)
     }
 
     private var fill: Color {

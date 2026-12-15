@@ -14,6 +14,7 @@ enum Fixture {
     static let empty = "sample/empty"
     static let newer = "sample/newer"
     static let publicEmpty = "sample/public-empty"
+    static let notesRepoId = "7k3m-9q2x-5b8d-4f6h-1j0n-3p5r-7t9v"
 }
 
 var isPad: Bool {

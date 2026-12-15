@@ -11,6 +11,7 @@ final class ScreenshotTests: XCTestCase {
 
     private func captureScreens() {
         var app = launchApp(reset: true)
+        chooseSegment("GitHub", of: "login-provider-picker", in: app)
         waitFor(app.secureTextFields["login-token-field"])
         snapshotBothAppearances("login")
 

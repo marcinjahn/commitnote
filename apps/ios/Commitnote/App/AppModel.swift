@@ -91,7 +91,6 @@ final class AppModel {
 
     private(set) var screen: Screen = .starting
     private(set) var providers: [ProviderView] = []
-    var tokenLoginProviders: [ProviderView] { providers.filter { $0.accessTokenLogin != nil } }
     private(set) var lastRepository: LoginLastRepository.Result?
     private(set) var loadingStep: String?
     private(set) var tree: [TreeNode]?
@@ -275,7 +274,7 @@ final class AppModel {
         await sendPendingLifecycle()
 
         providers = (try? await runtime.send(ProvidersList()).providers) ?? []
-        lastRepository = try? await runtime.send(LoginLastRepository())
+        await refreshLastRepository()
         deviceName = (try? await runtime.send(DeviceName()).name) ?? ""
         #if FAKE_CORE
         if TestingHooks.holdLoadingRequested {
@@ -338,6 +337,22 @@ final class AppModel {
 
     func initialize(passphrase: String) async throws {
         _ = try await send(LoginInitialize(passphrase: passphrase))
+        await didLogIn()
+    }
+
+    /// The session is already running when this returns, but the notes stay closed until
+    /// `finishNotesRepoCreation()`, so the generated ID can be shown first.
+    func createNotesRepo(provider: ProviderId, passphrase: String) async throws -> String {
+        try await send(LoginCreateNotesRepo(provider: provider, passphrase: passphrase)).notesRepoId
+    }
+
+    func finishNotesRepoCreation() async {
+        await didLogIn()
+    }
+
+    func openNotesRepo(provider: ProviderId, notesRepoId: String, passphrase: String) async throws {
+        _ = try await send(
+            LoginOpenNotesRepo(provider: provider, notesRepoId: notesRepoId, passphrase: passphrase))
         await didLogIn()
     }
 
@@ -1047,7 +1062,7 @@ final class AppModel {
         do {
             switch try await send(SessionLogout(anyway: false)).outcome {
             case .loggedOut:
-                finishLogOut()
+                await finishLogOut()
             case .unsaved(let count, let message):
                 logoutState = .unsaved(count: count, message: message)
             }
@@ -1063,7 +1078,7 @@ final class AppModel {
 
     func logOutAnyway() async {
         _ = try? await send(SessionLogout(anyway: true))
-        finishLogOut()
+        await finishLogOut()
     }
 
     func cancelLogOut() {
@@ -1072,13 +1087,22 @@ final class AppModel {
 
     func logInAgain() async {
         _ = try? await send(SessionLogout(anyway: true))
-        finishLogOut()
+        await finishLogOut()
     }
 
-    private func finishLogOut() {
+    private func finishLogOut() async {
+        await refreshLastRepository()
         logoutState = .idle
         resetSessionState()
         screen = .login(LoginEntry())
+    }
+
+    /// The login screen preselects the provider of the login that just ended, so it is read again
+    /// whenever a session gives way to it. A failed read keeps the previous value.
+    private func refreshLastRepository() async {
+        if let fresh = try? await send(LoginLastRepository()) {
+            lastRepository = fresh
+        }
     }
 
     func dismissNotice(id: String) async {
@@ -1378,8 +1402,11 @@ final class AppModel {
             searchStatus = status
             scheduleSearchRefresh()
         case .sessionEnded:
-            resetSessionState()
-            screen = .login(LoginEntry())
+            Task {
+                await refreshLastRepository()
+                resetSessionState()
+                screen = .login(LoginEntry())
+            }
         case .historyChanged(let change):
             history = change.history
             if change.history == nil {

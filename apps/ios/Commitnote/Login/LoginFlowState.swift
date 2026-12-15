@@ -1,3 +1,4 @@
+import AppInteraction
 import NativeCoreAPI
 import Observation
 import SwiftUI
@@ -29,18 +30,47 @@ final class LoginFlowState {
     var path: [LoginRoute] = []
     var selected: RepositoryListing?
     var inspection: Inspection = .checking
+    var notesRepoMode: NotesRepoMode
+    var submittingNotesRepo = false
+    var notesRepoError: String?
+    var notesRepoIdError: String?
+    /// Set once a notes repo is created; the login then shows the ID until the user continues.
+    private(set) var createdNotesRepoId: String?
     private var inspectionRun = 0
 
     init(model: AppModel, entry: LoginEntry) {
         self.model = model
-        providerId = model.lastRepository?.provider ?? model.tokenLoginProviders.first?.id ?? .github
+        let loginProviders = Self.loginProviders(of: model)
+        let preferred = loginProviders.preferredProvider ?? .github
+        providerId = preferred
+        notesRepoMode = loginProviders.defaultNotesRepoMode
         if let message = entry.errorMessage {
-            tokenError = .message(message)
+            if loginProviders.usesNotesRepoId(preferred) {
+                notesRepoError = message
+            } else {
+                tokenError = .message(message)
+            }
         }
     }
 
+    var loginProviders: LoginProviders {
+        Self.loginProviders(of: model)
+    }
+
+    private static func loginProviders(of model: AppModel) -> LoginProviders {
+        LoginProviders(providers: model.providers, lastUsed: model.lastRepository?.provider)
+    }
+
     var provider: ProviderView? {
-        model.tokenLoginProviders.first { $0.id == providerId }
+        model.providers.first { $0.id == providerId }
+    }
+
+    var usesNotesRepoId: Bool {
+        loginProviders.usesNotesRepoId(providerId)
+    }
+
+    var tagline: String {
+        LoginTagline.text(for: provider?.loginMethod)
     }
 
     var accessTokenLogin: AccessTokenLogin? {
@@ -56,7 +86,24 @@ final class LoginFlowState {
         providerId = id
         token = ""
         tokenError = nil
+        clearNotesRepoErrors()
         forgetRepositories()
+    }
+
+    func clearNotesRepoErrors() {
+        notesRepoError = nil
+        notesRepoIdError = nil
+    }
+
+    func createNotesRepo(passphrase: String) async throws {
+        createdNotesRepoId = try await model.createNotesRepo(
+            provider: providerId, passphrase: passphrase)
+    }
+
+    func openNotesRepo(notesRepoId: String, passphrase: String) async throws {
+        try await model.openNotesRepo(
+            provider: providerId, notesRepoId: NotesRepoValidation.trimmedNotesRepoId(notesRepoId),
+            passphrase: passphrase)
     }
 
     func tokenEdited() {

@@ -8,7 +8,7 @@ struct TokenStepView: View {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Wordmark()
-                    Text("Encrypted markdown notes in your own git repository.")
+                    Text(state.tagline)
                         .foregroundStyle(.secondary)
                 }
                 .listRowBackground(Color.clear)
@@ -16,69 +16,78 @@ struct TokenStepView: View {
                 .padding(.vertical, 8)
             }
 
-            if state.model.tokenLoginProviders.count > 1 {
-                Section("Git host") {
+            if state.loginProviders.showsPicker {
+                Section(state.loginProviders.pickerLabel) {
                     Picker(
-                        "Git host",
+                        state.loginProviders.pickerLabel,
                         selection: Binding(
                             get: { state.providerId }, set: { state.selectProvider($0) })
                     ) {
-                        ForEach(state.model.tokenLoginProviders, id: \.id) { provider in
+                        ForEach(state.model.providers, id: \.id) { provider in
                             Text(provider.name).tag(provider.id)
                         }
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                    .disabled(state.listing)
+                    .disabled(state.listing || state.submittingNotesRepo)
                     .accessibilityIdentifier("login-provider-picker")
                 }
             }
 
-            Section {
-                SecureField("Access token", text: $state.token)
-                    .textContentType(nil)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.continue)
-                    .disabled(state.listing)
-                    .accessibilityIdentifier("login-token-field")
-                    .onChange(of: state.token) { _, _ in state.tokenEdited() }
-                    .onSubmit { Task { await state.continueWithToken() } }
-            } header: {
-                Text("Access token")
-            } footer: {
-                hints
-            }
-
-            if let error = state.tokenError {
-                Section {
-                    switch error {
-                    case .message(let message):
-                        LoginErrorText(message: message)
-                    case .noRepositories:
-                        VStack(alignment: .leading, spacing: 8) {
-                            LoginErrorText(
-                                message:
-                                    "This access token has no access to any repository. Edit it on \(state.providerName) and add your notes repository."
-                            )
-                            newRepositoryNote
-                        }
-                    }
-                }
-            }
-
-            Section {
-                if state.listing {
-                    ProgressStatus(text: state.model.loadingStep ?? "Listing repositories…")
-                }
-                Button("Continue") {
-                    Task { await state.continueWithToken() }
-                }
-                .disabled(state.listing)
-                .accessibilityIdentifier("login-continue-button")
+            if state.usesNotesRepoId {
+                NotesRepoStepView(state: state)
+            } else {
+                tokenStep
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder
+    private var tokenStep: some View {
+        Section {
+            SecureField("Access token", text: $state.token)
+                .textContentType(nil)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.continue)
+                .disabled(state.listing)
+                .accessibilityIdentifier("login-token-field")
+                .onChange(of: state.token) { _, _ in state.tokenEdited() }
+                .onSubmit { Task { await state.continueWithToken() } }
+        } header: {
+            Text("Access token")
+        } footer: {
+            hints
+        }
+
+        if let error = state.tokenError {
+            Section {
+                switch error {
+                case .message(let message):
+                    LoginErrorText(message: message)
+                case .noRepositories:
+                    VStack(alignment: .leading, spacing: 8) {
+                        LoginErrorText(
+                            message:
+                                "This access token has no access to any repository. Edit it on \(state.providerName) and add your notes repository."
+                        )
+                        newRepositoryNote
+                    }
+                }
+            }
+        }
+
+        Section {
+            if state.listing {
+                ProgressStatus(text: state.model.loadingStep ?? "Listing repositories…")
+            }
+            Button("Continue") {
+                Task { await state.continueWithToken() }
+            }
+            .disabled(state.listing)
+            .accessibilityIdentifier("login-continue-button")
+        }
     }
 
     @ViewBuilder

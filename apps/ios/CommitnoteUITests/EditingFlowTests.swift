@@ -244,7 +244,7 @@ final class EditingFlowTests: XCTestCase {
         let alert = unsavedAlert(in: app)
         waitFor(alert, timeout: 30)
         alert.buttons["Log out anyway"].tap()
-        waitFor(app.secureTextFields["login-token-field"])
+        waitFor(loginScreen(in: app))
     }
 
     func testLogOutKeepTryingThenSaved() {
@@ -265,7 +265,7 @@ final class EditingFlowTests: XCTestCase {
 
         useTestingMenu("testing-stop-failing", in: app)
         tapLogOut(in: app)
-        waitFor(app.secureTextFields["login-token-field"], timeout: 30)
+        waitFor(loginScreen(in: app), timeout: 30)
         XCTAssertFalse(alert.exists)
     }
 

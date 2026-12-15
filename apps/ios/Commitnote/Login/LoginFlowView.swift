@@ -12,16 +12,22 @@ struct LoginFlowView: View {
     }
 
     var body: some View {
-        NavigationStack(path: $state.path) {
-            TokenStepView(state: state)
-                .navigationDestination(for: LoginRoute.self) { route in
-                    switch route {
-                    case .repositories:
-                        RepositoryListView(state: state)
-                    case .repository:
-                        RepositoryDestinationView(state: state)
-                    }
+        Group {
+            if let notesRepoId = state.createdNotesRepoId {
+                NotesRepoCreatedView(state: state, notesRepoId: notesRepoId)
+            } else {
+                NavigationStack(path: $state.path) {
+                    TokenStepView(state: state)
+                        .navigationDestination(for: LoginRoute.self) { route in
+                            switch route {
+                            case .repositories:
+                                RepositoryListView(state: state)
+                            case .repository:
+                                RepositoryDestinationView(state: state)
+                            }
+                        }
                 }
+            }
         }
         .frame(maxWidth: 560)
         .frame(maxWidth: .infinity)
