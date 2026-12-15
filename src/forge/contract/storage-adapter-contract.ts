@@ -7,6 +7,7 @@ import {
 } from "../../format/v1";
 import type {
   CommitFileChange,
+  CommitSummary,
   ContentCreatingRequest,
   StorageAdapter,
 } from "../storage-adapter";
@@ -35,7 +36,10 @@ export type InjectedFailure =
       readonly kind:
         "Unauthorized" | "Forbidden" | "NotFound" | "Network" | "Server";
     }
-  | { readonly kind: "RateLimited"; readonly retryAfterSeconds: number }
+  | {
+      readonly kind: "RateLimited" | "ServiceLimitReached";
+      readonly retryAfterSeconds: number;
+    }
   | { readonly kind: "stale" };
 
 export type ContractOperation =
@@ -72,6 +76,17 @@ export interface StorageAdapterContractHarness {
   readonly capabilities: ProviderCapabilities;
   /** A commit id the adapter reports as not found. */
   readonly unknownCommitId: string;
+  /** Scenarios the backing store can set up; tests that need one are skipped when it is false. */
+  readonly scenarios: {
+    /** Repos the signed-in user cannot write to (`canWrite: false`). */
+    readonly readOnlyRepos: boolean;
+    /** A default branch other than main, and content that lives on another branch only. */
+    readonly branches: boolean;
+    /** Seed commits keep their `committedAt`; when false the store stamps its own time and only the order is checked. */
+    readonly seededCommitTimes: boolean;
+  };
+  /** The error kind the provider raises when it throttles a request. */
+  readonly throttling: "RateLimited" | "ServiceLimitReached";
   /** Reads the hosted files (name to content) back through the test backend; the shareHost block is skipped when absent. */
   readShare?(
     subject: ContractSubject,
@@ -134,6 +149,8 @@ export function toMockFailure(
         status: 429,
         headers: { "retry-after": String(failure.retryAfterSeconds) },
       };
+    case "ServiceLimitReached":
+      throw new Error("an HTTP mock harness cannot inject ServiceLimitReached");
   }
 }
 
@@ -211,6 +228,32 @@ export function describeStorageAdapterContract(
   name: string,
   harness: StorageAdapterContractHarness,
 ): void {
+  /** `actual` is newest first, as listCommits returns it. */
+  function expectSeededCommits(
+    actual: readonly CommitSummary[],
+    expected: readonly CommitSummary[],
+  ): void {
+    if (harness.scenarios.seededCommitTimes) {
+      expect(actual).toEqual(expected);
+      return;
+    }
+    const withoutTime = ({ sha, parents, message }: CommitSummary) => ({
+      sha,
+      parents,
+      message,
+    });
+    expect(actual.map(withoutTime)).toEqual(expected.map(withoutTime));
+    actual.forEach((commit, index) => {
+      expect(Number.isSafeInteger(commit.committedAt)).toBe(true);
+      expect(commit.committedAt).toBeGreaterThan(0);
+      if (index > 0) {
+        expect(commit.committedAt).toBeLessThanOrEqual(
+          actual[index - 1].committedAt,
+        );
+      }
+    });
+  }
+
   describe(name, () => {
     describe("inspect", () => {
       it("reports empty for a repo with no commits", async () => {
@@ -221,7 +264,7 @@ export function describeStorageAdapterContract(
         });
       });
 
-      it("reports canWrite false for a read-only empty repo", async () => {
+      it.runIf(harness.scenarios.readOnlyRepos)("reports canWrite false for a read-only empty repo", async () => {
         const subject = await harness.createEmpty({ canWrite: false });
         expect(await subject.adapter.inspect()).toEqual({
           kind: "empty",
@@ -298,7 +341,7 @@ export function describeStorageAdapterContract(
         }
       });
 
-      it("reports main as null when only another branch is populated", async () => {
+      it.runIf(harness.scenarios.branches)("reports main as null when only another branch is populated", async () => {
         const subject = await harness.createPopulated({
           ...configSeed(),
           branch: "other",
@@ -338,7 +381,7 @@ export function describeStorageAdapterContract(
         );
       });
 
-      it("creates the main branch even when the default branch differs", async () => {
+      it.runIf(harness.scenarios.branches)("creates the main branch even when the default branch differs", async () => {
         const subject = await harness.createEmpty({ defaultBranch: "master" });
         const result = await subject.adapter.initialize("{}", "init");
         expect(result.kind).toBe("ok");
@@ -353,7 +396,7 @@ export function describeStorageAdapterContract(
         });
       });
 
-      it("rejects with Forbidden when read-only", async () => {
+      it.runIf(harness.scenarios.readOnlyRepos)("rejects with Forbidden when read-only", async () => {
         const subject = await harness.createEmpty({ canWrite: false });
         await expect(
           subject.adapter.initialize("{}", "init"),
@@ -369,7 +412,7 @@ export function describeStorageAdapterContract(
         );
       });
 
-      it("rejects with NotFound when main is missing", async () => {
+      it.runIf(harness.scenarios.branches)("rejects with NotFound when main is missing", async () => {
         const subject = await harness.createPopulated({
           ...configSeed(),
           branch: "other",
@@ -586,7 +629,7 @@ export function describeStorageAdapterContract(
           limit: 10,
         });
 
-        expect(commits).toEqual([
+        expectSeededCommits(commits, [
           {
             sha: remove,
             parents: [editAgain],
@@ -689,17 +732,18 @@ export function describeStorageAdapterContract(
         });
         const [first, second] = await seededShas(subject);
 
-        expect(
-          await subject.adapter.findOldestCommit({
-            from: second,
-            path: "b.md",
-          }),
-        ).toEqual({
-          sha: second,
-          parents: [first],
-          message: "second",
-          committedAt: HISTORY_START + MINUTE,
+        const oldest = await subject.adapter.findOldestCommit({
+          from: second,
+          path: "b.md",
         });
+        expectSeededCommits(oldest === null ? [] : [oldest], [
+          {
+            sha: second,
+            parents: [first],
+            message: "second",
+            committedAt: HISTORY_START + MINUTE,
+          },
+        ]);
       });
 
       it("returns the first of several commits that changed the path", async () => {
@@ -713,14 +757,18 @@ export function describeStorageAdapterContract(
         const [first] = await seededShas(subject);
         const head = await requireMainHead(subject);
 
-        expect(
-          await subject.adapter.findOldestCommit({ from: head, path: "p.md" }),
-        ).toEqual({
-          sha: first,
-          parents: [],
-          message: "edit 1",
-          committedAt: HISTORY_START,
+        const oldest = await subject.adapter.findOldestCommit({
+          from: head,
+          path: "p.md",
         });
+        expectSeededCommits(oldest === null ? [] : [oldest], [
+          {
+            sha: first,
+            parents: [],
+            message: "edit 1",
+            committedAt: HISTORY_START,
+          },
+        ]);
       });
 
       it("returns null for a path that never existed", async () => {
@@ -991,7 +1039,7 @@ export function describeStorageAdapterContract(
         expect(await subject.mainHead()).toBe(movedHead);
       });
 
-      it("rejects with Forbidden when read-only", async () => {
+      it.runIf(harness.scenarios.readOnlyRepos)("rejects with Forbidden when read-only", async () => {
         const subject = await harness.createPopulated(configSeed(), {
           canWrite: false,
         });
@@ -1186,6 +1234,12 @@ export function describeStorageAdapterContract(
             const subject = await harness.createPopulated(HISTORY_SEED);
             const head = await requireMainHead(subject);
             const replaceHistory = replaceHistoryOf(subject);
+            const paths = async (commit: string) =>
+              (await subject.adapter.listTree(commit))
+                .map((entry) => entry.path)
+                .sort();
+            // Read first: a provider may delete the replaced commits.
+            const oldPaths = await paths(head);
 
             const result = await replaceHistory({ head, message: "squash" });
 
@@ -1194,11 +1248,7 @@ export function describeStorageAdapterContract(
             expect(newHead).not.toBe(head);
             expect(await subject.mainHead()).toBe(newHead);
             expect(await subject.commitParent(newHead)).toBeNull();
-            const paths = async (commit: string) =>
-              (await subject.adapter.listTree(commit))
-                .map((entry) => entry.path)
-                .sort();
-            expect(await paths(newHead)).toEqual(await paths(head));
+            expect(await paths(newHead)).toEqual(oldPaths);
           });
 
           it("becomes stale when main moved past the given head", async () => {
@@ -1458,30 +1508,30 @@ export function describeStorageAdapterContract(
         });
       }
 
-      it("rejects create and delete with RateLimited", async () => {
+      it(`rejects create and delete with ${harness.throttling}`, async () => {
         const { subject, host } = await createSubject();
         failNextShare(subject, "createShare", {
-          kind: "RateLimited",
+          kind: harness.throttling,
           retryAfterSeconds: 30,
         });
         await expect(host.create(content("x"))).rejects.toMatchObject({
-          kind: "RateLimited",
+          kind: harness.throttling,
           retryAfterMs: 30_000,
         });
         const locator = await host.create(content("x"));
         failNextShare(subject, "updateShare", {
-          kind: "RateLimited",
+          kind: harness.throttling,
           retryAfterSeconds: 30,
         });
         await expect(host.update(locator, content("y"))).rejects.toMatchObject({
-          kind: "RateLimited",
+          kind: harness.throttling,
         });
         failNextShare(subject, "deleteShare", {
-          kind: "RateLimited",
+          kind: harness.throttling,
           retryAfterSeconds: 30,
         });
         await expect(host.delete(locator)).rejects.toMatchObject({
-          kind: "RateLimited",
+          kind: harness.throttling,
         });
       });
     });
@@ -1559,12 +1609,12 @@ export function describeStorageAdapterContract(
         });
       }
 
-      it("rejects listCommits with RateLimited and converts retryAfterSeconds", async () => {
+      it(`rejects listCommits with ${harness.throttling} and converts retryAfterSeconds`, async () => {
         const subject = await harness.createPopulated(HISTORY_SEED);
         const head = await requireMainHead(subject);
 
         subject.failNext("listCommits", {
-          kind: "RateLimited",
+          kind: harness.throttling,
           retryAfterSeconds: 30,
         });
         await expect(
@@ -1573,28 +1623,28 @@ export function describeStorageAdapterContract(
             path: "dir/n.md",
             limit: 1,
           }),
-        ).rejects.toMatchObject({ kind: "RateLimited", retryAfterMs: 30_000 });
+        ).rejects.toMatchObject({ kind: harness.throttling, retryAfterMs: 30_000 });
       });
 
-      it("rejects findOldestCommit with RateLimited and converts retryAfterSeconds", async () => {
+      it(`rejects findOldestCommit with ${harness.throttling} and converts retryAfterSeconds`, async () => {
         const subject = await harness.createPopulated(HISTORY_SEED);
         const head = await requireMainHead(subject);
 
         subject.failNext("findOldestCommit", {
-          kind: "RateLimited",
+          kind: harness.throttling,
           retryAfterSeconds: 30,
         });
         await expect(
           subject.adapter.findOldestCommit({ from: head, path: "dir/n.md" }),
-        ).rejects.toMatchObject({ kind: "RateLimited", retryAfterMs: 30_000 });
+        ).rejects.toMatchObject({ kind: harness.throttling, retryAfterMs: 30_000 });
       });
 
-      it("rejects commit with RateLimited and converts retryAfterSeconds to retryAfterMs", async () => {
+      it(`rejects commit with ${harness.throttling} and converts retryAfterSeconds to retryAfterMs`, async () => {
         const subject = await harness.createPopulated(configSeed());
         const parent = await requireMainHead(subject);
 
         subject.failNext("commit", {
-          kind: "RateLimited",
+          kind: harness.throttling,
           retryAfterSeconds: 120,
         });
         await expect(
@@ -1603,7 +1653,7 @@ export function describeStorageAdapterContract(
             changes: [{ kind: "upsert-text", path: "note.md", text: "x" }],
             message: "save",
           }),
-        ).rejects.toMatchObject({ kind: "RateLimited", retryAfterMs: 120_000 });
+        ).rejects.toMatchObject({ kind: harness.throttling, retryAfterMs: 120_000 });
 
         const result = await subject.adapter.commit({
           parent,

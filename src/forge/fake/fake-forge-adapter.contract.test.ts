@@ -23,8 +23,8 @@ function translateFailure(failure: InjectedFailure): StorageError | "stale" {
   if (failure.kind === "stale") {
     return "stale";
   }
-  if (failure.kind === "RateLimited") {
-    return new StorageError("RateLimited", {
+  if (failure.kind === "RateLimited" || failure.kind === "ServiceLimitReached") {
+    return new StorageError(failure.kind, {
       retryAfterMs: failure.retryAfterSeconds * 1000,
     });
   }
@@ -68,6 +68,8 @@ function buildSubject(
 const harness: StorageAdapterContractHarness = {
   capabilities: CAPABILITIES,
   unknownCommitId: "0".repeat(40),
+  scenarios: { readOnlyRepos: true, branches: true, seededCommitTimes: true },
+  throttling: "RateLimited",
   async readShare(subject, locator) {
     return stores.get(subject)?.read(locator) ?? null;
   },

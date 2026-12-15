@@ -134,6 +134,8 @@ function buildSubject(mock: MockGitHubRepo): ContractSubject {
 const harness: StorageAdapterContractHarness = {
   capabilities: GITHUB_CAPABILITIES,
   unknownCommitId: "0".repeat(40),
+  scenarios: { readOnlyRepos: true, branches: true, seededCommitTimes: true },
+  throttling: "RateLimited",
   async readShare(subject, locator) {
     if (locator.provider !== "github") throw new Error("unexpected provider");
     return mocks.get(subject)?.gistFiles(locator.gistId) ?? null;

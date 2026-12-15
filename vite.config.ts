@@ -1,5 +1,5 @@
 import { svelte } from "@sveltejs/vite-plugin-svelte";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import { buildModeFacts } from "./scripts/build-mode.ts";
 import { commitNoteCsp } from "./scripts/csp-plugin.ts";
 import { nativeCoreArgon2Redirect } from "./scripts/native-core-argon2-plugin.ts";
@@ -82,6 +82,7 @@ export default defineConfig(({ mode, command }) => {
     },
     test: {
       include: ["src/**/*.test.ts", "scripts/**/*.test.ts", "landing/**/*.test.ts"],
+      exclude: [...configDefaults.exclude, "**/*.service.test.ts"],
       environment: "node",
       setupFiles: ["src/test-setup.ts"],
       css: { include: /\.css\?raw$/ },

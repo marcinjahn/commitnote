@@ -122,6 +122,8 @@ function buildSubject(mock: MockGitLabRepo): ContractSubject {
 const harness: StorageAdapterContractHarness = {
   capabilities: GITLAB_CAPABILITIES,
   unknownCommitId: "0".repeat(40),
+  scenarios: { readOnlyRepos: true, branches: true, seededCommitTimes: true },
+  throttling: "RateLimited",
   async readShare(subject, locator) {
     if (locator.provider !== "gitlab") throw new Error("unexpected provider");
     return mocks.get(subject)?.snippetFiles(locator.snippetId) ?? null;

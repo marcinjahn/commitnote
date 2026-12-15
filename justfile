@@ -79,6 +79,11 @@ test *args:
 test-related +files:
     vitest related --run "$@"
 
+# Build and start the storage service locally, then run the contract suite against Native storage (or against the given base URL)
+[group('test')]
+test-native-contract *args:
+    scripts/test-native-contract.sh "$@"
+
 # Run the end-to-end tests with Playwright under the e2e lock (arguments go to Playwright)
 [group('test')]
 test-e2e *args:

@@ -18,6 +18,7 @@
   },
   "include": [
     "vite.config.ts",
+    "vitest.service.config.ts",
     "playwright.config.ts",
     "e2e/**/*.ts",
     "scripts/**/*.ts",

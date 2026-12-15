@@ -1,0 +1,48 @@
+name: Native storage contract
+
+on:
+  push:
+    branches: [main, "storage-ci/**"]
+    paths:
+      - "src/forge/native/**"
+      - "src/forge/contract/**"
+      - "src/forge/storage-adapter.ts"
+      - "src/forge/provider-capabilities.ts"
+      - "src/forge/share-host.ts"
+      - "src/forge/errors.ts"
+      - "src/forge/git-blob-sha.ts"
+      - "src/crypto/auth-token.ts"
+      - "src/format/v1.ts"
+      - "services/storage/**"
+      - "scripts/test-native-contract.sh"
+      - "vitest.service.config.ts"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/native-contract.yml"
+      - ".github/actions/setup-storage/**"
+      - ".github/actions/setup-just/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "native-contract-${{ github.ref }}"
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  contract:
+    name: Contract suite against the local storage service
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - uses: ./.github/actions/setup-storage
+      - uses: ./.github/actions/setup-just
+      - run: just test-native-contract
