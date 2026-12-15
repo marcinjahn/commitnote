@@ -7,18 +7,35 @@
 
 use js_sys::{Function, Reflect};
 use wasm_bindgen::{JsCast, JsValue, closure::ScopedClosure};
-use worker::{Error, ObjectNamespace, Result, State};
+use worker::{EnvBinding, Error, ObjectNamespace, Result, State};
 
 const EU_JURISDICTION: &str = "eu";
 
-/// Returns `namespace` scoped to the EU jurisdiction, so every object addressed through it by name
-/// is created and kept in the EU.
-pub fn eu_namespace(namespace: &ObjectNamespace) -> Result<ObjectNamespace> {
-    let jurisdiction = method(namespace.as_ref(), "jurisdiction")?;
-    jurisdiction
-        .call1(namespace.as_ref(), &JsValue::from_str(EU_JURISDICTION))?
-        .dyn_into::<ObjectNamespace>()
-        .map_err(|_| Error::RustError("jurisdiction() did not return a namespace".into()))
+/// Where the Durable Objects of a namespace are placed.
+#[derive(Clone, Copy)]
+pub enum Placement {
+    /// Every object addressed by name is created and kept in the EU.
+    Eu,
+    /// The namespace as bound, for local workerd, which rejects jurisdictions.
+    LocalUnscoped,
+}
+
+/// Returns `namespace` with `placement` applied.
+///
+/// Both placements go through the same conversion back to an [`ObjectNamespace`], so local runs
+/// exercise it too; only the object `jurisdiction()` returns is never seen locally. The conversion
+/// checks the constructor name, as the crate does for bindings: `dyn_into` would test
+/// `instanceof DurableObjectNamespace`, and the runtime has no such global.
+pub fn placed_namespace(
+    namespace: &ObjectNamespace,
+    placement: Placement,
+) -> Result<ObjectNamespace> {
+    let placed = match placement {
+        Placement::Eu => method(namespace.as_ref(), "jurisdiction")?
+            .call1(namespace.as_ref(), &JsValue::from_str(EU_JURISDICTION))?,
+        Placement::LocalUnscoped => namespace.as_ref().clone(),
+    };
+    <ObjectNamespace as EnvBinding>::get(placed)
 }
 
 /// Runs `body` inside `ctx.storage.transactionSync`, so all SQL statements it executes commit

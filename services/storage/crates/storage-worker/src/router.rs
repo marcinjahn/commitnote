@@ -8,7 +8,7 @@ use crate::http::{
     self, AUTHORIZATION_HEADER, CONTENT_TYPE_HEADER, Failure, JSON_CONTENT_TYPE, error_response,
     json,
 };
-use crate::runtime_interop::eu_namespace;
+use crate::runtime_interop::{Placement, placed_namespace};
 use crate::share::{CREATE_PATH, parse_create_request};
 
 const NOTES_REPOS_PREFIX: &str = "/v1/notes-repos/";
@@ -204,12 +204,12 @@ fn object_request(
 }
 
 fn durable_object_namespace(env: &Env, binding: &str) -> worker::Result<ObjectNamespace> {
-    let namespace = env.durable_object(binding)?;
-    if local_unscoped_durable_objects(env) {
-        Ok(namespace)
+    let placement = if local_unscoped_durable_objects(env) {
+        Placement::LocalUnscoped
     } else {
-        eu_namespace(&namespace)
-    }
+        Placement::Eu
+    };
+    placed_namespace(&env.durable_object(binding)?, placement)
 }
 
 fn local_unscoped_durable_objects(env: &Env) -> bool {
