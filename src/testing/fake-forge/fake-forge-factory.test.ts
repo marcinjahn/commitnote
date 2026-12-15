@@ -4,12 +4,15 @@ import { sharedMemoizedArgon2id } from "../../crypto/testing/shared-argon2id";
 import { sampleNotesRepoKeyring } from "../sample-notes-repo/sample-notes-repo-keyring";
 import { encryptPath } from "../../crypto/name-cipher";
 import { decryptNote } from "../../crypto/note-cipher";
-import { REPO_CONFIG_PATH } from "../../format/v1";
+import { REPO_CONFIG_PATH, SAVE_SUBJECT } from "../../format/v1";
+import { providerFor, storageProviders } from "../../forge/registry";
+import { SHARE_FILE } from "../../forge/share-files";
 import {
   createFakeForge,
   FAKE_FORGE_INVALID_TOKEN,
   FAKE_FORGE_NO_REPOSITORIES_TOKEN,
 } from "./fake-forge-factory";
+import { FAKE_NATIVE_SAMPLE_NOTES_REPO_ID } from "./fake-native-storage";
 
 const TOKEN = "some-access-token";
 
@@ -475,5 +478,74 @@ describe("createFakeForge registry", () => {
       accessToken: TOKEN,
     });
     expect((await adapter.inspect()).kind).toBe("populated");
+  });
+});
+
+describe("createFakeForge with native storage", () => {
+  it("offers Native storage next to the fake forges", async () => {
+    const { registry } = await createFakeForge({ nativeStorage: true });
+
+    expect(
+      storageProviders(registry)
+        .map((provider) => provider.name)
+        .sort(),
+    ).toEqual(["Fakelab", "GitHub", "Native storage"]);
+  });
+
+  it("offers no Native storage by default", async () => {
+    const { registry } = await createFakeForge();
+
+    expect(registry.native).toBeUndefined();
+    expect("native" in registry).toBe(false);
+  });
+
+  it("points the controls at native notes repos by notes repo ID", async () => {
+    const { registry, controls } = await createFakeForge({
+      nativeStorage: true,
+      argon2id: sharedMemoizedArgon2id,
+    });
+    const native = providerFor(registry, "native");
+    if (native === undefined) throw new Error("expected Native storage");
+    const adapter = native.createAdapter(
+      { provider: "native", notesRepoId: FAKE_NATIVE_SAMPLE_NOTES_REPO_ID },
+      { accessToken: TOKEN },
+    );
+
+    controls.failNext(FAKE_NATIVE_SAMPLE_NOTES_REPO_ID, "commit", "StorageFull");
+    const head = await adapter.getHead();
+    await expect(
+      adapter.commit({ parent: head, changes: [], message: "test" }),
+    ).rejects.toMatchObject({ kind: "StorageFull" });
+
+    await controls.editNote(
+      FAKE_NATIVE_SAMPLE_NOTES_REPO_ID,
+      ["Welcome"],
+      "# Changed\n",
+    );
+    expect(await adapter.getHead()).not.toBe(head);
+    expect(controls.commitMessages(FAKE_NATIVE_SAMPLE_NOTES_REPO_ID)[0]).toBe(
+      SAVE_SUBJECT,
+    );
+  });
+
+  it("files shares of a notes repo as Native storage shares", async () => {
+    const { registry, shareStore } = await createFakeForge({
+      nativeStorage: true,
+      argon2id: sharedMemoizedArgon2id,
+    });
+    const native = providerFor(registry, "native");
+    if (native === undefined) throw new Error("expected Native storage");
+    const adapter = native.createAdapter(
+      { provider: "native", notesRepoId: FAKE_NATIVE_SAMPLE_NOTES_REPO_ID },
+      { accessToken: TOKEN },
+    );
+
+    const locator = await adapter.shareHost.create({
+      envelope: "envelope",
+      images: [],
+    });
+
+    expect(locator.provider).toBe("native");
+    expect(shareStore.read(locator)?.[SHARE_FILE]).toBe("envelope");
   });
 });

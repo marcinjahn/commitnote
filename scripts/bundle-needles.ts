@@ -8,6 +8,7 @@ import {
   FAKE_FORGE_ARGON2_BINDING,
   FAKE_FORGE_OPTIONS_KEY,
 } from "../src/testing/fake-forge/fake-forge-options";
+import { FAKE_NATIVE_SAMPLE_NOTES_REPO_ID } from "../src/testing/fake-forge/fake-native-storage";
 import { FAKE_FORGE_SESSION_PARAM } from "../src/testing/fake-forge/remembered-session";
 import { LARGE_TREE_REPO_KEY } from "../src/testing/sample-notes-repo/large-tree-source";
 import { SAMPLE_NOTES_REPO_PASSPHRASE } from "../src/testing/sample-notes-repo/sample-source";
@@ -22,6 +23,7 @@ export const PROD_LEAK_NEEDLES: readonly string[] = [
   FAKE_FORGE_SESSION_PARAM,
   FAKE_SHARE_STORE_KEY,
   LARGE_TREE_REPO_KEY,
+  FAKE_NATIVE_SAMPLE_NOTES_REPO_ID,
   new URL(FAKE_ANALYTICS_ENDPOINT).hostname,
 ];
 

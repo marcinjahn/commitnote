@@ -183,7 +183,8 @@ In test mode (`just dev-fake`) any token works; `invalid-token` is rejected and
 `https://github.com/sample/notes` with the passphrase `sample notes repo passphrase`. Other fixtures
 cover an empty repo (`sample/empty`), read-only and refused repos, a big tree (`sample/large-tree`)
 and a GitLab stand-in (`https://fakelab.test/team/notes`); the full list is in
-`src/testing/fake-forge/fake-forge-factory.ts`.
+`src/testing/fake-forge/fake-forge-factory.ts`. Native storage is offered too: log in with the notes
+repo ID `7k3m-9q2x-5b8d-4f6h-1j0n-3p5r-7t9v` and the same passphrase.
 
 Some things that will bite you otherwise:
 

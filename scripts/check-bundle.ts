@@ -18,6 +18,7 @@ import {
   PROD_LEAK_NEEDLES,
 } from "./bundle-needles";
 import { buildCsp, inlineScriptHashes, type CspTarget } from "./csp";
+import { FAKE_NATIVE_SAMPLE_NOTES_REPO_ID } from "../src/testing/fake-forge/fake-native-storage";
 import { LARGE_TREE_REPO_KEY } from "../src/testing/sample-notes-repo/large-tree-source";
 
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -361,6 +362,7 @@ async function main(): Promise<void> {
     FAKE_FORGE_BANNER,
     FAKE_FORGE_CONTROLS_KEY,
     LARGE_TREE_REPO_KEY,
+    FAKE_NATIVE_SAMPLE_NOTES_REPO_ID,
     new URL(FAKE_ANALYTICS_ENDPOINT).hostname,
   ]);
   if (!fakeHits.some((hit) => hit.needle === new URL(FAKE_ANALYTICS_ENDPOINT).hostname)) {
@@ -390,6 +392,14 @@ async function main(): Promise<void> {
   if (!fakeHits.some((hit) => hit.needle === LARGE_TREE_REPO_KEY)) {
     console.error(
       `dist-fake/ does not contain the large tree fixture key ("${LARGE_TREE_REPO_KEY}"); the check cannot prove it can detect a leak`,
+    );
+    process.exitCode = 1;
+    return;
+  }
+
+  if (!fakeHits.some((hit) => hit.needle === FAKE_NATIVE_SAMPLE_NOTES_REPO_ID)) {
+    console.error(
+      `dist-fake/ does not contain the fake native notes repo ID ("${FAKE_NATIVE_SAMPLE_NOTES_REPO_ID}"); the check cannot prove it can detect a leak`,
     );
     process.exitCode = 1;
     return;

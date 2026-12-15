@@ -97,3 +97,18 @@ describe("readFakeForgeOptions argon2Results", () => {
     ).toBe(NO_LATENCY);
   });
 });
+
+describe("readFakeForgeOptions nativeStorage", () => {
+  it.each([undefined, null, "none", {}, { nativeStorage: true }, { nativeStorage: "no" }, { nativeStorage: 0 }])(
+    "is on when the source is %j",
+    (source) => {
+      expect(readFakeForgeOptions(source).nativeStorage).toBe(true);
+    },
+  );
+
+  it("is off only when the field is exactly false", () => {
+    expect(readFakeForgeOptions({ nativeStorage: false }).nativeStorage).toBe(
+      false,
+    );
+  });
+});

@@ -71,7 +71,9 @@ async function mountViewer(target: HTMLElement): Promise<void> {
         seed: options.argon2Results,
       });
     }
-    readers = createFakeShareReaders(createFakeShareStore(localStorage));
+    readers = createFakeShareReaders(createFakeShareStore(localStorage), {
+      nativeStorage: options.nativeStorage,
+    });
     testModeBanner = FAKE_FORGE_BANNER;
   } else {
     readers = createShareReaders({ storageServiceUrl: __STORAGE_SERVICE_URL__ });
@@ -156,6 +158,7 @@ if (isShareHash(location.hash)) {
       latency: options.latency,
       argon2id,
       shareStorage: localStorage,
+      nativeStorage: options.nativeStorage,
     });
     registry = fakeForge.registry;
     testModeBanner = fake.FAKE_FORGE_BANNER;

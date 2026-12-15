@@ -63,6 +63,7 @@ import {
 } from "../sample-notes-repo/seed-sample-notes-repo";
 import { delay, type ForgeLatency, withLatency } from "./forge-latency";
 import { createForgeHolds, type HoldableOperation } from "./forge-hold";
+import { createFakeNativeStorage } from "./fake-native-storage";
 import { createLazyForgeAdapter } from "./lazy-forge-adapter";
 
 export const FAKE_FORGE_BANNER = "Test mode: fake forge, no network";
@@ -242,6 +243,8 @@ export async function createFakeForge(options?: {
   readonly argon2id?: Argon2idFunction;
   readonly latency?: ForgeLatency;
   readonly shareStorage?: Pick<Storage, "getItem" | "setItem">;
+  /** Adds the fake Native storage provider and its notes repos. */
+  readonly nativeStorage?: boolean;
 }): Promise<{
   factory: StorageAdapterFactory;
   registry: StorageProviderRegistry;
@@ -305,7 +308,10 @@ export async function createFakeForge(options?: {
 
   function fixtureAdapter(repoKey: string): FakeForgeAdapter {
     const key = repoKey.toLowerCase();
-    const adapter = fixtures.get(key) ?? secondFixtures.get(key);
+    const adapter =
+      fixtures.get(key) ??
+      secondFixtures.get(key) ??
+      nativeStorage?.notesRepos.get(key);
     if (!(adapter instanceof FakeForgeAdapter)) {
       throw new Error(`No fake forge fixture named '${repoKey}'`);
     }
@@ -523,6 +529,14 @@ export async function createFakeForge(options?: {
 
   const secondFactory = fixtureFactory(secondFixtures, gitlabSlot.capabilities);
 
+  const nativeStorage = options?.nativeStorage
+    ? await createFakeNativeStorage({
+        shares: { store: shareStore, provider: "native" },
+        latency,
+        wrap: slowed,
+      })
+    : null;
+
   const registry: StorageProviderRegistry = {
     github: fakeProvider({
       base: createGitHubProvider(),
@@ -553,6 +567,7 @@ export async function createFakeForge(options?: {
       urlPrefix: SECOND_FAKE_FORGE_URL_PREFIX,
       createAdapter: secondFactory,
     }),
+    ...(nativeStorage === null ? {} : { native: nativeStorage.provider }),
   };
 
   return { factory, registry, controls, shareStore };

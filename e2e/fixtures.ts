@@ -16,6 +16,7 @@ export const test = base.extend<
   {
     forgeLatency: ForgeLatencyOption;
     argon2Cache: boolean;
+    nativeStorage: boolean;
     analyticsRequests: Request[];
     prepareContext: (context: BrowserContext) => Promise<void>;
     openSecondDevice: (
@@ -26,6 +27,7 @@ export const test = base.extend<
 >({
   forgeLatency: ["none", { option: true }],
   argon2Cache: [true, { option: true }],
+  nativeStorage: [false, { option: true }],
   argon2Results: [
     async ({}, use) => {
       await use(new Map());
@@ -42,7 +44,7 @@ export const test = base.extend<
     await use(requests);
   },
   prepareContext: async (
-    { forgeLatency, argon2Cache, argon2Results },
+    { forgeLatency, argon2Cache, nativeStorage, argon2Results },
     use,
   ) => {
     await use(async (context) => {
@@ -66,8 +68,12 @@ export const test = base.extend<
           };
         },
         argon2Cache
-          ? { latency: forgeLatency, argon2Results: [...argon2Results] }
-          : { latency: forgeLatency },
+          ? {
+              latency: forgeLatency,
+              nativeStorage,
+              argon2Results: [...argon2Results],
+            }
+          : { latency: forgeLatency, nativeStorage },
       );
     });
   },

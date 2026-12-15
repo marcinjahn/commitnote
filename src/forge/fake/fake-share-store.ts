@@ -1,3 +1,6 @@
+import { toBase64Url } from "../../crypto/base64";
+import { secureRandom } from "../../crypto/random";
+import { StorageError } from "../errors";
 import { SHARE_FILE, isShareImageFileName } from "../share-files";
 import { ShareReadError } from "../share-host";
 import type {
@@ -7,23 +10,24 @@ import type {
   ShareReader,
   ShareReaders,
 } from "../share-host";
-import type { BuildConfiguredProviderId, ProviderId } from "../provider-id";
+import type { ProviderId } from "../provider-id";
 
 export const FAKE_SHARE_STORE_KEY = "__commitNoteFakeShares";
 
-/** Native storage has no fake share host; fake shares live on the forges only. */
-export type FakeShareProviderId = Exclude<ProviderId, BuildConfiguredProviderId>;
-
-export const DEFAULT_SHARE_PROVIDER: FakeShareProviderId = "github";
+export const DEFAULT_SHARE_PROVIDER: ProviderId = "github";
 
 const FIRST_SNIPPET_ID = 1000;
+const NATIVE_SHARE_ID_LENGTH = 64;
+const NATIVE_WRITE_SECRET_BYTES = 32;
 
 export interface FakeShareStore {
   create(
-    provider: FakeShareProviderId,
+    provider: ProviderId,
     files: Readonly<Record<string, string>>,
   ): ShareLocator;
+  /** Throws an `Unauthorized` StorageError for a native locator without a write secret. */
   update(locator: ShareLocator, files: Readonly<Record<string, string>>): boolean;
+  /** Throws an `Unauthorized` StorageError for a native locator without a write secret. */
   delete(locator: ShareLocator): boolean;
   read(locator: ShareLocator): Readonly<Record<string, string>> | null;
 }
@@ -54,7 +58,7 @@ interface FakeShareProvider<P extends ProviderId> {
 }
 
 const FAKE_SHARE_PROVIDERS: {
-  readonly [P in FakeShareProviderId]: FakeShareProvider<P>;
+  readonly [P in ProviderId]: FakeShareProvider<P>;
 } = {
   github: {
     keyOf: (locator) => `gh:${locator.gistId}`,
@@ -68,19 +72,25 @@ const FAKE_SHARE_PROVIDERS: {
       return { provider: "gitlab", snippetId };
     },
   },
+  native: {
+    keyOf: (locator) => `cn:${locator.shareId}`,
+    create: () => ({
+      provider: "native",
+      shareId: randomHex(NATIVE_SHARE_ID_LENGTH),
+      writeSecret: toBase64Url(secureRandom(NATIVE_WRITE_SECRET_BYTES)),
+    }),
+  },
 };
 
-function shareKey(locator: ShareLocator): string | null {
-  switch (locator.provider) {
-    case "github":
-    case "gitlab":
-      return fakeShareKey(locator);
-    case "native":
-      return null;
+function writableShareKey(locator: ShareLocator): string {
+  // A locator parsed from a share link carries no write secret.
+  if (locator.provider === "native" && locator.writeSecret === null) {
+    throw new StorageError("Unauthorized");
   }
+  return fakeShareKey(locator);
 }
 
-function fakeShareKey<P extends FakeShareProviderId>(
+function fakeShareKey<P extends ProviderId>(
   locator: ShareLocatorOf<P>,
 ): string {
   const provider: FakeShareProvider<P> = FAKE_SHARE_PROVIDERS[locator.provider];
@@ -118,8 +128,8 @@ export function createFakeShareStore(
     },
     update(locator, files) {
       const state = load();
-      const key = shareKey(locator);
-      if (key === null || !(key in state.shares)) {
+      const key = writableShareKey(locator);
+      if (!(key in state.shares)) {
         return false;
       }
       state.shares[key] = { ...files };
@@ -128,8 +138,8 @@ export function createFakeShareStore(
     },
     delete(locator) {
       const state = load();
-      const key = shareKey(locator);
-      if (key === null || !(key in state.shares)) {
+      const key = writableShareKey(locator);
+      if (!(key in state.shares)) {
         return false;
       }
       delete state.shares[key];
@@ -137,13 +147,15 @@ export function createFakeShareStore(
       return true;
     },
     read(locator) {
-      const key = shareKey(locator);
-      return key === null ? null : (load().shares[key] ?? null);
+      return load().shares[fakeShareKey(locator)] ?? null;
     },
   };
 }
 
-export function createFakeShareReaders(store: FakeShareStore): ShareReaders {
+export function createFakeShareReaders(
+  store: FakeShareStore,
+  options: { readonly nativeStorage?: boolean } = {},
+): ShareReaders {
   const reader: ShareReader = {
     read(locator): Promise<HostedShare> {
       const envelope = store.read(locator)?.[SHARE_FILE];
@@ -163,5 +175,9 @@ export function createFakeShareReaders(store: FakeShareStore): ShareReaders {
       });
     },
   };
-  return { github: reader, gitlab: reader };
+  return {
+    github: reader,
+    gitlab: reader,
+    ...(options.nativeStorage === true ? { native: reader } : {}),
+  };
 }

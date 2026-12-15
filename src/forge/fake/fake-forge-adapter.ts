@@ -18,6 +18,7 @@ import type {
 } from "../storage-adapter";
 import { shareContentFiles } from "../share-files";
 import type { ShareHost } from "../share-host";
+import type { ProviderId } from "../provider-id";
 import type {
   AdapterCapabilities,
   ProviderCapabilities,
@@ -26,7 +27,6 @@ import { fakeForgeCapabilities } from "./fake-forge-capabilities";
 import {
   createFakeShareStore,
   DEFAULT_SHARE_PROVIDER,
-  type FakeShareProviderId,
   type FakeShareStore,
 } from "./fake-share-store";
 import {
@@ -42,7 +42,7 @@ import {
 
 export interface FakeForgeAdapterShares {
   readonly store: FakeShareStore;
-  readonly provider: FakeShareProviderId;
+  readonly provider: ProviderId;
 }
 
 export type FailableOperation =
@@ -65,8 +65,8 @@ export type FailableOperation =
 function persistShare<T>(write: () => T): T {
   try {
     return write();
-  } catch {
-    throw new StorageError("Server");
+  } catch (error) {
+    throw error instanceof StorageError ? error : new StorageError("Server");
   }
 }
 
@@ -139,7 +139,9 @@ export class FakeForgeAdapter implements StorageAdapter {
         supported: true,
         createBlob: (bytes) => this.createBlob(bytes),
       },
-      observedRateLimit: { supported: true, current: () => null },
+      observedRateLimit: declared.observedRateLimit
+        ? { supported: true, current: () => null }
+        : { supported: false },
       sharing: declared.sharing,
       repositoryLink: declared.repositoryLink,
     };

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SHARE_FILE, shareImageFileName } from "../share-files";
 import { ShareReadError } from "../share-host";
+import { NATIVE_SHARE_ID_PATTERN } from "../native/share-id";
 import {
   FAKE_SHARE_STORE_KEY,
   createFakeShareReaders,
@@ -44,6 +45,54 @@ describe("fake share store", () => {
     expect(store.create("gitlab", { [SHARE_FILE]: "b" })).toEqual({
       provider: "gitlab",
       snippetId: "1001",
+    });
+  });
+
+  describe("native shares", () => {
+    function createNative(store = createFakeShareStore()) {
+      const locator = store.create("native", { [SHARE_FILE]: "envelope" });
+      if (locator.provider !== "native") throw new Error("expected native");
+      return { store, locator };
+    }
+
+    it("creates locators with a share id and a write secret", () => {
+      const { locator } = createNative();
+      expect(locator.shareId).toMatch(NATIVE_SHARE_ID_PATTERN);
+      expect(locator.writeSecret).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      expect(createNative().locator.shareId).not.toBe(locator.shareId);
+    });
+
+    it("updates, reads and deletes with the write secret", () => {
+      const { store, locator } = createNative();
+      expect(store.update(locator, { [SHARE_FILE]: "after" })).toBe(true);
+      expect(store.read(locator)).toEqual({ [SHARE_FILE]: "after" });
+      expect(store.delete(locator)).toBe(true);
+      expect(store.read(locator)).toBeNull();
+      expect(store.update(locator, { [SHARE_FILE]: "x" })).toBe(false);
+    });
+
+    it("reads with a locator parsed from a link, without a write secret", () => {
+      const { store, locator } = createNative();
+      const parsed = { ...locator, writeSecret: null };
+      expect(store.read(parsed)).toEqual({ [SHARE_FILE]: "envelope" });
+    });
+
+    it("rejects update and delete without a write secret as unauthorized", () => {
+      const { store, locator } = createNative();
+      const parsed = { ...locator, writeSecret: null };
+      expect(() => store.update(parsed, { [SHARE_FILE]: "x" })).toThrow(
+        expect.objectContaining({ kind: "Unauthorized" }),
+      );
+      expect(() => store.delete(parsed)).toThrow(
+        expect.objectContaining({ kind: "Unauthorized" }),
+      );
+      expect(store.read(locator)).toEqual({ [SHARE_FILE]: "envelope" });
+    });
+
+    it("keeps native shares apart from forge shares", () => {
+      const { store, locator } = createNative();
+      store.create("github", { [SHARE_FILE]: "gist" });
+      expect(store.read(locator)).toEqual({ [SHARE_FILE]: "envelope" });
     });
   });
 
@@ -94,6 +143,15 @@ describe("fake share store", () => {
     await expect(readers.github.read(locator)).rejects.toMatchObject({
       kind: "notFound",
     });
+  });
+
+  it("offers a native reader only for Native storage builds", async () => {
+    const store = createFakeShareStore();
+    const locator = store.create("native", { [SHARE_FILE]: "hello" });
+
+    expect(createFakeShareReaders(store).native).toBeUndefined();
+    const reader = createFakeShareReaders(store, { nativeStorage: true }).native;
+    expect((await reader?.read(locator))?.envelope).toBe("hello");
   });
 
   it("reads image files lazily and rejects other files as damaged", async () => {
