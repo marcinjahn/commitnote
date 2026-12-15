@@ -86,6 +86,7 @@ jobs:
           file: apps/linux/cpak/Containerfile
           platforms: linux/amd64
           tags: ${{ steps.target.outputs.tags }}
+          build-args: VITE_STORAGE_SERVICE_URL=${{ vars.STORAGE_SERVICE_URL }}
           push: true
           # Attestations turn the image into an index. Every build has them, so that a release
           # is pulled and signed the same way as the builds that came before it.

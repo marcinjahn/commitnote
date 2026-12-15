@@ -48,6 +48,11 @@ jobs:
         if: inputs.testing
         run: apps/linux/flatpak/testing-manifest.py
 
+      - name: Configure the storage service URL
+        env:
+          STORAGE_SERVICE_URL: ${{ vars.STORAGE_SERVICE_URL }}
+        run: apps/linux/flatpak/service-url-manifest.py "$MANIFEST"
+
       - name: Build
         uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:

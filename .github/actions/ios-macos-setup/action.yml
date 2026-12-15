@@ -1,6 +1,12 @@
 name: iOS macOS setup
 description: Node, just, native core build, Xcode selection and project generation for the macOS jobs that build.
 
+inputs:
+  storage-service-url:
+    description: Service URL that the native core bundle is built with; empty builds without Native storage.
+    required: false
+    default: ""
+
 runs:
   using: composite
   steps:
@@ -16,6 +22,8 @@ runs:
 
     - run: just build-native-core
       shell: bash
+      env:
+        VITE_STORAGE_SERVICE_URL: ${{ inputs.storage-service-url }}
 
     - uses: ./.github/actions/ios-select-xcode
 

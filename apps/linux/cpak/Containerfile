@@ -9,6 +9,7 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+ARG VITE_STORAGE_SERVICE_URL=""
 RUN node_modules/.bin/vite build --mode native-core
 
 
