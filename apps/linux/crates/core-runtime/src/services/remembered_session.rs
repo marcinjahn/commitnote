@@ -73,6 +73,8 @@ struct KeysOut<'a> {
     name_key: &'a str,
     name_iv_key: &'a str,
     key_check_key: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    auth_key: Option<&'a str>,
 }
 
 #[derive(Deserialize, Zeroize, ZeroizeOnDrop)]
@@ -100,6 +102,8 @@ struct KeysIn {
     name_key: String,
     name_iv_key: String,
     key_check_key: String,
+    #[serde(default)]
+    auth_key: Option<String>,
 }
 
 fn encode_record(record: &RememberedSessionRecord) -> Option<Zeroizing<Vec<u8>>> {
@@ -108,6 +112,7 @@ fn encode_record(record: &RememberedSessionRecord) -> Option<Zeroizing<Vec<u8>>>
     let name_key = encode(&record.name_key);
     let name_iv_key = encode(&record.name_iv_key);
     let key_check_key = encode(&record.key_check_key);
+    let auth_key = record.auth_key.as_deref().map(|key| encode(key));
     let out = SessionOut {
         repo_url: &record.repo_url,
         coordinates: CoordinatesOut {
@@ -121,6 +126,7 @@ fn encode_record(record: &RememberedSessionRecord) -> Option<Zeroizing<Vec<u8>>>
             name_key: &name_key,
             name_iv_key: &name_iv_key,
             key_check_key: &key_check_key,
+            auth_key: auth_key.as_deref().map(String::as_str),
         },
     };
     let capacity = 512
@@ -140,6 +146,10 @@ fn decode_record(bytes: &[u8]) -> Option<RememberedSessionRecord> {
     let name_key = decode(&stored.keys.name_key)?;
     let name_iv_key = decode(&stored.keys.name_iv_key)?;
     let key_check_key = decode(&stored.keys.key_check_key)?;
+    let auth_key = match &stored.keys.auth_key {
+        Some(text) => Some(decode(text)?),
+        None => None,
+    };
     Some(RememberedSessionRecord {
         repo_url: std::mem::take(&mut stored.repo_url),
         coordinates: RepoCoordinates {
@@ -152,6 +162,7 @@ fn decode_record(bytes: &[u8]) -> Option<RememberedSessionRecord> {
         name_key,
         name_iv_key,
         key_check_key,
+        auth_key,
     })
 }
 

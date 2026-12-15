@@ -102,6 +102,7 @@ fn record(token: &str) -> RememberedSessionRecord {
         name_key: Zeroizing::new(vec![2; 32]),
         name_iv_key: Zeroizing::new(vec![3; 32]),
         key_check_key: Zeroizing::new(vec![4; 32]),
+        auth_key: None,
     }
 }
 
@@ -113,6 +114,7 @@ fn assert_same(actual: &RememberedSessionRecord, expected: &RememberedSessionRec
     assert_eq!(*actual.name_key, *expected.name_key);
     assert_eq!(*actual.name_iv_key, *expected.name_iv_key);
     assert_eq!(*actual.key_check_key, *expected.key_check_key);
+    assert_eq!(actual.auth_key, expected.auth_key);
 }
 
 #[test]

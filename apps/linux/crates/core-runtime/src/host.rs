@@ -475,15 +475,27 @@ fn save_remembered_session(host: &Rc<Host>, arguments: &[jsc::Value]) -> HostRes
         text(&keys, "nameIvKey")?,
         text(&keys, "keyCheckKey")?,
     ];
-    let [content_key, name_key, name_iv_key, key_check_key] = {
+    let auth_key_property = js::property(&keys, "authKey");
+    let auth_key_handle = if js::is_absent(auth_key_property.as_ref()) {
+        None
+    } else {
+        Some(js::string_arg(auth_key_property.as_ref())?)
+    };
+    let ([content_key, name_key, name_iv_key, key_check_key], auth_key) = {
         let store = host.keys.borrow();
         let [a, b, c, d] = &handles;
-        [
-            store.export_raw(a)?,
-            store.export_raw(b)?,
-            store.export_raw(c)?,
-            store.export_raw(d)?,
-        ]
+        (
+            [
+                store.export_raw(a)?,
+                store.export_raw(b)?,
+                store.export_raw(c)?,
+                store.export_raw(d)?,
+            ],
+            auth_key_handle
+                .as_deref()
+                .map(|handle| store.export_raw(handle))
+                .transpose()?,
+        )
     };
     let record = RememberedSessionRecord {
         repo_url,
@@ -497,6 +509,7 @@ fn save_remembered_session(host: &Rc<Host>, arguments: &[jsc::Value]) -> HostRes
         name_key,
         name_iv_key,
         key_check_key,
+        auth_key,
     };
     let store = host.remembered_session.clone();
     host.storage(
@@ -524,7 +537,22 @@ fn load_remembered_session(host: &Rc<Host>, _arguments: &[jsc::Value]) -> HostRe
                     keys.import(&record.key_check_key, KeyAlgorithm::HmacSha256)?,
                 ]
             };
+            let auth_key = record
+                .auth_key
+                .as_ref()
+                .map(|key| host.keys.borrow_mut().import(key, KeyAlgorithm::HmacSha256))
+                .transpose()?;
             let [content_key, name_key, name_iv_key, key_check_key] = handles;
+            let mut key_properties = vec![
+                ("contentKey", host.string(&content_key)),
+                ("nameKey", host.string(&name_key)),
+                ("nameIvKey", host.string(&name_iv_key)),
+                ("keyCheckKey", host.string(&key_check_key)),
+            ];
+            if let Some(auth_key) = &auth_key {
+                key_properties.push(("authKey", host.string(auth_key)));
+            }
+            let keys = js::object(&host.context, &key_properties);
             Ok(js::object(
                 &host.context,
                 &[
@@ -544,18 +572,7 @@ fn load_remembered_session(host: &Rc<Host>, _arguments: &[jsc::Value]) -> HostRe
                         ),
                     ),
                     ("accessToken", host.string(record.access_token.expose())),
-                    (
-                        "keys",
-                        js::object(
-                            &host.context,
-                            &[
-                                ("contentKey", host.string(&content_key)),
-                                ("nameKey", host.string(&name_key)),
-                                ("nameIvKey", host.string(&name_iv_key)),
-                                ("keyCheckKey", host.string(&key_check_key)),
-                            ],
-                        ),
-                    ),
+                    ("keys", keys),
                 ],
             ))
         },

@@ -44,6 +44,14 @@ fn record(token: &str) -> RememberedSessionRecord {
         name_key: Zeroizing::new(vec![2; 32]),
         name_iv_key: Zeroizing::new(vec![3; 32]),
         key_check_key: Zeroizing::new(vec![4; 32]),
+        auth_key: None,
+    }
+}
+
+fn record_with_auth_key(token: &str) -> RememberedSessionRecord {
+    RememberedSessionRecord {
+        auth_key: Some(Zeroizing::new(vec![5; 32])),
+        ..record(token)
     }
 }
 
@@ -55,6 +63,7 @@ fn assert_same(actual: &RememberedSessionRecord, expected: &RememberedSessionRec
     assert_eq!(*actual.name_key, *expected.name_key);
     assert_eq!(*actual.name_iv_key, *expected.name_iv_key);
     assert_eq!(*actual.key_check_key, *expected.key_check_key);
+    assert_eq!(actual.auth_key, expected.auth_key);
 }
 
 fn open_keyring_store(app_id: &str) -> Arc<HostRememberedSession> {
@@ -132,6 +141,84 @@ fn item_holds_the_documented_secret_and_attributes() {
             },
         })
     );
+
+    block_on(store.clear()).unwrap();
+}
+
+#[test]
+fn item_holds_the_auth_key_next_to_the_other_keys() {
+    let id = app_id("item-auth-key");
+    let store = open_keyring_store(&id);
+    block_on(store.save(record_with_auth_key("token"))).unwrap();
+
+    let items = block_on(stored_items(&id));
+    assert_eq!(items.len(), 1);
+    let secret = block_on(items[0].secret()).unwrap();
+    let json: serde_json::Value = serde_json::from_slice(secret.as_bytes()).unwrap();
+    let key = |byte: u8| STANDARD.encode([byte; 32]);
+    assert_eq!(
+        json["keys"],
+        json!({
+            "contentKey": key(1),
+            "nameKey": key(2),
+            "nameIvKey": key(3),
+            "keyCheckKey": key(4),
+            "authKey": key(5),
+        })
+    );
+
+    block_on(store.clear()).unwrap();
+}
+
+#[test]
+fn a_session_with_an_auth_key_round_trips_it() {
+    let id = app_id("auth-key-round-trip");
+    let store = open_keyring_store(&id);
+    let saved = record_with_auth_key("token");
+    block_on(store.save(saved.clone())).unwrap();
+
+    let loaded = block_on(store.load()).unwrap().unwrap();
+    assert_same(&loaded, &saved);
+    assert_eq!(
+        loaded.auth_key.as_deref().map(Vec::as_slice),
+        Some(&[5u8; 32][..])
+    );
+
+    block_on(store.clear()).unwrap();
+}
+
+#[test]
+fn secret_stored_without_an_auth_key_still_resumes_without_one() {
+    let id = app_id("no-auth-key");
+    let key = |byte: u8| STANDARD.encode([byte; 32]);
+    let stored = json!({
+        "repoUrl": "https://github.com/test/notes",
+        "coordinates": {"provider": "github", "owner": "test", "repo": "notes"},
+        "accessToken": "token",
+        "keys": {
+            "contentKey": key(1),
+            "nameKey": key(2),
+            "nameIvKey": key(3),
+            "keyCheckKey": key(4),
+        },
+    });
+    block_on(async {
+        let keyring = oo7::Keyring::new().await.expect("keyring");
+        keyring
+            .create_item(
+                ITEM_LABEL,
+                &[("application", id.as_str()), ("kind", "remembered-session")],
+                oo7::Secret::text(stored.to_string()),
+                true,
+            )
+            .await
+            .expect("store the secret");
+    });
+
+    let store = open_keyring_store(&id);
+    let loaded = block_on(store.load()).unwrap().unwrap();
+    assert_same(&loaded, &record("token"));
+    assert!(loaded.auth_key.is_none());
 
     block_on(store.clear()).unwrap();
 }

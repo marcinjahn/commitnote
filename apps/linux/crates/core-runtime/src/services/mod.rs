@@ -96,6 +96,7 @@ pub struct RememberedSessionRecord {
     pub name_key: Zeroizing<Vec<u8>>,
     pub name_iv_key: Zeroizing<Vec<u8>>,
     pub key_check_key: Zeroizing<Vec<u8>>,
+    pub auth_key: Option<Zeroizing<Vec<u8>>>,
 }
 
 pub trait RememberedSessionStore: Send + Sync {

@@ -47,6 +47,8 @@ error_kinds! {
     TreeTruncated => "treeTruncated",
     Undecryptable => "undecryptable",
     KeyChanged => "keyChanged",
+    StorageFull => "storageFull",
+    ServiceLimitReached => "serviceLimitReached",
     UnknownCommand => "unknownCommand",
     InvalidParams => "invalidParams",
     NotReady => "notReady",
@@ -111,7 +113,7 @@ mod tests {
             let json = serde_json::to_string(&kind).unwrap();
             assert_eq!(serde_json::from_str::<CoreErrorKind>(&json).unwrap(), kind);
         }
-        assert_eq!(KNOWN_ERROR_KINDS.len(), 21);
+        assert_eq!(KNOWN_ERROR_KINDS.len(), 23);
     }
 
     #[test]

@@ -110,7 +110,7 @@ impl TokenPage {
         imp.app_icon
             .set_icon_name(Some(&format!("{}-symbolic", config::APP_ID)));
 
-        let providers = model.providers();
+        let providers = model.access_token_providers();
         for provider in &providers {
             let toggle = adw::Toggle::builder()
                 .name(provider_id(provider.id))
@@ -220,24 +220,25 @@ impl TokenPage {
     fn show_provider_details(&self) {
         let imp = self.imp();
         let provider = self.selected_provider();
-        imp.token_link.set_visible(provider.is_some());
-        imp.repository_note.set_visible(provider.is_some());
-        let Some(provider) = provider else {
+        let login = provider.as_ref().and_then(ProviderView::access_token_login);
+        imp.token_link.set_visible(login.is_some());
+        imp.repository_note.set_visible(login.is_some());
+        let (Some(provider), Some(login)) = (&provider, login) else {
             imp.token_group.set_description(None);
             return;
         };
         imp.token_group
-            .set_description(Some(&glib::markup_escape_text(&provider.access_token_hint)));
+            .set_description(Some(&glib::markup_escape_text(login.access_token_hint)));
         let link_text = token_link_text(&provider.name);
         imp.token_link.set_markup(&linked_markup(
             &link_text,
             &link_text,
-            &provider.access_token_creation_url,
+            login.access_token_creation_url,
         ));
         imp.repository_note.set_markup(&linked_markup(
             NEW_REPOSITORY_NOTE,
             NEW_REPOSITORY_PHRASE,
-            &provider.repository_creation_url,
+            login.repository_creation_url,
         ));
     }
 

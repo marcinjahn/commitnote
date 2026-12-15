@@ -109,9 +109,74 @@ pub struct RepositoryListing {
 pub struct ProviderView {
     pub id: ProviderId,
     pub name: String,
-    pub access_token_hint: String,
-    pub access_token_creation_url: String,
-    pub repository_creation_url: String,
+    pub capabilities: ProviderCapabilities,
+    pub login_method: LoginMethodView,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AtomicCommits {
+    Native,
+    AfterSetup,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SharingCapability {
+    pub max_images: u32,
+    pub needs_extra_token_permissions: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderCapabilities {
+    pub atomic_commits: AtomicCommits,
+    pub history_removal: bool,
+    pub blob_pre_upload: bool,
+    pub observed_rate_limit: bool,
+    pub sharing: SharingCapability,
+    pub repository_link: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
+pub enum LoginMethodView {
+    AccessTokenAndRepository {
+        access_token_hint: String,
+        access_token_creation_url: String,
+        repository_creation_url: String,
+    },
+    NotesRepoId,
+}
+
+/// The hint and URLs of the token-and-repository login flow.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AccessTokenLogin<'a> {
+    pub access_token_hint: &'a str,
+    pub access_token_creation_url: &'a str,
+    pub repository_creation_url: &'a str,
+}
+
+impl ProviderView {
+    /// The token-based login details, or `None` for a provider that signs in differently.
+    pub fn access_token_login(&self) -> Option<AccessTokenLogin<'_>> {
+        match &self.login_method {
+            LoginMethodView::AccessTokenAndRepository {
+                access_token_hint,
+                access_token_creation_url,
+                repository_creation_url,
+            } => Some(AccessTokenLogin {
+                access_token_hint,
+                access_token_creation_url,
+                repository_creation_url,
+            }),
+            LoginMethodView::NotesRepoId => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

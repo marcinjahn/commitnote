@@ -263,19 +263,42 @@ fn secrets_stay_out_of_debug_output() {
 #[test]
 fn providers_and_repository_results() {
     let providers = decode::<ProvidersList>(
-        r#"{"providers":[{"id":"github","name":"GitHub","accessTokenHint":"hint",
-        "accessTokenCreationUrl":"https://a.test/token","repositoryCreationUrl":"https://a.test/new"}]}"#,
+        r#"{"providers":[{"id":"github","name":"GitHub",
+        "capabilities":{"atomicCommits":"native","historyRemoval":true,"blobPreUpload":true,
+        "observedRateLimit":true,"sharing":{"maxImages":20,"needsExtraTokenPermissions":true},
+        "repositoryLink":true},
+        "loginMethod":{"kind":"access-token-and-repository","accessTokenHint":"hint",
+        "accessTokenCreationUrl":"https://a.test/token","repositoryCreationUrl":"https://a.test/new"}},
+        {"id":"gitlab","name":"GitLab",
+        "capabilities":{"atomicCommits":"afterSetup","historyRemoval":false,"blobPreUpload":false,
+        "observedRateLimit":true,"sharing":{"maxImages":9,"needsExtraTokenPermissions":false},
+        "repositoryLink":false},
+        "loginMethod":{"kind":"notes-repo-id"}}]}"#,
     );
-    assert_eq!(providers.providers.len(), 1);
-    assert_eq!(providers.providers[0].id, ProviderId::Github);
+    assert_eq!(providers.providers.len(), 2);
+    let github = &providers.providers[0];
+    assert_eq!(github.id, ProviderId::Github);
+    assert_eq!(github.capabilities.atomic_commits, AtomicCommits::Native);
+    assert!(github.capabilities.history_removal);
+    assert!(github.capabilities.blob_pre_upload);
+    assert!(github.capabilities.observed_rate_limit);
+    assert_eq!(github.capabilities.sharing.max_images, 20);
+    assert!(github.capabilities.sharing.needs_extra_token_permissions);
+    assert!(github.capabilities.repository_link);
+    let login = github
+        .access_token_login()
+        .expect("github signs in with an access token");
+    assert_eq!(login.access_token_hint, "hint");
+    assert_eq!(login.access_token_creation_url, "https://a.test/token");
+    assert_eq!(login.repository_creation_url, "https://a.test/new");
+
+    let notes_repo_id = &providers.providers[1];
     assert_eq!(
-        providers.providers[0].access_token_creation_url,
-        "https://a.test/token"
+        notes_repo_id.capabilities.atomic_commits,
+        AtomicCommits::AfterSetup
     );
-    assert_eq!(
-        providers.providers[0].repository_creation_url,
-        "https://a.test/new"
-    );
+    assert_eq!(notes_repo_id.login_method, LoginMethodView::NotesRepoId);
+    assert!(notes_repo_id.access_token_login().is_none());
 
     let last =
         decode::<LoginLastRepository>(r#"{"repoUrl":"https://a.test/x/y","provider":"gitlab"}"#);

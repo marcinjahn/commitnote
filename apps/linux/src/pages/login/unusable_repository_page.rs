@@ -112,7 +112,7 @@ impl UnusableRepositoryPage {
     }
 
     fn creation_url(&self, model: &AppModel) -> String {
-        let providers = model.providers();
+        let providers = model.access_token_providers();
         let ids: Vec<&str> = providers
             .iter()
             .map(|provider| provider_id(provider.id))
@@ -120,7 +120,8 @@ impl UnusableRepositoryPage {
         let draft = model.login_draft();
         let last_provider = model.last_repository().map(|(_, provider)| provider);
         preferred_provider_index(&ids, [draft.provider.as_deref(), last_provider.as_deref()])
-            .map(|index| providers[index].repository_creation_url.clone())
+            .and_then(|index| providers[index].access_token_login())
+            .map(|login| login.repository_creation_url.to_owned())
             .unwrap_or_default()
     }
 

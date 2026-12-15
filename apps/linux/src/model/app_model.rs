@@ -446,8 +446,14 @@ impl AppModel {
         self.state().route.clone()
     }
 
-    pub fn providers(&self) -> Vec<ProviderView> {
-        self.state().providers.clone()
+    /// The providers the token-based login flow can sign in to.
+    pub fn access_token_providers(&self) -> Vec<ProviderView> {
+        self.state()
+            .providers
+            .iter()
+            .filter(|provider| provider.access_token_login().is_some())
+            .cloned()
+            .collect()
     }
 
     pub fn last_repository(&self) -> Option<(String, String)> {

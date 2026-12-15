@@ -55,6 +55,7 @@ fn remembered_session_no_service() {
         name_key: Zeroizing::new(vec![2; 32]),
         name_iv_key: Zeroizing::new(vec![3; 32]),
         key_check_key: Zeroizing::new(vec![4; 32]),
+        auth_key: None,
     }))
     .unwrap();
     let loaded = block_on(store.load()).unwrap().expect("kept in memory");
