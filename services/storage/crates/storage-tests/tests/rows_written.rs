@@ -2,7 +2,9 @@
 //! header, so they run only against a server started with `REPORT_ROWS_WRITTEN=true`.
 
 use serde_json::json;
-use storage_tests::client::{Method, NotesRepo, ROWS_WRITTEN_HEADER, Service, Share, put_text};
+use storage_tests::client::{
+    Method, NotesRepo, ROWS_WRITTEN_HEADER, Service, Share, blob_sha, put_text,
+};
 
 #[tokio::test]
 async fn requests_to_an_unknown_notes_repo_write_nothing() {
@@ -76,6 +78,30 @@ async fn creating_a_share_for_an_unknown_notes_repo_writes_nothing() {
 
     let reply = reply.expect_error(404, "not_found");
     assert_eq!(reply.rows_written(), Some(0));
+}
+
+#[tokio::test]
+async fn requests_for_a_deleted_notes_repo_write_nothing() {
+    let service = Service::from_env();
+    let repo = NotesRepo::new(&service);
+    let head = repo.create_ok(&[("a.md", "text")]).await;
+
+    let deleted = repo.delete().await.expect(204);
+    assert_eq!(deleted.rows_written(), Some(0));
+
+    let replies = [
+        repo.anonymous(Method::GET, "/public-parameters")
+            .send()
+            .await,
+        repo.call(Method::GET, "/head").send().await,
+        repo.put_blob(&blob_sha(b"text"), b"text".to_vec()).await,
+        repo.commit(&head, vec![put_text("b.md", "more")]).await,
+        repo.delete().await,
+    ];
+    for reply in replies {
+        let reply = reply.expect_error(404, "not_found");
+        assert_eq!(reply.rows_written(), Some(0), "reply {reply:?}");
+    }
 }
 
 #[tokio::test]

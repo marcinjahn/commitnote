@@ -1,9 +1,11 @@
 //! Tests of the per-notes-repo storage cap. They upload until the cap answers 507, so they run
 //! only against a server with a small cap (`STORAGE_SERVICE_CAP_BYTES`). Chunks stay below any
 //! per-value limit, and each test ends by replacing the history of its notes repo, which frees the
-//! uploaded data.
+//! uploaded data, or by deleting the notes repo.
 
-use storage_tests::client::{NotesRepo, Service, blob_sha, cap_bytes, delete, put, put_text};
+use storage_tests::client::{
+    Method, NotesRepo, Service, blob_sha, cap_bytes, delete, put, put_text,
+};
 
 const MAX_CHUNK_BYTES: u64 = 1_000_000;
 const MAX_UPLOADS: u64 = 200;
@@ -102,6 +104,26 @@ async fn replacing_history_frees_the_space_held_by_deleted_files() {
     assert_eq!(entries.len(), 1);
 
     repo.replace_history(&new_head).await.expect_head(200);
+}
+
+#[tokio::test]
+async fn a_notes_repo_filled_to_the_cap_is_deleted() {
+    let service = Service::from_env();
+    let repo = NotesRepo::new(&service);
+    repo.create_ok(&[("keep.md", "kept text")]).await;
+    upload_until_full(&repo).await;
+
+    repo.delete().await.expect(204);
+    repo.anonymous(Method::GET, "/public-parameters")
+        .send()
+        .await
+        .expect_error(404, "not_found");
+
+    repo.create_ok(&[("keep.md", "kept text")]).await;
+    let data = chunk(0);
+    repo.put_blob(&blob_sha(&data), data).await.expect(204);
+
+    repo.delete().await.expect(204);
 }
 
 #[tokio::test]

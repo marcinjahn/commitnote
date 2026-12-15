@@ -1,5 +1,7 @@
 use std::cell::Cell;
 
+use worker::Storage;
+
 use crate::sql::CountingSql;
 
 /// The tables of a Durable Object that stores nothing until it is created. Answering whether they
@@ -43,8 +45,11 @@ impl ObjectTables {
         Ok(())
     }
 
-    /// Forgets that the tables exist, after the object's storage was deleted.
-    pub fn forget(&self) {
+    /// Deleting all storage drops the tables too, so later requests find nothing until the object
+    /// is created again.
+    pub async fn delete_all(&self, storage: &Storage) -> worker::Result<()> {
+        storage.delete_all().await?;
         self.known_to_exist.set(false);
+        Ok(())
     }
 }

@@ -409,6 +409,10 @@ impl NotesRepo {
             .await
     }
 
+    pub async fn delete(&self) -> Reply {
+        self.call(Method::DELETE, "").send().await
+    }
+
     pub async fn public_parameters(&self) -> String {
         self.anonymous(Method::GET, "/public-parameters")
             .send()

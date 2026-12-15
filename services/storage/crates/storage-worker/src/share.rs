@@ -120,8 +120,7 @@ impl Share {
     /// Deleting all storage also drops the tables, so later requests find no share and answer
     /// 404 until a new one is created.
     async fn delete(&self) -> Result<Response, Failure> {
-        self.state.storage().delete_all().await?;
-        self.tables.forget();
+        self.tables.delete_all(&self.state.storage()).await?;
         no_content()
     }
 }

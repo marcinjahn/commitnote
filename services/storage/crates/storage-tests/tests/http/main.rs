@@ -6,5 +6,6 @@
 mod api_surface;
 mod concurrency;
 mod cors;
+mod notes_repo_deletion;
 mod passphrase_change;
 mod shares;

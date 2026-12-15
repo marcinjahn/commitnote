@@ -49,8 +49,9 @@ impl DurableObject for NotesRepo {
 }
 
 impl NotesRepo {
-    /// Reads the request body first, so everything after it runs without yielding and no other
-    /// request can interleave between the checks and the writes they guard.
+    /// Reads the request body first, so everything after it up to the final write or deletion runs
+    /// without yielding and no other request can interleave between the checks and the writes
+    /// they guard.
     async fn serve(
         &self,
         req: &mut Request,
@@ -97,7 +98,18 @@ impl NotesRepo {
                 ctx.authorized_meta()?;
                 no_content()
             }
+            Route::Delete => {
+                ctx.authorized_meta()?;
+                self.delete().await
+            }
         }
+    }
+
+    /// Deleting all storage also drops the tables, so later requests find no notes repo and
+    /// answer 404 until one is created again.
+    async fn delete(&self) -> Result<Response, Failure> {
+        self.tables.delete_all(&self.state.storage()).await?;
+        no_content()
     }
 }
 
@@ -114,6 +126,7 @@ enum Route<'a> {
     File,
     ReplaceHistory,
     Authorize,
+    Delete,
 }
 
 impl<'a> Route<'a> {
@@ -128,6 +141,7 @@ impl<'a> Route<'a> {
         Some(match (method, operation) {
             (Method::Get, "/public-parameters") => Self::PublicParameters,
             (Method::Post, "") => Self::Create,
+            (Method::Delete, "") => Self::Delete,
             (Method::Get, "/head") => Self::Head,
             (Method::Get, "/tree") => Self::Tree,
             (Method::Post, "/commits") => Self::Commit,

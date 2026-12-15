@@ -40,6 +40,7 @@ async fn authenticated_routes_reject_a_missing_or_wrong_bearer_token() {
         ),
         (Method::GET, format!("/files?commit={head}&path=a.md")),
         (Method::POST, "/replace-history".to_owned()),
+        (Method::DELETE, String::new()),
     ];
     for (method, operation) in routes {
         let label = format!("{method} {operation}");
