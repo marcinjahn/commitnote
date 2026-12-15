@@ -15,7 +15,7 @@ import {
   type StorageAdapterFactory,
   type StorageProviderRegistry,
 } from "../forge/registry";
-import type { ProviderId } from "../forge/repo-coordinates";
+import type { ProviderId } from "../forge/provider-id";
 import type { LoginDependencies } from "../login/login";
 import type { SessionStore } from "../session/session-store";
 import type { Session } from "../session/session";

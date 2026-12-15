@@ -1,4 +1,5 @@
 import type { LaunchAction } from "../app/launch-action";
+import type { ProviderId } from "../forge/provider-id";
 import type { LoginStep } from "../login/login";
 import type { SettingScope } from "../settings/setting-scope";
 import type { ColorTag } from "../tags/color-tag";
@@ -16,8 +17,6 @@ export const NATIVE_PLATFORMS = [
   "linux",
   "android",
 ] as const satisfies readonly NativePlatform[];
-
-type ProviderId = "github" | "gitlab";
 
 export type CoreErrorKind =
   | "unauthorized"
@@ -617,7 +616,11 @@ export type CoreCommands = {
     };
   };
   "login.inspectRepository": {
-    params: { provider: ProviderId; accessToken: string; repositoryUrl: string };
+    params: {
+      provider: ProviderId;
+      accessToken: string;
+      repositoryUrl: string;
+    };
     result:
       | { kind: "notesRepo"; repository: RepositoryView }
       | {

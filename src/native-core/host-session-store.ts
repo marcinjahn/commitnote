@@ -1,4 +1,4 @@
-import { isProviderId } from "../forge/repo-coordinates";
+import { isProviderId } from "../forge/provider-id";
 import type { Session } from "../session/session";
 import {
   LEGACY_PROVIDER_ID_STORAGE_KEY,
@@ -33,9 +33,9 @@ function isWellFormed(value: unknown): value is RememberedSessionRecord {
   }
   const keys = record.keys as Record<string, unknown> | null;
   if (typeof keys !== "object" || keys === null) return false;
-  return (
-    ["contentKey", "nameKey", "nameIvKey", "keyCheckKey"] as const
-  ).every((field) => typeof keys[field] === "string");
+  return (["contentKey", "nameKey", "nameIvKey", "keyCheckKey"] as const).every(
+    (field) => typeof keys[field] === "string",
+  );
 }
 
 export function createHostSessionStore(host: HostServices): SessionStore {

@@ -1,4 +1,4 @@
-import type { ProviderId } from "../../forge/repo-coordinates";
+import { PROVIDER_NAMES, type ProviderId } from "../../forge/provider-id";
 import { MAX_SHARE_LABEL_LENGTH } from "../../share/share-label";
 import type { ShareError, UpdateShareResult } from "../../share/share-service";
 
@@ -7,11 +7,6 @@ export type MessagePart =
   | { readonly kind: "link"; readonly text: string; readonly href: string };
 
 const MINUTE_MS = 60_000;
-
-const PROVIDER_NAMES: Readonly<Record<ProviderId, string>> = {
-  github: "GitHub",
-  gitlab: "GitLab",
-};
 
 export const SHARE_UPDATED_TEXT = "Link updated";
 export const SHARE_UNCHANGED_TEXT = "Link already shows the current version";
@@ -57,15 +52,22 @@ export const SHARED_VERSION_GONE_MESSAGE =
 export const SHARED_VERSION_PASSPHRASE_CHANGED_MESSAGE =
   "The shared version is no longer in your history. Your passphrase was changed after this note was shared. The link still works.";
 export const TRY_AGAIN_LABEL = "Try again";
+export const SHARES_UNAVAILABLE_MESSAGE =
+  "Shared links can't be changed because the stored list of shared links can't be read.";
 
 export function shareDialogTitle(noteName: string): string {
   return `Share “${noteName}”`;
 }
 
+const SHARE_EXPLANATIONS: Readonly<Record<ProviderId, string>> = {
+  github:
+    "Creates an encrypted copy of the saved version of this note as a secret gist on your GitHub account. Anyone with the link can read it. Later edits are included only while the link is kept up to date. Your username is visible on the gist.",
+  gitlab:
+    "Creates an encrypted copy of the saved version of this note as a public snippet on your GitLab account. Anyone with the link can read it. Later edits are included only while the link is kept up to date. Your username is visible on the snippet.",
+};
+
 export function shareExplanation(providerId: ProviderId): string {
-  return providerId === "github"
-    ? "Creates an encrypted copy of the saved version of this note as a secret gist on your GitHub account. Anyone with the link can read it. Later edits are included only while the link is kept up to date. Your username is visible on the gist."
-    : "Creates an encrypted copy of the saved version of this note as a public snippet on your GitLab account. Anyone with the link can read it. Later edits are included only while the link is kept up to date. Your username is visible on the snippet.";
+  return SHARE_EXPLANATIONS[providerId];
 }
 
 export function shareActionsLabel(title: string): string {
@@ -79,9 +81,9 @@ const link = (label: string, href: string): MessagePart => ({
   href,
 });
 
-function permissionMissing(providerId: ProviderId): readonly MessagePart[] {
-  if (providerId === "github") {
-    return [
+const PERMISSION_MISSING: Readonly<Record<ProviderId, readonly MessagePart[]>> =
+  {
+    github: [
       text(
         "Sharing needs permission to create gists, and your access token doesn't have it. Fine-grained token: open ",
       ),
@@ -96,17 +98,16 @@ function permissionMissing(providerId: ProviderId): readonly MessagePart[] {
       text(
         ", edit the token, and tick the gist scope. Then try again; you don't need to log in again.",
       ),
-    ];
-  }
-  return [
-    text("Sharing needs an access token with the api scope. Create one at "),
-    link(
-      "gitlab.com/-/user_settings/personal_access_tokens",
-      "https://gitlab.com/-/user_settings/personal_access_tokens",
-    ),
-    text(" with the api scope, then log out and log in with it."),
-  ];
-}
+    ],
+    gitlab: [
+      text("Sharing needs an access token with the api scope. Create one at "),
+      link(
+        "gitlab.com/-/user_settings/personal_access_tokens",
+        "https://gitlab.com/-/user_settings/personal_access_tokens",
+      ),
+      text(" with the api scope, then log out and log in with it."),
+    ],
+  };
 
 export function describeShareError(
   error: ShareError,
@@ -115,7 +116,7 @@ export function describeShareError(
   const providerName = PROVIDER_NAMES[providerId];
   switch (error.kind) {
     case "permissionMissing":
-      return permissionMissing(providerId);
+      return PERMISSION_MISSING[providerId];
     case "rateLimited": {
       const minutes = Math.max(1, Math.ceil(error.retryAfterMs / MINUTE_MS));
       const unit = minutes === 1 ? "minute" : "minutes";
@@ -156,11 +157,7 @@ export function describeShareError(
     case "shareGone":
       return [text("This link is no longer in your shared links.")];
     case "sharesUnavailable":
-      return [
-        text(
-          "Shared links can't be changed because the stored list of shared links can't be read.",
-        ),
-      ];
+      return [text(SHARES_UNAVAILABLE_MESSAGE)];
   }
 }
 

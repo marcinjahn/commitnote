@@ -1,8 +1,15 @@
-import type { ProviderId } from "./repo-coordinates";
+import type { ProviderId } from "./provider-id";
 
-export type ShareLocator =
-  | { readonly provider: "github"; readonly gistId: string }
-  | { readonly provider: "gitlab"; readonly snippetId: string };
+interface ShareLocationOf {
+  readonly github: { readonly gistId: string };
+  readonly gitlab: { readonly snippetId: string };
+}
+
+export type ShareLocatorOf<P extends ProviderId> = {
+  readonly provider: P;
+} & ShareLocationOf[P];
+
+export type ShareLocator = { [P in ProviderId]: ShareLocatorOf<P> }[ProviderId];
 
 export interface ShareContent {
   readonly envelope: string;
@@ -16,11 +23,7 @@ export interface ShareHost {
 }
 
 export type ShareReadErrorKind =
-  | "notFound"
-  | "rateLimited"
-  | "network"
-  | "server"
-  | "damaged";
+  "notFound" | "rateLimited" | "network" | "server" | "damaged";
 
 export class ShareReadError extends Error {
   constructor(readonly kind: ShareReadErrorKind) {

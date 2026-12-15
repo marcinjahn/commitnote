@@ -1,6 +1,6 @@
 import type { Keyring } from "../crypto/keyring";
 import type { RepoCoordinates } from "../forge/repo-coordinates";
-import { isProviderId } from "../forge/repo-coordinates";
+import { isProviderId } from "../forge/provider-id";
 import type { Session } from "./session";
 
 const DB_NAME = "commitnote";

@@ -4,7 +4,7 @@ import { resumeRemembered } from "../../app/resume-remembered";
 import { repoKeyOf } from "../../blob-cache/blob-cache";
 import { removeCachedTree } from "../../blob-cache/cached-tree";
 import type { StorageAdapter } from "../../forge/storage-adapter";
-import type { ProviderId } from "../../forge/repo-coordinates";
+import type { ProviderId } from "../../forge/provider-id";
 import type { Session } from "../../session/session";
 import { describeLoginStep } from "../../ui/login/login-messages";
 import { describeLogoutUnsaved } from "../../ui/session/session-messages";

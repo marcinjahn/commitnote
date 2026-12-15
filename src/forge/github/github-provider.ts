@@ -1,4 +1,5 @@
 import { defaultFetch, localDateStamp } from "../forge-http";
+import { PROVIDER_NAMES } from "../provider-id";
 import type { StorageProvider, RepositorySummary } from "../storage-provider";
 import { parseLinkHeader } from "../link-header";
 import { createGitHubAdapter } from "./github-adapter";
@@ -38,23 +39,23 @@ function accessTokenCreationUrl(now: Date): string {
 
 export function createGitHubProvider(
   options: GitHubProviderOptions = {},
-): StorageProvider {
+): StorageProvider<"github"> {
   const fetchImpl = options.fetch ?? defaultFetch;
   const now = options.now ?? Date.now;
 
   return {
     id: "github",
-    name: "GitHub",
+    name: PROVIDER_NAMES.github,
     capabilities: GITHUB_CAPABILITIES,
     loginMethod: {
       kind: "access-token-and-repository",
-      accessTokenHint:
-        'A fine-grained token for your notes repository only, with "Contents: read and write", and "Gists: read and write" for sharing notes.',
-      accessTokenCreationUrl,
-      repositoryCreationUrl: () => REPOSITORY_CREATION_URL,
+    accessTokenHint:
+      'A fine-grained token for your notes repository only, with "Contents: read and write", and "Gists: read and write" for sharing notes.',
+    accessTokenCreationUrl,
+    repositoryCreationUrl: () => REPOSITORY_CREATION_URL,
 
-      async listRepositories(accessToken) {
-        const repositories: RepositorySummary[] = [];
+    async listRepositories(accessToken) {
+        const repositories: RepositorySummary<"github">[] = [];
         let url: string | null = "/user/repos?per_page=100&sort=full_name";
         for (
           let page = 0;

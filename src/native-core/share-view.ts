@@ -1,4 +1,4 @@
-import type { ProviderId } from "../forge/repo-coordinates";
+import type { ProviderId } from "../forge/provider-id";
 import { formatShareLink } from "../share/share-link";
 import type { ShareAutoUpdaterState } from "../share/share-auto-updater";
 import { sortedShares, type ShareIndex } from "../share/share-index";

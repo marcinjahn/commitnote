@@ -383,7 +383,9 @@ describe("createFakeForge registry", () => {
   it("lists every fixture repository as a GitHub repository", async () => {
     const { registry } = await createFakeForge({ argon2id: sharedMemoizedArgon2id });
 
-    const repositories = await accessTokenLoginOf(registry.github).listRepositories(TOKEN);
+    const repositories = await accessTokenLoginOf(
+      registry.github,
+    ).listRepositories(TOKEN);
 
     expect(repositories.map((r) => r.url)).toEqual([
       "https://github.com/sample/notes",
@@ -417,7 +419,9 @@ describe("createFakeForge registry", () => {
     const { registry } = await createFakeForge({ argon2id: sharedMemoizedArgon2id });
 
     await expect(
-      accessTokenLoginOf(registry.github).listRepositories(FAKE_FORGE_INVALID_TOKEN),
+      accessTokenLoginOf(registry.github).listRepositories(
+        FAKE_FORGE_INVALID_TOKEN,
+      ),
     ).rejects.toMatchObject({ kind: "Unauthorized" });
   });
 
@@ -425,7 +429,9 @@ describe("createFakeForge registry", () => {
     const { registry } = await createFakeForge({ argon2id: sharedMemoizedArgon2id });
 
     expect(
-      await accessTokenLoginOf(registry.github).listRepositories(FAKE_FORGE_NO_REPOSITORIES_TOKEN),
+      await accessTokenLoginOf(registry.github).listRepositories(
+        FAKE_FORGE_NO_REPOSITORIES_TOKEN,
+      ),
     ).toEqual([]);
   });
 
@@ -447,8 +453,9 @@ describe("createFakeForge registry", () => {
     const providers = Object.values(registry);
 
     expect(providers.map((p) => p.name)).toEqual(["GitHub", "Fakelab"]);
-    const second = providers[1];
-    const repositories = await accessTokenLoginOf(second).listRepositories(TOKEN);
+    const second = registry.gitlab;
+    const repositories =
+      await accessTokenLoginOf(second).listRepositories(TOKEN);
     expect(repositories.map((r) => r.url)).toEqual([
       "https://fakelab.test/team/notes",
       "https://fakelab.test/team/empty",

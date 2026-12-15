@@ -8,7 +8,7 @@ import {
   defaultFetch,
   parseCommittedAt,
 } from "../forge-http";
-import type { RepoCoordinates } from "../repo-coordinates";
+import type { ForgeRepoLocation } from "../repo-coordinates";
 import {
   GITLAB_API_BASE,
   GITLAB_DEVELOPER_ACCESS_LEVEL,
@@ -53,7 +53,7 @@ export interface GitLabAdapterOptions extends StorageAdapterOptions {
 }
 
 export function createGitLabAdapter(
-  coordinates: Pick<RepoCoordinates, "owner" | "repo">,
+  coordinates: ForgeRepoLocation,
   options: GitLabAdapterOptions,
 ): StorageAdapter {
   return new GitLabAdapter(coordinates, options);
@@ -250,10 +250,7 @@ class GitLabAdapter implements StorageAdapter {
     reset: "ratelimit-reset",
   });
 
-  constructor(
-    coordinates: Pick<RepoCoordinates, "owner" | "repo">,
-    options: GitLabAdapterOptions,
-  ) {
+  constructor(coordinates: ForgeRepoLocation, options: GitLabAdapterOptions) {
     this.projectPath = projectApiPath(coordinates.owner, coordinates.repo);
     this.accessToken = options.accessToken;
     this.onContentCreatingRequest = options.onContentCreatingRequest;

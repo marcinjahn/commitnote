@@ -3,10 +3,9 @@
   import type { WorkingTree } from "../../sync/working-tree";
   import Dialog from "../dialogs/Dialog.svelte";
   import {
-    describeShareError,
-    messageText,
     SHARED_LINKS_EMPTY,
     SHARED_LINKS_TITLE,
+    SHARES_UNAVAILABLE_MESSAGE,
   } from "./share-messages";
   import ShareList from "./ShareList.svelte";
 
@@ -53,7 +52,7 @@
   {#snippet children()}
     {#if unreadable}
       <p class="alert-error" role="alert">
-        {messageText(describeShareError({ kind: "sharesUnavailable" }, "github"))}
+        {SHARES_UNAVAILABLE_MESSAGE}
       </p>
     {/if}
     {#if shares === null || shares.entries.size === 0}

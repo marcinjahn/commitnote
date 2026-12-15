@@ -30,7 +30,7 @@ import type {
   RepositorySummary,
 } from "../../forge/storage-provider";
 import { accessTokenLoginOf } from "../../forge/testing/login-method-access";
-import type { ProviderId } from "../../forge/repo-coordinates";
+import type { ProviderId } from "../../forge/provider-id";
 import {
   GITHUB_WRITE_LIMITS,
   gitHubCommitCost,
@@ -71,7 +71,7 @@ export const SECOND_FAKE_FORGE_NAME = "Fakelab";
 export const SECOND_FAKE_FORGE_URL_PREFIX = "https://fakelab.test/";
 // Stands in for the second real provider so the login UI can be exercised with
 // several providers; only its display name and fixtures differ.
-const SECOND_FAKE_FORGE_ID: ProviderId = "gitlab";
+const SECOND_FAKE_FORGE_ID = "gitlab" satisfies ProviderId;
 export const FAKE_FORGE_CONTROLS_KEY = "__commitNoteFakeForge";
 
 export interface FakeForgeControls {
@@ -167,7 +167,9 @@ function createRejectingAdapter(
   };
 }
 
-function unauthorizedAdapter(capabilities: ProviderCapabilities): StorageAdapter {
+function unauthorizedAdapter(
+  capabilities: ProviderCapabilities,
+): StorageAdapter {
   return createRejectingAdapter(
     () => new StorageError("Unauthorized"),
     capabilities,
@@ -265,8 +267,14 @@ export async function createFakeForge(options?: {
 
   const fixtures = new Map<string, StorageAdapter>([
     ["sample/notes", await createSampleNotesRepoAdapter({ ...githubSlot })],
-    ["sample/empty", new FakeForgeAdapter({ defaultBranch: "master", ...githubSlot })],
-    ["sample/empty-read-only", new FakeForgeAdapter({ canWrite: false, ...githubSlot })],
+    [
+      "sample/empty",
+      new FakeForgeAdapter({ defaultBranch: "master", ...githubSlot }),
+    ],
+    [
+      "sample/empty-read-only",
+      new FakeForgeAdapter({ canWrite: false, ...githubSlot }),
+    ],
     [
       "sample/read-only",
       await createSampleNotesRepoAdapter({ canWrite: false, ...githubSlot }),
@@ -454,7 +462,8 @@ export async function createFakeForge(options?: {
       }
       const key = `${coordinates.owner}/${coordinates.repo}`.toLowerCase();
       const fixture = fixtureMap.get(key);
-      if (fixture === undefined) return slowed(key, notFoundAdapter(capabilities));
+      if (fixture === undefined)
+        return slowed(key, notFoundAdapter(capabilities));
       let wrapped = wrappedFixtures.get(fixture);
       if (wrapped === undefined) {
         wrapped = slowed(key, fixture);
@@ -464,17 +473,18 @@ export async function createFakeForge(options?: {
     };
   const factory = fixtureFactory(fixtures, githubSlot.capabilities);
 
-  function fakeProvider(options: {
-    readonly base: StorageProvider;
+  function fakeProvider<P extends ProviderId>(options: {
+    readonly base: StorageProvider<P>;
     readonly capabilities: ProviderCapabilities;
     readonly fixtures: ReadonlyMap<string, StorageAdapter>;
     readonly publicFixtures?: ReadonlySet<string>;
     readonly urlPrefix: string;
-    readonly createAdapter: StorageAdapterFactory;
-  }): StorageProvider {
+    readonly createAdapter: NoInfer<StorageProvider<P>["createAdapter"]>;
+  }): StorageProvider<P> {
     const provider = options.base.id;
-    const repositories: RepositorySummary[] = [...options.fixtures.keys()].map(
-      (key) => {
+    const repositories: RepositorySummary<P>[] = [
+      ...options.fixtures.keys(),
+    ].map((key) => {
         const [owner, repo] = key.split("/");
         return {
           coordinates: { provider, owner, repo },
@@ -506,12 +516,9 @@ export async function createFakeForge(options?: {
     ["team/empty", new FakeForgeAdapter({ ...gitlabSlot })],
   ]);
 
-  const secondFactory = fixtureFactory(
-    secondFixtures,
-    gitlabSlot.capabilities,
-  );
+  const secondFactory = fixtureFactory(secondFixtures, gitlabSlot.capabilities);
 
-  const registry = {
+  const registry: StorageProviderRegistry = {
     github: fakeProvider({
       base: createGitHubProvider(),
       capabilities: githubSlot.capabilities,
@@ -520,7 +527,7 @@ export async function createFakeForge(options?: {
       urlPrefix: "https://github.com/",
       createAdapter: factory,
     }),
-    gitlab: fakeProvider({
+    gitlab: fakeProvider<typeof SECOND_FAKE_FORGE_ID>({
       base: {
         id: SECOND_FAKE_FORGE_ID,
         name: SECOND_FAKE_FORGE_NAME,

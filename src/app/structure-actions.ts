@@ -4,7 +4,7 @@ import {
   parentPath,
   type NotePath,
 } from "../changes/change";
-import type { ProviderId } from "../forge/repo-coordinates";
+import type { ProviderId } from "../forge/provider-id";
 import { sharesWithin } from "../share/share-index";
 import type { RevokeSharesResult } from "../share/share-service";
 import type { SyncEngine, SyncEngineState } from "../sync/sync-engine";
@@ -57,9 +57,7 @@ export type NameCommitOutcome =
   | { readonly kind: "error"; readonly message: string }
   | { readonly kind: "ok"; readonly path: NotePath };
 
-export type MoveAmongSiblingsOutcome =
-  | { readonly kind: "none" }
-  | PlaceOutcome;
+export type MoveAmongSiblingsOutcome = { readonly kind: "none" } | PlaceOutcome;
 
 export interface TrashPreview {
   readonly itemCount: number;

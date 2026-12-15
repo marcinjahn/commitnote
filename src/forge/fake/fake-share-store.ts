@@ -1,7 +1,13 @@
 import { SHARE_FILE, isShareImageFileName } from "../share-files";
 import { ShareReadError } from "../share-host";
-import type { HostedShare, ShareLocator, ShareReaders } from "../share-host";
-import type { ProviderId } from "../repo-coordinates";
+import type {
+  HostedShare,
+  ShareLocator,
+  ShareLocatorOf,
+  ShareReader,
+  ShareReaders,
+} from "../share-host";
+import type { ProviderId } from "../provider-id";
 
 export const FAKE_SHARE_STORE_KEY = "__commitNoteFakeShares";
 
@@ -39,10 +45,31 @@ function randomHex(length: number): string {
   return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function shareKey(locator: ShareLocator): string {
-  return locator.provider === "github"
-    ? `gh:${locator.gistId}`
-    : `gl:${locator.snippetId}`;
+interface FakeShareProvider<P extends ProviderId> {
+  keyOf(locator: ShareLocatorOf<P>): string;
+  create(state: StoredShares): ShareLocatorOf<P>;
+}
+
+const FAKE_SHARE_PROVIDERS: {
+  readonly [P in ProviderId]: FakeShareProvider<P>;
+} = {
+  github: {
+    keyOf: (locator) => `gh:${locator.gistId}`,
+    create: () => ({ provider: "github", gistId: randomHex(32) }),
+  },
+  gitlab: {
+    keyOf: (locator) => `gl:${locator.snippetId}`,
+    create: (state) => {
+      const snippetId = String(state.nextSnippetId);
+      state.nextSnippetId += 1;
+      return { provider: "gitlab", snippetId };
+    },
+  },
+};
+
+function shareKey<P extends ProviderId>(locator: ShareLocatorOf<P>): string {
+  const provider: FakeShareProvider<P> = FAKE_SHARE_PROVIDERS[locator.provider];
+  return provider.keyOf(locator);
 }
 
 export function createFakeShareStore(
@@ -69,13 +96,8 @@ export function createFakeShareStore(
   return {
     create(provider, files) {
       const state = load();
-      let locator: ShareLocator;
-      if (provider === "github") {
-        locator = { provider, gistId: randomHex(32) };
-      } else {
-        locator = { provider, snippetId: String(state.nextSnippetId) };
-        state.nextSnippetId += 1;
-      }
+      const locator: ShareLocator =
+        FAKE_SHARE_PROVIDERS[provider].create(state);
       state.shares[shareKey(locator)] = { ...files };
       save(state);
       return locator;
@@ -107,8 +129,8 @@ export function createFakeShareStore(
 }
 
 export function createFakeShareReaders(store: FakeShareStore): ShareReaders {
-  const reader = {
-    read(locator: ShareLocator): Promise<HostedShare> {
+  const reader: ShareReader = {
+    read(locator): Promise<HostedShare> {
       const envelope = store.read(locator)?.[SHARE_FILE];
       if (envelope === undefined) {
         return Promise.reject(new ShareReadError("notFound"));
@@ -126,5 +148,9 @@ export function createFakeShareReaders(store: FakeShareStore): ShareReaders {
       });
     },
   };
-  return { github: reader, gitlab: reader };
+  const readers: { readonly [P in ProviderId]: ShareReader } = {
+    github: reader,
+    gitlab: reader,
+  };
+  return readers;
 }

@@ -4,7 +4,7 @@ import {
   type HostedShare,
   type ShareReaders,
 } from "../forge/share-host";
-import type { ProviderId } from "../forge/repo-coordinates";
+import type { ProviderId } from "../forge/provider-id";
 import {
   envelopeNeedsPassword,
   openShare,

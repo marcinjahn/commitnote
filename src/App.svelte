@@ -46,7 +46,7 @@ import { flushBeforeLogOut } from "./app/log-out";
   } from "./login/login";
   import type { RepositorySummary } from "./forge/storage-provider";
   import type { StorageAdapter } from "./forge/storage-adapter";
-  import type { ProviderId } from "./forge/repo-coordinates";
+  import type { ProviderId } from "./forge/provider-id";
   import type { StorageAdapterFactory, StorageProviderRegistry } from "./forge/registry";
   import { adapterFactoryFor, storageProviders } from "./forge/registry";
   import { createSessionStore } from "./session/session-store";
@@ -545,9 +545,7 @@ import { flushBeforeLogOut } from "./app/log-out";
     }
     if (
       remembered === null ||
-      remembered.coordinates.provider !== session.coordinates.provider ||
-      remembered.coordinates.owner !== session.coordinates.owner ||
-      remembered.coordinates.repo !== session.coordinates.repo
+      repoKeyOf(remembered.coordinates) !== repoKeyOf(session.coordinates)
     ) {
       await finishLogOut();
       return;

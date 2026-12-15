@@ -11,6 +11,9 @@ const OTHER_REPO = "gitlab:bob/other";
 describe("repoKeyOf", () => {
   it("joins provider, owner and repo", () => {
     expect(
+      repoKeyOf({ provider: "github", owner: "owner", repo: "repo" }),
+    ).toBe("github:owner/repo");
+    expect(
       repoKeyOf({ provider: "gitlab", owner: "group/sub", repo: "notes" }),
     ).toBe("gitlab:group/sub/notes");
   });

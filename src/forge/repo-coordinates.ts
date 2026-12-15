@@ -1,13 +1,19 @@
-const PROVIDER_IDS = ["github", "gitlab"] as const;
+import type { ProviderId } from "./provider-id";
 
-export type ProviderId = (typeof PROVIDER_IDS)[number];
-
-export interface RepoCoordinates {
-  readonly provider: ProviderId;
+export interface ForgeRepoLocation {
   readonly owner: string;
   readonly repo: string;
 }
 
-export function isProviderId(value: unknown): value is ProviderId {
-  return (PROVIDER_IDS as readonly unknown[]).includes(value);
+interface RepoLocationOf {
+  readonly github: ForgeRepoLocation;
+  readonly gitlab: ForgeRepoLocation;
 }
+
+export type RepoCoordinatesOf<P extends ProviderId> = {
+  readonly provider: P;
+} & RepoLocationOf[P];
+
+export type RepoCoordinates = {
+  [P in ProviderId]: RepoCoordinatesOf<P>;
+}[ProviderId];

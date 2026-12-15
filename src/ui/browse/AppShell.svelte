@@ -238,7 +238,7 @@
   } from "../../share/share-index";
   import { sharedVersionShas } from "../../history/shared-versions";
   import { formatShareLink, shareLinkBase } from "../../share/share-link";
-  import type { ProviderId } from "../../forge/repo-coordinates";
+  import type { ProviderId } from "../../forge/provider-id";
   import TrashDialog from "../trash/TrashDialog.svelte";
   import {
     DELETE_PERMANENTLY_MESSAGE,

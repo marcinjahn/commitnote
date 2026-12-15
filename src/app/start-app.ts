@@ -5,7 +5,7 @@ import {
 } from "../blob-cache/cached-tree";
 import { withBlobCache } from "../blob-cache/caching-adapter";
 import type { StorageAdapter } from "../forge/storage-adapter";
-import type { ProviderId } from "../forge/repo-coordinates";
+import type { ProviderId } from "../forge/provider-id";
 import {
   createContentIndexer,
   type ContentIndexer,

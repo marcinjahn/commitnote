@@ -1,12 +1,13 @@
+import type { ProviderId } from "../provider-id";
 import type {
   AccessTokenAndRepositoryLogin,
   StorageProvider,
 } from "../storage-provider";
 
 /** The provider's access token login, failing when it declares another login method. */
-export function accessTokenLoginOf(
-  provider: StorageProvider,
-): AccessTokenAndRepositoryLogin {
+export function accessTokenLoginOf<P extends ProviderId>(
+  provider: StorageProvider<P>,
+): AccessTokenAndRepositoryLogin<P> {
   const { loginMethod } = provider;
   if (loginMethod.kind !== "access-token-and-repository") {
     throw new Error(

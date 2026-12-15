@@ -16,7 +16,7 @@
   } from "../../login/login";
   import type { Session } from "../../session/session";
   import type { StorageAdapter } from "../../forge/storage-adapter";
-  import type { ProviderId } from "../../forge/repo-coordinates";
+  import type { ProviderId } from "../../forge/provider-id";
   import type {
     StorageProvider,
     RepositorySummary,

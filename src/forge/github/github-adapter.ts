@@ -5,7 +5,7 @@ import {
   utf8Decode,
   utf8Encode,
 } from "../../crypto/base64";
-import type { RepoCoordinates } from "../repo-coordinates";
+import type { ForgeRepoLocation } from "../repo-coordinates";
 import { parseLinkHeader } from "../link-header";
 import {
   createRateLimitRecorder,
@@ -44,7 +44,7 @@ export interface GitHubAdapterOptions extends StorageAdapterOptions {
 }
 
 export function createGitHubAdapter(
-  coordinates: Pick<RepoCoordinates, "owner" | "repo">,
+  coordinates: ForgeRepoLocation,
   options: GitHubAdapterOptions,
 ): StorageAdapter {
   return new GitHubAdapter(coordinates, options);
@@ -204,10 +204,7 @@ class GitHubAdapter implements StorageAdapter {
     reset: "x-ratelimit-reset",
   });
 
-  constructor(
-    coordinates: Pick<RepoCoordinates, "owner" | "repo">,
-    options: GitHubAdapterOptions,
-  ) {
+  constructor(coordinates: ForgeRepoLocation, options: GitHubAdapterOptions) {
     this.ownerPath = encodeURIComponent(coordinates.owner);
     this.repoPath = encodeURIComponent(coordinates.repo);
     this.accessToken = options.accessToken;
@@ -645,7 +642,9 @@ class GitHubAdapter implements StorageAdapter {
   // The REST API has no compare-and-swap for a forced ref update, so main is
   // checked just before it. After a passphrase change only a device that
   // already has the new passphrase could commit in between.
-  private async replaceHistory(request: ReplaceHistoryRequest): Promise<CommitResult> {
+  private async replaceHistory(
+    request: ReplaceHistoryRequest,
+  ): Promise<CommitResult> {
     let commitSha: string;
     try {
       commitSha = await this.createRootCommit(request);

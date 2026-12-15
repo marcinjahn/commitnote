@@ -1,3 +1,5 @@
+import type { ProviderId } from "../forge/provider-id";
+
 export type KeyHandle = string;
 export type HostKeyAlgorithm = "AES-GCM" | "HMAC-SHA-256" | "HKDF";
 
@@ -69,7 +71,7 @@ export interface HostClock {
 
 export interface RememberedSessionRecord {
   repoUrl: string;
-  coordinates: { provider: "github" | "gitlab"; owner: string; repo: string };
+  coordinates: { provider: ProviderId; owner: string; repo: string };
   accessToken: string;
   keys: {
     contentKey: KeyHandle;

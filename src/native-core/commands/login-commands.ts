@@ -4,7 +4,7 @@ import type {
   StorageProvider,
 } from "../../forge/storage-provider";
 import { storageProviders } from "../../forge/registry";
-import { isProviderId, type ProviderId } from "../../forge/repo-coordinates";
+import { isProviderId, type ProviderId } from "../../forge/provider-id";
 import {
   initializeNotesRepo,
   inspectRepository,
@@ -120,17 +120,20 @@ export function createLoginCommands(context: {
     async "providers.list"(): Promise<Result<"providers.list">> {
       const now = new Date(host.clock.now());
       return {
-        providers: storageProviders(await app.registry()).flatMap((provider) => {
-          const login = provider.loginMethod;
-          if (login.kind !== "access-token-and-repository") return [];
-          return {
-            id: provider.id,
-            name: provider.name,
-            accessTokenHint: login.accessTokenHint ?? DEFAULT_ACCESS_TOKEN_HINT,
-            accessTokenCreationUrl: login.accessTokenCreationUrl(now),
-            repositoryCreationUrl: login.repositoryCreationUrl(),
-          };
-        }),
+        providers: storageProviders(await app.registry()).flatMap(
+          (provider) => {
+            const login = provider.loginMethod;
+            if (login.kind !== "access-token-and-repository") return [];
+            return {
+              id: provider.id,
+              name: provider.name,
+              accessTokenHint:
+                login.accessTokenHint ?? DEFAULT_ACCESS_TOKEN_HINT,
+              accessTokenCreationUrl: login.accessTokenCreationUrl(now),
+              repositoryCreationUrl: login.repositoryCreationUrl(),
+            };
+          },
+        ),
       };
     },
 

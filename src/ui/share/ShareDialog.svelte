@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { NotePath } from "../../changes/change";
-  import type { ProviderId } from "../../forge/repo-coordinates";
+  import type { ProviderId } from "../../forge/provider-id";
   import { sharesOfNote, type ShareEntry, type ShareIndex } from "../../share/share-index";
   import type { ShareError, ShareService } from "../../share/share-service";
   import type { WorkingTree } from "../../sync/working-tree";

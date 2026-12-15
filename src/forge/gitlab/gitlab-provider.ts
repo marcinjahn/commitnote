@@ -1,4 +1,5 @@
 import { defaultFetch, localDateStamp } from "../forge-http";
+import { PROVIDER_NAMES } from "../provider-id";
 import type { StorageProvider, RepositorySummary } from "../storage-provider";
 import { createGitLabAdapter } from "./gitlab-adapter";
 import { GITLAB_CAPABILITIES } from "./gitlab-capabilities";
@@ -47,23 +48,23 @@ function splitProjectPath(pathWithNamespace: string): {
 
 export function createGitLabProvider(
   options: GitLabProviderOptions = {},
-): StorageProvider {
+): StorageProvider<"gitlab"> {
   const fetchImpl = options.fetch ?? defaultFetch;
   const now = options.now ?? Date.now;
 
   return {
     id: "gitlab",
-    name: "GitLab",
+    name: PROVIDER_NAMES.gitlab,
     capabilities: GITLAB_CAPABILITIES,
     loginMethod: {
       kind: "access-token-and-repository",
-      accessTokenHint:
-        "A personal access token with the api scope, which GitLab's commit API requires.",
-      accessTokenCreationUrl,
-      repositoryCreationUrl: () => REPOSITORY_CREATION_URL,
+    accessTokenHint:
+      "A personal access token with the api scope, which GitLab's commit API requires.",
+    accessTokenCreationUrl,
+    repositoryCreationUrl: () => REPOSITORY_CREATION_URL,
 
-      async listRepositories(accessToken) {
-        const repositories: RepositorySummary[] = [];
+    async listRepositories(accessToken) {
+        const repositories: RepositorySummary<"gitlab">[] = [];
         let url: string | null =
           "/projects?membership=true&simple=true&per_page=100&order_by=path&sort=asc";
         for (

@@ -6,12 +6,13 @@ import {
   type ShareReadErrorKind,
   type ShareReaders,
 } from "../forge/share-host";
+import type { ProviderId } from "../forge/provider-id";
 import { sealShare } from "../share/share-envelope";
 import { formatShareLink } from "../share/share-link";
 import { createViewerController, type ViewerState } from "./viewer-state";
 
 const NOTE = { name: "Plan", markdown: "# Plan\n", sharedAt: "2026-01-01T00:00:00.000Z", updatedAt: null };
-const LOCATORS: Record<"github" | "gitlab", ShareLocator> = {
+const LOCATORS: Record<ProviderId, ShareLocator> = {
   github: { provider: "github", gistId: "a".repeat(32) },
   gitlab: { provider: "gitlab", snippetId: "123" },
 };
@@ -63,7 +64,7 @@ beforeAll(async () => {
   protectedWithImage = await seal("hunter2", argon2idDirect, true);
 }, 60_000);
 
-function hashFor(provider: "github" | "gitlab", sealed: Sealed): string {
+function hashFor(provider: ProviderId, sealed: Sealed): string {
   return new URL(formatShareLink("https://x.test/", LOCATORS[provider], sealed.linkSecret)).hash;
 }
 
@@ -71,7 +72,7 @@ function setup(options: {
   read: () => Promise<string>;
   hash?: string;
   supported?: boolean;
-  provider?: "github" | "gitlab";
+  provider?: ProviderId;
   argon2id?: Argon2idFunction;
   sealed?: Sealed;
 }) {

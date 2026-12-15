@@ -1,3 +1,4 @@
+import { PROVIDER_NAMES, type ProviderId } from "../forge/provider-id";
 import type { ViewerErrorKind } from "./viewer-state";
 
 export const VIEWER_TITLE = "Shared note · commitnote";
@@ -11,7 +12,6 @@ export const SHARE_INVITE_TEXT =
   "Shared with commitnote: end-to-end encrypted notes kept in your own GitHub or GitLab repository.";
 export const SHARE_INVITE_LINK_LABEL = "Try commitnote yourself";
 export const SHARE_INVITE_DISMISS_LABEL = "No thanks";
-const PROVIDER_NAMES = { github: "GitHub", gitlab: "GitLab" } as const;
 
 export function footerText(standalone: boolean): string {
   return standalone
@@ -21,7 +21,7 @@ export function footerText(standalone: boolean): string {
 
 export function describeViewerError(
   error: ViewerErrorKind,
-  provider: "github" | "gitlab" | null,
+  provider: ProviderId | null,
   standalone: boolean,
 ): string {
   const host = provider ? PROVIDER_NAMES[provider] : "the host";

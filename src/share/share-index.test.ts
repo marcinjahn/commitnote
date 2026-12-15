@@ -153,6 +153,24 @@ describe("parseShareIndex", () => {
     );
   });
 
+  it("reads stored indexes of both providers and writes them back unchanged", () => {
+    const entryJson = (locator: string) =>
+      `{"linkSecret":"secret","locator":${locator},"name":"Note","note":{"path":["x"],"state":"active"},"password":null,"sharedAt":"2026-01-01T00:00:00.000Z","source":{"blobSha":"b","commit":"c","storedPath":"s"},"updatedAt":null}`;
+    const stored = `{"shares":{"a":${entryJson('{"gistId":"abc123","provider":"github"}')},"b":${entryJson('{"provider":"gitlab","snippetId":"42"}')}},"version":1}`;
+
+    const index = parseShareIndex(stored);
+
+    expect(index.entries.get("a")?.locator).toEqual({
+      provider: "github",
+      gistId: "abc123",
+    });
+    expect(index.entries.get("b")?.locator).toEqual({
+      provider: "gitlab",
+      snippetId: "42",
+    });
+    expect(serializeShareIndex(index)).toBe(stored);
+  });
+
   it("writes a label before the link secret", () => {
     const text = serializeShareIndex(
       indexOf(entry("a", active("x"), { label: "Team link" })),

@@ -13,6 +13,7 @@ import type {
 import { commitOnBranch } from "../fake/in-memory-git-repo";
 import type { InMemoryGitRepo } from "../fake/in-memory-git-repo";
 import type { MockFailure } from "../fake/mock-faults";
+import { PROVIDER_IDS } from "../provider-id";
 import { ROOT_LISTING_LIMIT } from "../storage-adapter";
 import { SHARE_FILE, shareImageFileName } from "../share-files";
 import type { ShareContent, ShareHost, ShareLocator } from "../share-host";
@@ -1201,7 +1202,7 @@ export function describeStorageAdapterContract(
       it("creates a share whose hosted content equals the envelope", async () => {
         const { subject, host } = await createSubject();
         const locator = await host.create(content("envelope-text"));
-        expect(["github", "gitlab"]).toContain(locator.provider);
+        expect(PROVIDER_IDS).toContain(locator.provider);
         expect(await read(subject, locator)).toEqual(envelopeOnly("envelope-text"));
       });
 

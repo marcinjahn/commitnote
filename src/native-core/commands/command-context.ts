@@ -1,4 +1,4 @@
-import { isProviderId, type ProviderId } from "../../forge/repo-coordinates";
+import { isProviderId, type ProviderId } from "../../forge/provider-id";
 import type { CoreError, CoreEvents } from "../api";
 import { coreLevelError } from "../core-errors";
 

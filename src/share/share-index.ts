@@ -5,7 +5,8 @@ import type { Keyring } from "../crypto/keyring";
 import { decryptNote, encryptNote } from "../crypto/note-cipher";
 import { secureRandom, type RandomSource } from "../crypto/random";
 import type { TreeEntry } from "../forge/storage-adapter";
-import type { ShareLocator } from "../forge/share-host";
+import { isProviderId, type ProviderId } from "../forge/provider-id";
+import type { ShareLocator, ShareLocatorOf } from "../forge/share-host";
 import { SHARES_PATH } from "../format/v1";
 
 const SHARE_FORMAT_VERSION = 1;
@@ -72,15 +73,39 @@ function isString(value: unknown): value is string {
   return typeof value === "string";
 }
 
+interface ShareLocatorCodec<P extends ProviderId> {
+  parse(value: Record<string, unknown>): ShareLocatorOf<P> | null;
+  toJson(locator: ShareLocatorOf<P>): Record<string, unknown>;
+}
+
+const SHARE_LOCATOR_CODECS: {
+  readonly [P in ProviderId]: ShareLocatorCodec<P>;
+} = {
+  github: {
+    parse: (value) =>
+      isString(value.gistId)
+        ? { provider: "github", gistId: value.gistId }
+        : null,
+    toJson: (locator) => ({
+      gistId: locator.gistId,
+      provider: locator.provider,
+    }),
+  },
+  gitlab: {
+    parse: (value) =>
+      isString(value.snippetId)
+        ? { provider: "gitlab", snippetId: value.snippetId }
+        : null,
+    toJson: (locator) => ({
+      provider: locator.provider,
+      snippetId: locator.snippetId,
+    }),
+  },
+};
+
 function parseLocator(value: unknown): ShareLocator | null {
-  if (!isRecord(value)) return null;
-  if (value.provider === "github" && isString(value.gistId)) {
-    return { provider: "github", gistId: value.gistId };
-  }
-  if (value.provider === "gitlab" && isString(value.snippetId)) {
-    return { provider: "gitlab", snippetId: value.snippetId };
-  }
-  return null;
+  if (!isRecord(value) || !isProviderId(value.provider)) return null;
+  return SHARE_LOCATOR_CODECS[value.provider].parse(value);
 }
 
 function parsePath(value: unknown, allowEmpty: boolean): NotePath | null {
@@ -184,10 +209,11 @@ function byCodeUnits(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-function locatorJson(locator: ShareLocator): Record<string, unknown> {
-  return locator.provider === "github"
-    ? { gistId: locator.gistId, provider: locator.provider }
-    : { provider: locator.provider, snippetId: locator.snippetId };
+function locatorJson<P extends ProviderId>(
+  locator: ShareLocatorOf<P>,
+): Record<string, unknown> {
+  const codec: ShareLocatorCodec<P> = SHARE_LOCATOR_CODECS[locator.provider];
+  return codec.toJson(locator);
 }
 
 function noteJson(note: ShareNoteLocation): Record<string, unknown> {

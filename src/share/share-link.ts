@@ -1,14 +1,41 @@
 import { LANDING_URL } from "../app/site-urls";
 import { fromBase64Url } from "../crypto/base64";
-import type { ShareLocator } from "../forge/share-host";
+import { PROVIDER_IDS, type ProviderId } from "../forge/provider-id";
+import type { ShareLocator, ShareLocatorOf } from "../forge/share-host";
 
 export const SHARE_HASH_PREFIX = "#share=";
 
 const LINK_VERSION = "1";
-const GIST_ID_RE = /^[0-9a-f]{20,64}$/;
-const SNIPPET_ID_RE = /^[1-9][0-9]{0,18}$/;
 const LINK_SECRET_RE = /^[A-Za-z0-9_-]{43}$/;
 const LINK_SECRET_BYTES = 32;
+
+interface ShareLinkCodec<P extends ProviderId> {
+  readonly code: string;
+  readonly idPattern: RegExp;
+  idOf(locator: ShareLocatorOf<P>): string;
+  locatorOf(id: string): ShareLocatorOf<P>;
+}
+
+const SHARE_LINK_CODECS: { readonly [P in ProviderId]: ShareLinkCodec<P> } = {
+  github: {
+    code: "gh",
+    idPattern: /^[0-9a-f]{20,64}$/,
+    idOf: (locator) => locator.gistId,
+    locatorOf: (gistId) => ({ provider: "github", gistId }),
+  },
+  gitlab: {
+    code: "gl",
+    idPattern: /^[1-9][0-9]{0,18}$/,
+    idOf: (locator) => locator.snippetId,
+    locatorOf: (snippetId) => ({ provider: "gitlab", snippetId }),
+  },
+};
+
+function codecOf<P extends ProviderId>(
+  locator: ShareLocatorOf<P>,
+): ShareLinkCodec<P> {
+  return SHARE_LINK_CODECS[locator.provider];
+}
 
 export function isShareHash(hash: string): boolean {
   return hash.startsWith(SHARE_HASH_PREFIX);
@@ -27,10 +54,8 @@ export function formatShareLink(
   locator: ShareLocator,
   linkSecret: string,
 ): string {
-  const parts =
-    locator.provider === "github"
-      ? [LINK_VERSION, "gh", locator.gistId, linkSecret]
-      : [LINK_VERSION, "gl", locator.snippetId, linkSecret];
+  const codec = codecOf(locator);
+  const parts = [LINK_VERSION, codec.code, codec.idOf(locator), linkSecret];
   return `${base}${SHARE_HASH_PREFIX}${parts.join(".")}`;
 }
 
@@ -63,25 +88,16 @@ export function parseShareLink(hash: string): ParsedShareLink {
   if (parts[0] !== LINK_VERSION) {
     return INVALID;
   }
-  if (parts[1] === "gh" && parts.length === 4) {
-    const [, , gistId, linkSecret] = parts;
-    if (GIST_ID_RE.test(gistId) && isValidLinkSecret(linkSecret)) {
-      return {
-        kind: "valid",
-        locator: { provider: "github", gistId },
-        linkSecret,
-      };
-    }
+  if (parts.length !== 4) {
     return INVALID;
   }
-  if (parts[1] === "gl" && parts.length === 4) {
-    const [, , snippetId, linkSecret] = parts;
-    if (SNIPPET_ID_RE.test(snippetId) && isValidLinkSecret(linkSecret)) {
-      return {
-        kind: "valid",
-        locator: { provider: "gitlab", snippetId },
-        linkSecret,
-      };
+  const [, code, id, linkSecret] = parts;
+  for (const provider of PROVIDER_IDS) {
+    const codec = SHARE_LINK_CODECS[provider];
+    if (codec.code === code) {
+      return codec.idPattern.test(id) && isValidLinkSecret(linkSecret)
+        ? { kind: "valid", locator: codec.locatorOf(id), linkSecret }
+        : INVALID;
     }
   }
   return INVALID;

@@ -7,6 +7,7 @@ import {
   shareActionsLabel,
   shareDialogTitle,
   shareExplanation,
+  SHARES_UNAVAILABLE_MESSAGE,
   messageText,
   SHARE_UNCHANGED_TEXT,
   SHARE_UPDATED_TEXT,
@@ -125,6 +126,14 @@ describe("describeShareError", () => {
     );
     expect(messageText(parts)).toBe(
       `Too many requests to GitLab right now. Try again in ${wait}.`,
+    );
+  });
+});
+
+describe("SHARES_UNAVAILABLE_MESSAGE", () => {
+  it("is the text of the sharesUnavailable error", () => {
+    expect(SHARES_UNAVAILABLE_MESSAGE).toBe(
+      messageText(describeShareError({ kind: "sharesUnavailable" }, "github")),
     );
   });
 });

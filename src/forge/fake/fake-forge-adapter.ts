@@ -22,7 +22,7 @@ import type {
   AdapterCapabilities,
   ProviderCapabilities,
 } from "../provider-capabilities";
-import type { ProviderId } from "../repo-coordinates";
+import type { ProviderId } from "../provider-id";
 import { fakeForgeCapabilities } from "./fake-forge-capabilities";
 import {
   createFakeShareStore,
@@ -482,7 +482,9 @@ export class FakeForgeAdapter implements StorageAdapter {
     return await this.repo.putBlobBytes(bytes);
   }
 
-  private async replaceHistory(request: ReplaceHistoryRequest): Promise<CommitResult> {
+  private async replaceHistory(
+    request: ReplaceHistoryRequest,
+  ): Promise<CommitResult> {
     if (!this.canWrite) {
       throw new StorageError("Forbidden");
     }
