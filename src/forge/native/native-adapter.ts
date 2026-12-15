@@ -134,6 +134,11 @@ class NativeAdapter implements StorageAdapter {
     observedRateLimit: { supported: false },
     sharing: NATIVE_CAPABILITIES.sharing,
     repositoryLink: NATIVE_CAPABILITIES.repositoryLink,
+    dataDeletion: {
+      by: "app",
+      deleteNotesRepo: () => this.deleteNotesRepo(),
+      notesRepoExists: () => this.notesRepoExists(),
+    },
   };
   private readonly client: StorageServiceClient;
   private readonly onContentCreatingRequest: StorageAdapterOptions["onContentCreatingRequest"];
@@ -397,6 +402,23 @@ class NativeAdapter implements StorageAdapter {
         message: request.message,
       }),
     );
+  }
+
+  private deleteNotesRepo(): Promise<void> {
+    this.report("deleteNotesRepo");
+    return this.authorized((authToken) =>
+      this.client.deleteNotesRepo(this.notesRepoId, authToken),
+    );
+  }
+
+  private async notesRepoExists(): Promise<boolean> {
+    try {
+      await this.client.getPublicParameters(this.notesRepoId);
+      return true;
+    } catch (error) {
+      if (isStorageError(error, "NotFound")) return false;
+      throw error;
+    }
   }
 
   async listCommits(request: ListCommitsRequest): Promise<CommitSummary[]> {

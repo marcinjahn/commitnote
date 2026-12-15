@@ -25,6 +25,12 @@ export function createLazyForgeAdapter(
   const unsupported = (operation: string) =>
     new Error(`${operation} is not supported`);
 
+  const appDataDeletion = (a: StorageAdapter) => {
+    const { dataDeletion } = a.capabilities;
+    if (dataDeletion.by !== "app") throw unsupported("deleteNotesRepo");
+    return dataDeletion;
+  };
+
   const capabilities: AdapterCapabilities = {
     atomicCommits:
       declared.atomicCommits === "native"
@@ -91,6 +97,16 @@ export function createLazyForgeAdapter(
       : { supported: false },
     sharing: declared.sharing,
     repositoryLink: declared.repositoryLink,
+    dataDeletion:
+      declared.dataDeletion.by === "app"
+        ? {
+            by: "app",
+            deleteNotesRepo: () =>
+              resolved().then((a) => appDataDeletion(a).deleteNotesRepo()),
+            notesRepoExists: () =>
+              resolved().then((a) => appDataDeletion(a).notesRepoExists()),
+          }
+        : declared.dataDeletion,
   };
 
   return {

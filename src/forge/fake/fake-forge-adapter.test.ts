@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { REPO_CONFIG_PATH } from "../../format/v1";
 import { StorageError } from "../errors";
 import type { ContentCreatingRequest } from "../storage-adapter";
-import { supportedCapability } from "../testing/capability-access";
+import { appDataDeletion, supportedCapability } from "../testing/capability-access";
 import { FakeForgeAdapter } from "./fake-forge-adapter";
+import { GITHUB_DATA_DELETION } from "../github/github-capabilities";
 import { fakeForgeCapabilities } from "./fake-forge-capabilities";
 import { createFakeShareStore } from "./fake-share-store";
 
@@ -337,6 +338,57 @@ describe("FakeForgeAdapter.readBlob", () => {
   });
 });
 
+describe("FakeForgeAdapter data deletion", () => {
+  const byApp = () =>
+    new FakeForgeAdapter({ capabilities: fakeForgeCapabilities(20, { by: "app" }) });
+
+  it("rejects every notes repo operation with NotFound once deleted, but not share operations", async () => {
+    const adapter = byApp();
+    await adapter.initialize("{}", "init");
+    const head = await adapter.getHead();
+    const deletion = appDataDeletion(adapter);
+    expect(await deletion.notesRepoExists()).toBe(true);
+
+    await deletion.deleteNotesRepo();
+
+    expect(await deletion.notesRepoExists()).toBe(false);
+    await expect(adapter.getHead()).rejects.toMatchObject({ kind: "NotFound" });
+    await expect(adapter.inspect()).rejects.toMatchObject({ kind: "NotFound" });
+    await expect(adapter.listTree(head)).rejects.toMatchObject({
+      kind: "NotFound",
+    });
+    await expect(
+      adapter.commit({ parent: head, changes: [], message: "m" }),
+    ).rejects.toMatchObject({ kind: "NotFound" });
+    await expect(deletion.deleteNotesRepo()).rejects.toMatchObject({
+      kind: "NotFound",
+    });
+    const locator = await adapter.shareHost.create({ envelope: "e", images: [] });
+    await adapter.shareHost.delete(locator);
+  });
+
+  it("reports the delete as a content-creating request and can fail it", async () => {
+    const reported: ContentCreatingRequest[] = [];
+    const adapter = new FakeForgeAdapter({
+      capabilities: fakeForgeCapabilities(20, { by: "app" }),
+      onContentCreatingRequest: (request) => reported.push(request),
+    });
+    adapter.failNext("deleteNotesRepo", new StorageError("Server"));
+
+    await expect(appDataDeletion(adapter).deleteNotesRepo()).rejects.toMatchObject(
+      { kind: "Server" },
+    );
+    expect(reported).toEqual([]);
+    await appDataDeletion(adapter).deleteNotesRepo();
+    expect(reported).toEqual([{ operation: "deleteNotesRepo" }]);
+  });
+
+  it("carries only the declaration when the user deletes the data", () => {
+    const adapter = new FakeForgeAdapter();
+    expect(adapter.capabilities.dataDeletion).toEqual(GITHUB_DATA_DELETION);
+  });
+});
+
 describe("FakeForgeAdapter.shareHost", () => {
   it("fails with Server when the share storage rejects the write", async () => {
     const values = new Map<string, string>();
@@ -370,7 +422,7 @@ describe("FakeForgeAdapter.shareHost", () => {
       new FakeForgeAdapter(
         declared === undefined
           ? undefined
-          : { capabilities: fakeForgeCapabilities(declared) },
+          : { capabilities: fakeForgeCapabilities(declared, GITHUB_DATA_DELETION) },
       ).capabilities.sharing.maxImages;
     expect(maxImages()).toBe(20);
     expect(maxImages(9)).toBe(9);

@@ -36,6 +36,8 @@ import {
   GITHUB_WRITE_LIMITS,
   gitHubCommitCost,
 } from "../../forge/github/github-adapter";
+import { GITHUB_DATA_DELETION } from "../../forge/github/github-capabilities";
+import { GITLAB_DATA_DELETION } from "../../forge/gitlab/gitlab-capabilities";
 import { createGitHubProvider } from "../../forge/github/github-provider";
 import type {
   StorageAdapterFactory,
@@ -131,6 +133,12 @@ export interface FakeForgeControls {
   hold(repoKey: string, operation: HoldableOperation): void;
   /** Resume the calls held on `operation`, in call order, and stop holding. */
   release(repoKey: string, operation: HoldableOperation): void;
+  /**
+   * Delete a Native storage notes repo as another device would: sessions
+   * already using it get `NotFound` from then on, and the ID can be created
+   * again, empty.
+   */
+  deleteNotesRepo(notesRepoId: string): void;
 }
 
 /** Share store provider and declared capabilities of one fake provider slot. */
@@ -165,6 +173,14 @@ function createRejectingAdapter(
       observedRateLimit: { supported: true, current: () => null },
       sharing: capabilities.sharing,
       repositoryLink: capabilities.repositoryLink,
+      dataDeletion:
+        capabilities.dataDeletion.by === "app"
+          ? {
+              by: "app",
+              deleteNotesRepo: reject,
+              notesRepoExists: reject,
+            }
+          : capabilities.dataDeletion,
     },
   };
 }
@@ -256,11 +272,11 @@ export async function createFakeForge(options?: {
   const shareStore = createFakeShareStore(options?.shareStorage);
   const githubSlot: FakeForgeSlot = {
     shares: { store: shareStore, provider: "github" },
-    capabilities: fakeForgeCapabilities(20),
+    capabilities: fakeForgeCapabilities(20, GITHUB_DATA_DELETION),
   };
   const gitlabSlot: FakeForgeSlot = {
     shares: { store: shareStore, provider: "gitlab" },
-    capabilities: fakeForgeCapabilities(9),
+    capabilities: fakeForgeCapabilities(9, GITLAB_DATA_DELETION),
   };
   const holds = createForgeHolds();
   const slowed = (repoKey: string, adapter: StorageAdapter): StorageAdapter =>
@@ -451,6 +467,12 @@ export async function createFakeForge(options?: {
     },
     release(repoKey, operation) {
       holds.release(repoKey, operation);
+    },
+    deleteNotesRepo(notesRepoId) {
+      if (nativeStorage === null) {
+        throw new Error("The fake forge has no Native storage");
+      }
+      nativeStorage.deleteNotesRepo(notesRepoId.toLowerCase());
     },
   };
 

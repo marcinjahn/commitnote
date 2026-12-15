@@ -11,6 +11,20 @@ export interface SharingCapability {
   readonly needsExtraTokenPermissions: boolean;
 }
 
+/**
+ * Who deletes the notes repo and its shares. `app`: the app does, through the
+ * adapter. `user`: the user does at the provider, so the app only tells them
+ * where: `shareNoun` is what shares are called at the provider and
+ * `repositoryDeleteHint` says how to delete the repository there.
+ */
+export type DataDeletionCapability =
+  | { readonly by: "app" }
+  | {
+      readonly by: "user";
+      readonly shareNoun: string;
+      readonly repositoryDeleteHint: string;
+    };
+
 /** Static and JSON-serialisable; declared by every StorageProvider. */
 export interface ProviderCapabilities {
   /**
@@ -27,6 +41,7 @@ export interface ProviderCapabilities {
   readonly sharing: SharingCapability;
   /** A repository has a web page to link to. */
   readonly repositoryLink: boolean;
+  readonly dataDeletion: DataDeletionCapability;
 }
 
 export type CapabilityKey = keyof ProviderCapabilities;
@@ -77,6 +92,21 @@ export interface AdapterCapabilityOf {
       };
   readonly sharing: SharingCapability;
   readonly repositoryLink: boolean;
+  readonly dataDeletion:
+    | Extract<DataDeletionCapability, { readonly by: "user" }>
+    | {
+        readonly by: "app";
+        /**
+         * Deletes the notes repo. Rejects with NotFound once it is gone,
+         * Unauthorized when the auth token is not accepted.
+         */
+        deleteNotesRepo(): Promise<void>;
+        /**
+         * Whether the notes repo exists, read without credentials. Answers
+         * `false` for NotFound, rejects on any other failure.
+         */
+        notesRepoExists(): Promise<boolean>;
+      };
 }
 
 // Indexing AdapterCapabilityOf by every CapabilityKey makes a new key in
@@ -96,5 +126,13 @@ export function declaredCapabilities(
     observedRateLimit: capabilities.observedRateLimit.supported,
     sharing: { ...capabilities.sharing },
     repositoryLink: capabilities.repositoryLink,
+    dataDeletion:
+      capabilities.dataDeletion.by === "app"
+        ? { by: "app" }
+        : {
+            by: "user",
+            shareNoun: capabilities.dataDeletion.shareNoun,
+            repositoryDeleteHint: capabilities.dataDeletion.repositoryDeleteHint,
+          },
   };
 }

@@ -36,7 +36,7 @@ import type {
 import { isShareImageFileName, shareContentFiles } from "../share-files";
 import type { ShareContent, ShareHost, ShareLocator } from "../share-host";
 import type { AdapterCapabilities } from "../provider-capabilities";
-import { GITHUB_CAPABILITIES } from "./github-capabilities";
+import { GITHUB_CAPABILITIES, GITHUB_DATA_DELETION } from "./github-capabilities";
 
 export interface GitHubAdapterOptions extends StorageAdapterOptions {
   readonly fetch?: typeof fetch;
@@ -189,6 +189,7 @@ class GitHubAdapter implements StorageAdapter {
     },
     sharing: GITHUB_CAPABILITIES.sharing,
     repositoryLink: GITHUB_CAPABILITIES.repositoryLink,
+    dataDeletion: GITHUB_DATA_DELETION,
   };
   private readonly ownerPath: string;
   private readonly repoPath: string;

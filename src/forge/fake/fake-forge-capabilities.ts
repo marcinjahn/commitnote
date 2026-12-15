@@ -1,8 +1,12 @@
-import type { ProviderCapabilities } from "../provider-capabilities";
+import type {
+  DataDeletionCapability,
+  ProviderCapabilities,
+} from "../provider-capabilities";
 
-/** What `FakeForgeAdapter` really does; only the sharing limit differs per slot. */
+/** What `FakeForgeAdapter` really does; only the sharing limit and data deletion differ per slot. */
 export function fakeForgeCapabilities(
   maxSharedImages: number,
+  dataDeletion: DataDeletionCapability,
 ): ProviderCapabilities {
   return {
     atomicCommits: "native",
@@ -14,5 +18,6 @@ export function fakeForgeCapabilities(
       needsExtraTokenPermissions: true,
     },
     repositoryLink: true,
+    dataDeletion,
   };
 }

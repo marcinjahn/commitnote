@@ -141,7 +141,8 @@ export type ContentCreatingOperation =
   | "updateProject"
   | "createShare"
   | "updateShare"
-  | "deleteShare";
+  | "deleteShare"
+  | "deleteNotesRepo";
 
 export type AtomicCommitSupport =
   | { readonly kind: "available" }

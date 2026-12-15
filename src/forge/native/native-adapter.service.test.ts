@@ -365,35 +365,23 @@ function newNotesRepo(): {
   return { backdoor, parents };
 }
 
-// Notes repos that were never initialised answer 404, which is as good as deleted.
-const ACCEPTED_DELETE_OUTCOMES = new Set(["204", "404"]);
-
 // A full run creates about 100 notes repos, deleted one at a time at roughly 100 ms each.
 const NOTES_REPO_CLEAN_UP_TIMEOUT_MS = 120_000;
 
 afterAll(async () => {
-  const outcomeCounts = new Map<string, number>();
-  const count = (outcome: string) =>
-    outcomeCounts.set(outcome, (outcomeCounts.get(outcome) ?? 0) + 1);
-  for (const { notesRepoId, authToken } of createdNotesRepos) {
+  const failureCounts = new Map<string, number>();
+  for (const { client, notesRepoId, authToken } of createdNotesRepos) {
     try {
-      const response = await fetch(
-        `${serviceUrl}/v1/notes-repos/${notesRepoId}`,
-        {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${authToken}` },
-        },
-      );
-      count(String(response.status));
-    } catch {
-      count("network failure");
+      await client.deleteNotesRepo(notesRepoId, authToken);
+    } catch (error) {
+      // Notes repos that were never initialised, or that a test deleted, answer NotFound.
+      if (isStorageError(error, "NotFound")) continue;
+      const outcome = isStorageError(error) ? error.kind : "unexpected error";
+      failureCounts.set(outcome, (failureCounts.get(outcome) ?? 0) + 1);
     }
   }
-  const failures = [...outcomeCounts].filter(
-    ([outcome]) => !ACCEPTED_DELETE_OUTCOMES.has(outcome),
-  );
-  if (failures.length > 0) {
-    const summary = failures
+  if (failureCounts.size > 0) {
+    const summary = [...failureCounts]
       .map(([outcome, repos]) => `${repos} x ${outcome}`)
       .join(", ");
     throw new Error(

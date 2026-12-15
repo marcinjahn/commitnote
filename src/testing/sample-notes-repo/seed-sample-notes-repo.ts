@@ -54,6 +54,7 @@ interface SampleRepoAdapterOptions {
   readonly onContentCreatingRequest?: StorageAdapterOptions["onContentCreatingRequest"];
   readonly shares?: FakeForgeAdapterShares;
   readonly capabilities?: ProviderCapabilities;
+  readonly onNotesRepoDeleted?: () => void;
 }
 
 export async function createAdapterFor(
@@ -89,5 +90,6 @@ export async function createAdapterFor(
     onContentCreatingRequest: options?.onContentCreatingRequest,
     shares: options?.shares,
     capabilities: options?.capabilities,
+    onNotesRepoDeleted: options?.onNotesRepoDeleted,
   });
 }

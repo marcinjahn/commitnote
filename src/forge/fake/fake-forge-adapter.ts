@@ -23,6 +23,7 @@ import type {
   AdapterCapabilities,
   ProviderCapabilities,
 } from "../provider-capabilities";
+import { GITHUB_DATA_DELETION } from "../github/github-capabilities";
 import { fakeForgeCapabilities } from "./fake-forge-capabilities";
 import {
   createFakeShareStore,
@@ -60,7 +61,8 @@ export type FailableOperation =
   | "readFileAt"
   | "createShare"
   | "updateShare"
-  | "deleteShare";
+  | "deleteShare"
+  | "deleteNotesRepo";
 
 function persistShare<T>(write: () => T): T {
   try {
@@ -107,6 +109,8 @@ export class FakeForgeAdapter implements StorageAdapter {
     ((request: ContentCreatingRequest) => void) | undefined;
   private readonly blobCache = new Map<string, string>();
   private readonly blobReadLog: string[] = [];
+  private readonly onNotesRepoDeleted: (() => void) | undefined;
+  private notesRepoDeleted = false;
   private getHeadCount = 0;
   private listTreeCount = 0;
   private readonly pendingFailures = new Map<
@@ -121,14 +125,18 @@ export class FakeForgeAdapter implements StorageAdapter {
     onContentCreatingRequest?: (request: ContentCreatingRequest) => void;
     shares?: FakeForgeAdapterShares;
     capabilities?: ProviderCapabilities;
+    /** Runs once, when the notes repo is deleted by this adapter or from outside. */
+    onNotesRepoDeleted?: () => void;
   }) {
+    this.onNotesRepoDeleted = options?.onNotesRepoDeleted;
     this.repo = options?.repo ?? new InMemoryGitRepo();
     this.canWrite = options?.canWrite ?? true;
     this.defaultBranch = options?.defaultBranch ?? MAIN_BRANCH;
     this.onContentCreatingRequest = options?.onContentCreatingRequest;
     const store = options?.shares?.store ?? createFakeShareStore();
     const provider = options?.shares?.provider ?? DEFAULT_SHARE_PROVIDER;
-    const declared = options?.capabilities ?? fakeForgeCapabilities(20);
+    const declared =
+      options?.capabilities ?? fakeForgeCapabilities(20, GITHUB_DATA_DELETION);
     this.capabilities = {
       atomicCommits: { kind: "native" },
       historyRemoval: {
@@ -144,6 +152,14 @@ export class FakeForgeAdapter implements StorageAdapter {
         : { supported: false },
       sharing: declared.sharing,
       repositoryLink: declared.repositoryLink,
+      dataDeletion:
+        declared.dataDeletion.by === "app"
+          ? {
+              by: "app",
+              deleteNotesRepo: () => this.deleteNotesRepo(),
+              notesRepoExists: () => Promise.resolve(!this.notesRepoDeleted),
+            }
+          : declared.dataDeletion,
     };
     this.shareHost = {
       create: async (content) => {
@@ -173,6 +189,32 @@ export class FakeForgeAdapter implements StorageAdapter {
         store.delete(locator);
       },
     };
+  }
+
+  private throwIfNotesRepoDeleted(): void {
+    if (this.notesRepoDeleted) {
+      throw new StorageError("NotFound", { message: "notes repo deleted" });
+    }
+  }
+
+  private async deleteNotesRepo(): Promise<void> {
+    this.throwIfFailing("deleteNotesRepo");
+    this.throwIfNotesRepoDeleted();
+    this.report({ operation: "deleteNotesRepo" });
+    this.markNotesRepoDeleted();
+  }
+
+  /**
+   * Delete the notes repo as another device would: no failure injection, no
+   * report, and a no-op when it is already deleted.
+   */
+  deleteNotesRepoFromAnotherDevice(): void {
+    if (!this.notesRepoDeleted) this.markNotesRepoDeleted();
+  }
+
+  private markNotesRepoDeleted(): void {
+    this.notesRepoDeleted = true;
+    this.onNotesRepoDeleted?.();
   }
 
   async pushFromAnotherDevice(
@@ -259,6 +301,7 @@ export class FakeForgeAdapter implements StorageAdapter {
   }
 
   async inspect(): Promise<RepoInspection> {
+    this.throwIfNotesRepoDeleted();
     this.throwIfFailing("inspect");
 
     if (!this.repo.hasCommits()) {
@@ -297,6 +340,7 @@ export class FakeForgeAdapter implements StorageAdapter {
   }
 
   async initialize(configText: string, message: string): Promise<CommitResult> {
+    this.throwIfNotesRepoDeleted();
     if (!this.canWrite) {
       throw new StorageError("Forbidden");
     }
@@ -329,6 +373,7 @@ export class FakeForgeAdapter implements StorageAdapter {
   }
 
   async getHead(): Promise<string> {
+    this.throwIfNotesRepoDeleted();
     this.getHeadCount += 1;
     this.throwIfFailing("getHead");
 
@@ -342,6 +387,7 @@ export class FakeForgeAdapter implements StorageAdapter {
   }
 
   async listTree(commitSha: string): Promise<TreeEntry[]> {
+    this.throwIfNotesRepoDeleted();
     this.listTreeCount += 1;
     this.throwIfFailing("listTree");
 
@@ -367,6 +413,7 @@ export class FakeForgeAdapter implements StorageAdapter {
   }
 
   async readBlob(sha: string): Promise<string> {
+    this.throwIfNotesRepoDeleted();
     this.blobReadLog.push(sha);
     const cached = this.blobCache.get(sha);
     if (cached !== undefined) {
@@ -384,6 +431,7 @@ export class FakeForgeAdapter implements StorageAdapter {
   }
 
   async readBlobBytes(sha: string): Promise<Uint8Array> {
+    this.throwIfNotesRepoDeleted();
     this.blobReadLog.push(sha);
     this.throwIfFailing("readBlobBytes");
 
@@ -395,6 +443,7 @@ export class FakeForgeAdapter implements StorageAdapter {
   }
 
   async listCommits(request: ListCommitsRequest): Promise<CommitSummary[]> {
+    this.throwIfNotesRepoDeleted();
     this.throwIfFailing("listCommits");
 
     const touching = this.repo.commitsTouching(request.from, request.path);
@@ -411,6 +460,7 @@ export class FakeForgeAdapter implements StorageAdapter {
   async findOldestCommit(
     request: FindOldestCommitRequest,
   ): Promise<CommitSummary | null> {
+    this.throwIfNotesRepoDeleted();
     this.throwIfFailing("findOldestCommit");
 
     const touching = this.repo.commitsTouching(request.from, request.path);
@@ -427,6 +477,7 @@ export class FakeForgeAdapter implements StorageAdapter {
     commitSha: string,
     path: string,
   ): Promise<FileAtCommit | null> {
+    this.throwIfNotesRepoDeleted();
     this.throwIfFailing("readFileAt");
 
     const blobSha = this.repo.fileAt(commitSha, path);
@@ -440,6 +491,7 @@ export class FakeForgeAdapter implements StorageAdapter {
   }
 
   async commit(request: CommitRequest): Promise<CommitResult> {
+    this.throwIfNotesRepoDeleted();
     if (!this.canWrite) {
       throw new StorageError("Forbidden");
     }
@@ -476,6 +528,7 @@ export class FakeForgeAdapter implements StorageAdapter {
   }
 
   private async createBlob(bytes: Uint8Array): Promise<string> {
+    this.throwIfNotesRepoDeleted();
     if (!this.canWrite) {
       throw new StorageError("Forbidden");
     }
@@ -487,6 +540,7 @@ export class FakeForgeAdapter implements StorageAdapter {
   private async replaceHistory(
     request: ReplaceHistoryRequest,
   ): Promise<CommitResult> {
+    this.throwIfNotesRepoDeleted();
     if (!this.canWrite) {
       throw new StorageError("Forbidden");
     }

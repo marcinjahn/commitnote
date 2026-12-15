@@ -21,6 +21,11 @@ export interface FakeNativeStorage {
    * IDs it had not seen.
    */
   readonly notesRepos: ReadonlyMap<string, FakeForgeAdapter>;
+  /**
+   * Delete a notes repo as another device would: its adapters answer
+   * `NotFound` from then on and the ID can be created again, empty.
+   */
+  deleteNotesRepo(notesRepoId: string): void;
 }
 
 export async function createFakeNativeStorage(options: {
@@ -33,16 +38,22 @@ export async function createFakeNativeStorage(options: {
   ) => StorageAdapter;
 }): Promise<FakeNativeStorage> {
   const { shares, latency, wrap } = options;
-  const notesRepos = new Map<string, FakeForgeAdapter>([
-    [
-      FAKE_NATIVE_SAMPLE_NOTES_REPO_ID,
-      await createSampleNotesRepoAdapter({
-        shares,
-        capabilities: NATIVE_CAPABILITIES,
-      }),
-    ],
-  ]);
+  const notesRepos = new Map<string, FakeForgeAdapter>();
   const wrapped = new Map<string, StorageAdapter>();
+
+  function forget(notesRepoId: string, notesRepo: FakeForgeAdapter): void {
+    if (notesRepos.get(notesRepoId) !== notesRepo) return;
+    notesRepos.delete(notesRepoId);
+    wrapped.delete(notesRepoId);
+  }
+
+  const sampleNotesRepo = await createSampleNotesRepoAdapter({
+    shares,
+    capabilities: NATIVE_CAPABILITIES,
+    onNotesRepoDeleted: () =>
+      forget(FAKE_NATIVE_SAMPLE_NOTES_REPO_ID, sampleNotesRepo),
+  });
+  notesRepos.set(FAKE_NATIVE_SAMPLE_NOTES_REPO_ID, sampleNotesRepo);
 
   const provider: StorageProvider<"native"> = {
     id: "native",
@@ -64,10 +75,12 @@ export async function createFakeNativeStorage(options: {
       if (adapter === undefined) {
         let notesRepo = notesRepos.get(notesRepoId);
         if (notesRepo === undefined) {
-          notesRepo = new FakeForgeAdapter({
+          const created: FakeForgeAdapter = new FakeForgeAdapter({
             shares,
             capabilities: NATIVE_CAPABILITIES,
+            onNotesRepoDeleted: () => forget(notesRepoId, created),
           });
+          notesRepo = created;
           notesRepos.set(notesRepoId, notesRepo);
         }
         adapter = wrap(notesRepoId, notesRepo);
@@ -76,5 +89,15 @@ export async function createFakeNativeStorage(options: {
       return adapter;
     },
   };
-  return { provider, notesRepos };
+  return {
+    provider,
+    notesRepos,
+    deleteNotesRepo(notesRepoId) {
+      const notesRepo = notesRepos.get(notesRepoId);
+      if (notesRepo === undefined) {
+        throw new Error("No such notes repo in the fake Native storage");
+      }
+      notesRepo.deleteNotesRepoFromAnotherDevice();
+    },
+  };
 }

@@ -3,6 +3,7 @@ import { utf8Encode } from "../../crypto/base64";
 import { REPO_CONFIG_PATH } from "../../format/v1";
 import { gitBlobSha, gitBlobShaOfBytes } from "../git-blob-sha";
 import { declaredCapabilities } from "../provider-capabilities";
+import { appDataDeletion } from "../testing/capability-access";
 import {
   ROOT_LISTING_LIMIT,
   type CommitFileChange,
@@ -604,6 +605,75 @@ describe("capabilities", () => {
     expect(route(requests[0])).toBe(`PUT /blobs/${sha}`);
     expect(requests[0].bytes).toEqual(bytes);
     expect(reported).toEqual(["createBlob"]);
+  });
+});
+
+describe("data deletion", () => {
+  it("deletes the notes repo with the auth token, reporting one request", async () => {
+    const { adapter, requests, reported } = adapterWith(noContent);
+
+    await appDataDeletion(adapter).deleteNotesRepo();
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].method).toBe("DELETE");
+    expect(requests[0].url.pathname).toBe(REPO_PATH);
+    expect(requests[0].authorization).toBe(`Bearer ${TOKEN}`);
+    expect(reported).toEqual(["deleteNotesRepo"]);
+  });
+
+  it("rejects the delete with the typed error", async () => {
+    const { adapter } = adapterWith(NOT_FOUND);
+    await expect(
+      appDataDeletion(adapter).deleteNotesRepo(),
+    ).rejects.toMatchObject({ kind: "NotFound" });
+  });
+
+  it("deletes with the unconfirmed token once the old one is rejected after a lost response", async () => {
+    const NEW_TOKEN = "new-auth-token-0123456789";
+    let applied = false;
+    const { adapter, requests } = adapterWith((request) => {
+      if (route(request) === "POST /commits") {
+        applied = true;
+        throw new TypeError("connection reset");
+      }
+      return request.authorization === `Bearer ${applied ? NEW_TOKEN : TOKEN}`
+        ? noContent()
+        : jsonResponse(401, { error: "unauthorized" });
+    });
+    await expect(
+      adapter.commit({
+        parent: HEAD,
+        changes: [],
+        message: "rekey",
+        credentials: { publicParameters: "new-params", authToken: NEW_TOKEN },
+      }),
+    ).rejects.toMatchObject({ kind: "Network" });
+
+    await appDataDeletion(adapter).deleteNotesRepo();
+
+    expect(requests.slice(1).map((request) => request.authorization)).toEqual([
+      `Bearer ${TOKEN}`,
+      `Bearer ${NEW_TOKEN}`,
+    ]);
+  });
+
+  it("reads whether the notes repo exists without credentials", async () => {
+    const { adapter, requests } = adapterWith(() =>
+      jsonResponse(200, { publicParameters: "pp" }),
+    );
+    expect(await appDataDeletion(adapter).notesRepoExists()).toBe(true);
+    expect(route(requests[0])).toBe("GET /public-parameters");
+    expect(requests[0].authorization).toBeNull();
+
+    const gone = adapterWith(NOT_FOUND);
+    expect(await appDataDeletion(gone.adapter).notesRepoExists()).toBe(false);
+  });
+
+  it("rethrows any other failure of the existence read", async () => {
+    const { adapter } = adapterWith(() => jsonResponse(500, { error: "x" }));
+    await expect(appDataDeletion(adapter).notesRepoExists()).rejects.toMatchObject(
+      { kind: "Server" },
+    );
   });
 });
 

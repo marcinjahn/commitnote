@@ -245,6 +245,15 @@ describe("createStorageServiceClient requests", () => {
       result: undefined,
     },
     {
+      name: "deleteNotesRepo",
+      call: (client) => client.deleteNotesRepo(REPO, TOKEN),
+      response: noContent(),
+      method: "DELETE",
+      path: `/v1/notes-repos/${REPO}`,
+      authorization: `Bearer ${TOKEN}`,
+      result: undefined,
+    },
+    {
       name: "deleteShare",
       call: (client) => client.deleteShare(SHARE, SECRET),
       response: noContent(),
@@ -291,6 +300,16 @@ describe("createStorageServiceClient requests", () => {
       }
     });
   }
+
+  it.each([
+    [404, "not_found", "NotFound"],
+    [401, "unauthorized", "Unauthorized"],
+  ])("maps a %i answer to deleteNotesRepo to %s", async (status, error, kind) => {
+    const { client } = clientWith(() => jsonResponse(status, { error }));
+    await expect(client.deleteNotesRepo(REPO, TOKEN)).rejects.toMatchObject({
+      kind,
+    });
+  });
 
   it("returns a null file and a null oldest commit", async () => {
     const { client } = clientWith((request) =>

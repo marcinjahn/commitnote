@@ -42,7 +42,7 @@ import {
 } from "../share-files";
 import type { ShareContent, ShareHost, ShareLocator } from "../share-host";
 import type { AdapterCapabilities } from "../provider-capabilities";
-import { GITLAB_CAPABILITIES } from "./gitlab-capabilities";
+import { GITLAB_CAPABILITIES, GITLAB_DATA_DELETION } from "./gitlab-capabilities";
 import { ROOT_LISTING_LIMIT, blobShasByPath } from "../storage-adapter";
 
 export interface GitLabAdapterOptions extends StorageAdapterOptions {
@@ -233,6 +233,7 @@ class GitLabAdapter implements StorageAdapter {
     },
     sharing: GITLAB_CAPABILITIES.sharing,
     repositoryLink: GITLAB_CAPABILITIES.repositoryLink,
+    dataDeletion: GITLAB_DATA_DELETION,
   };
   private readonly projectPath: string;
   private readonly accessToken: string;

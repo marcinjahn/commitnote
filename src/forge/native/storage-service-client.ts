@@ -71,6 +71,7 @@ export interface StorageServiceClient {
     body: CreateNotesRepoBody,
   ): Promise<StorageServiceWriteResult>;
   getPublicParameters(notesRepoId: string): Promise<string>;
+  deleteNotesRepo(notesRepoId: string, authToken: string): Promise<void>;
   getHead(notesRepoId: string, authToken: string): Promise<string>;
   getTree(
     notesRepoId: string,
@@ -395,6 +396,13 @@ export function createStorageServiceClient(
       if (!isString(body.publicParameters)) throw malformedResponse();
       return body.publicParameters;
     },
+
+    deleteNotesRepo: (notesRepoId, authToken) =>
+      requestNoContent({
+        method: "DELETE",
+        path: repoPath(notesRepoId),
+        token: authToken,
+      }),
 
     async getHead(notesRepoId, authToken) {
       const body = await requestJson({

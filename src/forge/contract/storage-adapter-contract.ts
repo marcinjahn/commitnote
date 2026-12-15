@@ -18,6 +18,7 @@ import { PROVIDER_IDS } from "../provider-id";
 import { declaredCapabilities } from "../provider-capabilities";
 import type { ProviderCapabilities } from "../provider-capabilities";
 import { ROOT_LISTING_LIMIT } from "../storage-adapter";
+import { appDataDeletion } from "../testing/capability-access";
 import { SHARE_FILE, shareImageFileName } from "../share-files";
 import type { ShareContent, ShareHost, ShareLocator } from "../share-host";
 
@@ -1282,6 +1283,41 @@ export function describeStorageAdapterContract(
 
             expect(sha).toBe(await gitBlobShaOfBytes(bytes));
             expect(await subject.adapter.readBlobBytes(sha)).toEqual(bytes);
+          });
+        },
+      );
+
+      describe.runIf(harness.capabilities.dataDeletion.by === "app")(
+        "data deletion by the app",
+        () => {
+          it("removes the notes repo, which then answers NotFound and no longer exists", async () => {
+            const subject = await harness.createPopulated(configSeed());
+            const dataDeletion = appDataDeletion(subject.adapter);
+            expect(await dataDeletion.notesRepoExists()).toBe(true);
+
+            await dataDeletion.deleteNotesRepo();
+
+            await expect(subject.adapter.getHead()).rejects.toMatchObject({
+              kind: "NotFound",
+            });
+            expect(await dataDeletion.notesRepoExists()).toBe(false);
+            await expect(dataDeletion.deleteNotesRepo()).rejects.toMatchObject({
+              kind: "NotFound",
+            });
+          });
+        },
+      );
+
+      describe.runIf(harness.capabilities.dataDeletion.by === "user")(
+        "data deletion by the user",
+        () => {
+          it("carries no operation, only the phrases of the declaration", async () => {
+            const subject = await harness.createPopulated(configSeed());
+            const { dataDeletion } = subject.adapter.capabilities;
+
+            expect(dataDeletion).toEqual(harness.capabilities.dataDeletion);
+            expect(dataDeletion).not.toHaveProperty("deleteNotesRepo");
+            expect(dataDeletion).not.toHaveProperty("notesRepoExists");
           });
         },
       );

@@ -160,6 +160,12 @@ describe("login commands", () => {
           observedRateLimit: true,
           sharing: { maxImages: 20, needsExtraTokenPermissions: true },
           repositoryLink: true,
+          dataDeletion: {
+            by: "user",
+            shareNoun: "secret gists",
+            repositoryDeleteHint:
+              "open its Settings and choose Delete this repository",
+          },
         },
         loginMethod: {
           kind: "access-token-and-repository",
@@ -178,6 +184,12 @@ describe("login commands", () => {
           observedRateLimit: true,
           sharing: { maxImages: 9, needsExtraTokenPermissions: true },
           repositoryLink: true,
+          dataDeletion: {
+            by: "user",
+            shareNoun: "snippets",
+            repositoryDeleteHint:
+              "open the project's Actions menu and choose Delete",
+          },
         },
         loginMethod: {
           kind: "access-token-and-repository",

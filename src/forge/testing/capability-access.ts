@@ -34,3 +34,14 @@ export function afterSetupAtomicCommits(
   }
   return atomicCommits;
 }
+
+/** The adapter's data deletion operations, failing the test when the user deletes the data. */
+export function appDataDeletion(
+  adapter: StorageAdapter,
+): Extract<AdapterCapabilityOf["dataDeletion"], { readonly by: "app" }> {
+  const { dataDeletion } = adapter.capabilities;
+  if (dataDeletion.by !== "app") {
+    throw new Error("expected data deletion by the app");
+  }
+  return dataDeletion;
+}

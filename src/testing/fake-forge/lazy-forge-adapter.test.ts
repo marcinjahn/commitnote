@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { delegateAdapter } from "../../forge/fake/delegating-adapter";
 import { FakeForgeAdapter } from "../../forge/fake/fake-forge-adapter";
+import { GITHUB_DATA_DELETION } from "../../forge/github/github-capabilities";
 import { fakeForgeCapabilities } from "../../forge/fake/fake-forge-capabilities";
 import { declaredCapabilities } from "../../forge/provider-capabilities";
 import { createLazyForgeAdapter } from "./lazy-forge-adapter";
 
-const DECLARED = fakeForgeCapabilities(20);
+const DECLARED = fakeForgeCapabilities(20, GITHUB_DATA_DELETION);
 
 describe("createLazyForgeAdapter", () => {
   it("does not create the adapter before the first call", () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { encryptPath } from "../crypto/name-cipher";
 import { encryptNote } from "../crypto/note-cipher";
+import { GITHUB_DATA_DELETION } from "../forge/github/github-capabilities";
 import {
   createRekeyFixture,
   type RekeyFixture,
@@ -100,6 +101,7 @@ describe("sync engine suspend", () => {
           observedRateLimit: { supported: false },
           sharing: { maxImages: 20, needsExtraTokenPermissions: true },
           repositoryLink: true,
+          dataDeletion: GITHUB_DATA_DELETION,
         },
         shareHost: {
           create: () => Promise.reject(new Error()),

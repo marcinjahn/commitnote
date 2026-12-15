@@ -15,9 +15,10 @@ import type { ContentCreatingRequest } from "../storage-adapter";
 import { createFakeShareStore, type FakeShareStore } from "./fake-share-store";
 import { InMemoryGitRepo, seedCommits } from "./in-memory-git-repo";
 import { FakeForgeAdapter } from "./fake-forge-adapter";
+import { GITHUB_DATA_DELETION } from "../github/github-capabilities";
+import { NATIVE_CAPABILITIES } from "../native/native-capabilities";
+import type { ProviderCapabilities } from "../provider-capabilities";
 import { fakeForgeCapabilities } from "./fake-forge-capabilities";
-
-const CAPABILITIES = fakeForgeCapabilities(20);
 
 function translateFailure(failure: InjectedFailure): StorageError | "stale" {
   if (failure.kind === "stale") {
@@ -34,6 +35,7 @@ function translateFailure(failure: InjectedFailure): StorageError | "stale" {
 const stores = new WeakMap<ContractSubject, FakeShareStore>();
 
 function buildSubject(
+  capabilities: ProviderCapabilities,
   repo: InMemoryGitRepo,
   options?: { canWrite?: boolean; defaultBranch?: string },
 ): ContractSubject {
@@ -42,7 +44,7 @@ function buildSubject(
   const adapter = new FakeForgeAdapter({
     shares: { store: shareStore, provider: "github" },
     repo,
-    capabilities: CAPABILITIES,
+    capabilities,
     canWrite: options?.canWrite,
     defaultBranch: options?.defaultBranch,
     onContentCreatingRequest: (request) =>
@@ -65,24 +67,35 @@ function buildSubject(
   return subject;
 }
 
-const harness: StorageAdapterContractHarness = {
-  capabilities: CAPABILITIES,
-  unknownCommitId: "0".repeat(40),
-  scenarios: { readOnlyRepos: true, branches: true, seededCommitTimes: true },
-  throttling: "RateLimited",
-  async readShare(subject, locator) {
-    return stores.get(subject)?.read(locator) ?? null;
-  },
+function harnessFor(
+  capabilities: ProviderCapabilities,
+): StorageAdapterContractHarness {
+  return {
+    capabilities,
+    unknownCommitId: "0".repeat(40),
+    scenarios: { readOnlyRepos: true, branches: true, seededCommitTimes: true },
+    throttling: "RateLimited",
+    async readShare(subject, locator) {
+      return stores.get(subject)?.read(locator) ?? null;
+    },
 
-  async createEmpty(options) {
-    return buildSubject(new InMemoryGitRepo(), options);
-  },
+    async createEmpty(options) {
+      return buildSubject(capabilities, new InMemoryGitRepo(), options);
+    },
 
-  async createPopulated(seed: ContractSeed, options) {
-    const repo = new InMemoryGitRepo();
-    await seedCommits(repo, seed.commits, seed.branch);
-    return buildSubject(repo, options);
-  },
-};
+    async createPopulated(seed: ContractSeed, options) {
+      const repo = new InMemoryGitRepo();
+      await seedCommits(repo, seed.commits, seed.branch);
+      return buildSubject(capabilities, repo, options);
+    },
+  };
+}
 
-describeStorageAdapterContract("FakeForgeAdapter", harness);
+describeStorageAdapterContract(
+  "FakeForgeAdapter",
+  harnessFor(fakeForgeCapabilities(20, GITHUB_DATA_DELETION)),
+);
+describeStorageAdapterContract(
+  "FakeForgeAdapter with Native storage capabilities",
+  harnessFor(NATIVE_CAPABILITIES),
+);

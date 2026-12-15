@@ -8,6 +8,7 @@ export const NATIVE_CAPABILITIES: ProviderCapabilities = {
   observedRateLimit: false,
   sharing: { maxImages: 20, needsExtraTokenPermissions: false },
   repositoryLink: false,
+  dataDeletion: { by: "app" },
 };
 
 // The storage service has no per-minute limits; it reports its daily

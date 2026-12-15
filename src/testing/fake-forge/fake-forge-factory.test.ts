@@ -548,4 +548,42 @@ describe("createFakeForge with native storage", () => {
     expect(locator.provider).toBe("native");
     expect(shareStore.read(locator)?.[SHARE_FILE]).toBe("envelope");
   });
+
+  it("deletes a notes repo under a running session through the controls", async () => {
+    const { registry, controls, shareStore } = await createFakeForge({
+      nativeStorage: true,
+      argon2id: sharedMemoizedArgon2id,
+    });
+    const native = providerFor(registry, "native");
+    if (native === undefined) throw new Error("expected Native storage");
+    const adapter = native.createAdapter(
+      { provider: "native", notesRepoId: FAKE_NATIVE_SAMPLE_NOTES_REPO_ID },
+      { accessToken: TOKEN },
+    );
+    const locator = await adapter.shareHost.create({
+      envelope: "envelope",
+      images: [],
+    });
+    await adapter.getHead();
+
+    controls.deleteNotesRepo(FAKE_NATIVE_SAMPLE_NOTES_REPO_ID);
+
+    await expect(adapter.getHead()).rejects.toMatchObject({ kind: "NotFound" });
+    expect(shareStore.read(locator)?.[SHARE_FILE]).toBe("envelope");
+  });
+
+  it("refuses to delete a notes repo it does not know", async () => {
+    const { controls } = await createFakeForge({
+      nativeStorage: true,
+      argon2id: sharedMemoizedArgon2id,
+    });
+    const withoutNative = await createFakeForge({
+      argon2id: sharedMemoizedArgon2id,
+    });
+
+    expect(() => controls.deleteNotesRepo("zzzzzzzzzzzzzzzzzzzzzzzzzzzz")).toThrow();
+    expect(() =>
+      withoutNative.controls.deleteNotesRepo(FAKE_NATIVE_SAMPLE_NOTES_REPO_ID),
+    ).toThrow("no Native storage");
+  });
 });

@@ -5,7 +5,9 @@ export type CapabilityOperation =
   | "enableAtomicCommits"
   | "sweepAbandoned"
   | "replaceHistory"
-  | "createBlob";
+  | "createBlob"
+  | "deleteNotesRepo"
+  | "notesRepoExists";
 
 export type CapabilityGate = <T>(
   operation: CapabilityOperation,
@@ -17,7 +19,8 @@ export function gateCapabilities(
   capabilities: AdapterCapabilities,
   gate: CapabilityGate,
 ): AdapterCapabilities {
-  const { atomicCommits, historyRemoval, blobPreUpload } = capabilities;
+  const { atomicCommits, historyRemoval, blobPreUpload, dataDeletion } =
+    capabilities;
   return {
     ...capabilities,
     atomicCommits:
@@ -46,5 +49,15 @@ export function gateCapabilities(
             gate("createBlob", () => blobPreUpload.createBlob(bytes)),
         }
       : blobPreUpload,
+    dataDeletion:
+      dataDeletion.by === "app"
+        ? {
+            by: "app",
+            deleteNotesRepo: () =>
+              gate("deleteNotesRepo", () => dataDeletion.deleteNotesRepo()),
+            notesRepoExists: () =>
+              gate("notesRepoExists", () => dataDeletion.notesRepoExists()),
+          }
+        : dataDeletion,
   };
 }
