@@ -1,5 +1,5 @@
 public enum NativeCoreAPIVersion {
-    public static let current = 15
+    public static let current = 16
 }
 
 public protocol NativeCoreCommand: Encodable, Sendable {
@@ -132,6 +132,14 @@ public struct SessionLogout: NativeCoreCommand {
     }
     public var anyway: Bool
     public init(anyway: Bool) { self.anyway = anyway }
+}
+
+public struct SessionNotesRepoId: NativeCoreCommand {
+    public static let name = "session.notesRepoId"
+    public struct Result: Decodable, Equatable, Sendable {
+        public var notesRepoId: String?
+    }
+    public init() {}
 }
 
 public struct TreeGet: NativeCoreCommand {
@@ -830,6 +838,7 @@ public enum NativeCoreCommands {
         PassphraseStrengthCheck.name,
         SessionResume.name,
         SessionLogout.name,
+        SessionNotesRepoId.name,
         TreeGet.name,
         NoteOpen.name,
         SyncRefresh.name,

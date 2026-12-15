@@ -87,6 +87,10 @@ public struct SettingsDataCopy: Decodable, Equatable, Sendable {
     public var importLabel: String
     public var importingLabel: String
     public var changePassphraseLabel: String
+    public var notesRepoIdLabel: String
+    public var notesRepoIdCopyLabel: String
+    public var notesRepoIdCopied: String
+    public var notesRepoIdHint: String
 }
 
 public struct SettingsCopy: Decodable, Equatable, Sendable {

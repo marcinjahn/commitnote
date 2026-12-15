@@ -45,6 +45,9 @@ struct DataSection: View {
             }
             .disabled(!view.canImport)
             .accessibilityIdentifier("settings-import-button")
+            if let notesRepoId = model.notesRepoId {
+                notesRepoIdRow(notesRepoId)
+            }
             Button(copy.data.changePassphraseLabel) {
                 Task { await model.openChangePassphrase() }
             }
@@ -60,6 +63,25 @@ struct DataSection: View {
         ) { _ in
             fileExport = nil
         }
+    }
+
+    private func notesRepoIdRow(_ notesRepoId: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(copy.data.notesRepoIdLabel)
+            Text(notesRepoId)
+                .font(.system(.body, design: .monospaced))
+                .textSelection(.enabled)
+            Text(copy.data.notesRepoIdHint)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Button(copy.data.notesRepoIdCopyLabel, systemImage: "doc.on.doc") {
+                model.copyNotesRepoId()
+            }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("settings-notes-repo-id-copy")
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("settings-notes-repo-id")
     }
 
     private var exporting: Bool { model.exportState == .exporting }

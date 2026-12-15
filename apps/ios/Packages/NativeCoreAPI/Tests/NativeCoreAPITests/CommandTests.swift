@@ -30,6 +30,7 @@ final class CommandTests: XCTestCase {
         XCTAssertEqual(try params(SyncFlush()), empty)
         XCTAssertEqual(try params(DraftLeave()), empty)
         XCTAssertEqual(try params(TreeGet()), empty)
+        XCTAssertEqual(try params(SessionNotesRepoId()), empty)
         XCTAssertEqual(try params(SyncRefresh()), empty)
         XCTAssertEqual(try params(DeviceName()), empty)
         XCTAssertEqual(try params(SettingsOpen()), empty)
@@ -382,6 +383,10 @@ final class CommandTests: XCTestCase {
             ).outcome,
             .unsaved(count: 3, message: "m"))
         XCTAssertEqual(
+            try result(SessionNotesRepoId.self, #"{"notesRepoId":"abcd-efgh"}"#).notesRepoId,
+            "abcd-efgh")
+        XCTAssertNil(try result(SessionNotesRepoId.self, #"{"notesRepoId":null}"#).notesRepoId)
+        XCTAssertEqual(
             try result(
                 ExportNotes.self,
                 #"{"fileName":"commitnote-export-2026-01-02.zip","mimeType":"application/zip","base64":"UEs="}"#
@@ -427,7 +432,7 @@ final class CommandTests: XCTestCase {
     }
 
     func testVersion3CommandParams() throws {
-        XCTAssertEqual(NativeCoreAPIVersion.current, 15)
+        XCTAssertEqual(NativeCoreAPIVersion.current, 16)
         XCTAssertEqual(
             try params(NodeRename(path: ["a"], name: "b")), try json(#"{"path":["a"],"name":"b"}"#))
         XCTAssertEqual(
@@ -934,7 +939,7 @@ final class CommandTests: XCTestCase {
         #"{"label":"Mode","options":[{"id":"a","label":"A","description":null},{"id":"b","label":"B","description":"d"}]}"#
 
     private var settingsCopyJSON: String {
-        ##"{"title":"Settings","intro":"i","sections":{"appearance":"a","editor":"e","notes":"n","thisDevice":"t","dataSecurity":"d"},"scopeLabels":{"synced":"All devices","device":"This device"},"colorMode":\##(choiceJSON),"accentColor":{"label":"Accent","options":[{"id":"system","label":"System","light":null,"dark":null},{"id":"blue","label":"Blue","light":"#0000ff","dark":"#8888ff"}]},"noteFont":{"label":"Font","options":[{"id":"sans","label":"Sans","description":null}],"previewHeading":"h","previewBody":"b","previewCode":"c"},"editorUnavailable":"u","newNotePlacement":\##(choiceJSON),"newFolderPlacement":\##(choiceJSON),"deviceName":{"label":"l","hint":"h","maxLength":40},"typeToStart":{"label":"Type to start","hint":"th"},"reopenLastView":{"label":"r"},"data":{"exportLabel":"1","exportingLabel":"2","exportShareLabel":"3","exportFilesLabel":"4","exportFailed":"5","importLabel":"6","importingLabel":"7","changePassphraseLabel":"8"},"retryLabel":"Retry"}"##
+        ##"{"title":"Settings","intro":"i","sections":{"appearance":"a","editor":"e","notes":"n","thisDevice":"t","dataSecurity":"d"},"scopeLabels":{"synced":"All devices","device":"This device"},"colorMode":\##(choiceJSON),"accentColor":{"label":"Accent","options":[{"id":"system","label":"System","light":null,"dark":null},{"id":"blue","label":"Blue","light":"#0000ff","dark":"#8888ff"}]},"noteFont":{"label":"Font","options":[{"id":"sans","label":"Sans","description":null}],"previewHeading":"h","previewBody":"b","previewCode":"c"},"editorUnavailable":"u","newNotePlacement":\##(choiceJSON),"newFolderPlacement":\##(choiceJSON),"deviceName":{"label":"l","hint":"h","maxLength":40},"typeToStart":{"label":"Type to start","hint":"th"},"reopenLastView":{"label":"r"},"data":{"exportLabel":"1","exportingLabel":"2","exportShareLabel":"3","exportFilesLabel":"4","exportFailed":"5","importLabel":"6","importingLabel":"7","changePassphraseLabel":"8","notesRepoIdLabel":"9","notesRepoIdCopyLabel":"10","notesRepoIdCopied":"11","notesRepoIdHint":"12"},"retryLabel":"Retry"}"##
     }
 
     func testVersion5SettingsResults() throws {
@@ -950,6 +955,10 @@ final class CommandTests: XCTestCase {
         XCTAssertEqual(value.copy.noteFont.previewCode, "c")
         XCTAssertEqual(value.copy.deviceName.maxLength, 40)
         XCTAssertEqual(value.copy.data.changePassphraseLabel, "8")
+        XCTAssertEqual(value.copy.data.notesRepoIdLabel, "9")
+        XCTAssertEqual(value.copy.data.notesRepoIdCopyLabel, "10")
+        XCTAssertEqual(value.copy.data.notesRepoIdCopied, "11")
+        XCTAssertEqual(value.copy.data.notesRepoIdHint, "12")
         XCTAssertEqual(value.view.scopes.accentColor, .device)
         XCTAssertEqual(value.view.values.newFolderPlacement, "bottom")
         XCTAssertTrue(value.view.values.typeToStart)

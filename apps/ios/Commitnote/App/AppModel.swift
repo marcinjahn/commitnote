@@ -102,6 +102,7 @@ final class AppModel {
     var settingsCopy: SettingsCopy?
     var settingsView: SettingsView?
     var settingsSave: SettingsSaveView?
+    var notesRepoId: String?
     var appearance = AppAppearance.standard
     var isSettingsPresented = false
     private(set) var editorTarget: EditorTarget = .none
@@ -1209,6 +1210,7 @@ final class AppModel {
         printState = .idle
         resetImportState()
         resetPassphraseState()
+        notesRepoId = nil
         tagFilter = nil
         usedTags = []
         tagsWritable = false

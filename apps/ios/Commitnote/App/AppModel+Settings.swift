@@ -1,11 +1,20 @@
 import CoreRuntime
 import Foundation
 import NativeCoreAPI
+import UIKit
 
 extension AppModel {
     func openSettings() async {
         guard await loadSettings() else { return }
+        await loadNotesRepoId()
         isSettingsPresented = true
+    }
+
+    func copyNotesRepoId() {
+        guard let copy = settingsCopy, let notesRepoId else { return }
+        UIPasteboard.general.setObjects(
+            [notesRepoId as NSString], localOnly: true, expirationDate: nil)
+        appendLocalNotice(tone: .success, message: copy.data.notesRepoIdCopied)
     }
 
     func changeSetting(_ key: SettingKeyView, to value: String) {
@@ -76,6 +85,15 @@ extension AppModel {
         appearance = next
         next.saveCache()
         AppearanceApplier.apply(next)
+    }
+
+    private func loadNotesRepoId() async {
+        do {
+            notesRepoId = try await send(SessionNotesRepoId()).notesRepoId
+        } catch {
+            notesRepoId = nil
+            showError(error)
+        }
     }
 
     private func loadSettings() async -> Bool {
