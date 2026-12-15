@@ -43,6 +43,8 @@ export const UNKNOWN_REQUEST_ID = -1;
 const SERIALISED_COMMANDS: ReadonlySet<string> = new Set([
   "login.unlock",
   "login.initialize",
+  "login.createNotesRepo",
+  "login.openNotesRepo",
   "session.resume",
   "session.logout",
   "passphrase.prepareChange",

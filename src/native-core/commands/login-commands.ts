@@ -7,6 +7,11 @@ import type {
 import { providerFor, storageProviders } from "../../forge/registry";
 import { isProviderId, type ProviderId } from "../../forge/provider-id";
 import {
+  createNotesRepo,
+  openNotesRepo,
+} from "../../login/notes-repo-id-login";
+import { formatNotesRepoId } from "../../forge/native/notes-repo-id";
+import {
   initializeNotesRepo,
   inspectRepository,
   listRepositories,
@@ -115,6 +120,14 @@ export function createLoginCommands(context: {
     const login = provider.loginMethod;
     if (login.kind !== "access-token-and-repository") throw invalidParams();
     return { provider, login };
+  }
+
+  /** Only Native storage logs in by notes repo ID. */
+  async function notesRepoIdLoginFor(providerId: ProviderId): Promise<"native"> {
+    if (providerId !== "native") throw invalidParams();
+    const provider = providerFor(await app.registry(), providerId);
+    if (provider?.loginMethod.kind !== "notes-repo-id") throw invalidParams();
+    return providerId;
   }
 
   async function logIn(result: {
@@ -265,6 +278,45 @@ export function createLoginCommands(context: {
           result.error,
           current.pending.coordinates.provider,
         );
+      }
+      return logIn(result);
+    },
+
+    async "login.createNotesRepo"(
+      params,
+    ): Promise<Result<"login.createNotesRepo">> {
+      const providerId = providerParam(params, "provider");
+      const passphrase = stringParam(params, "passphrase");
+      const provider = await notesRepoIdLoginFor(providerId);
+      const result = await createNotesRepo(
+        { provider, passphrase },
+        await app.loginDeps(),
+        onStep,
+      );
+      if (result.kind === "failed") {
+        throw await loginFailure(result.error, provider);
+      }
+      await logIn(result);
+      return {
+        kind: "loggedIn",
+        notesRepoId: formatNotesRepoId(result.notesRepoId),
+      };
+    },
+
+    async "login.openNotesRepo"(
+      params,
+    ): Promise<Result<"login.openNotesRepo">> {
+      const providerId = providerParam(params, "provider");
+      const notesRepoId = stringParam(params, "notesRepoId");
+      const passphrase = stringParam(params, "passphrase");
+      const provider = await notesRepoIdLoginFor(providerId);
+      const result = await openNotesRepo(
+        { provider, notesRepoId, passphrase },
+        await app.loginDeps(),
+        onStep,
+      );
+      if (result.kind === "failed") {
+        throw await loginFailure(result.error, provider);
       }
       return logIn(result);
     },

@@ -9,7 +9,7 @@ import type { HostServices } from "./host-services";
 
 export type { ColorTag, LaunchAction, MessagePart, SettingScope };
 
-export const NATIVE_CORE_API_VERSION = 14;
+export const NATIVE_CORE_API_VERSION = 15;
 export const NATIVE_CORE_MARKER = "commitnote-native-core";
 
 export type NativePlatform = "ios" | "linux" | "android";
@@ -651,6 +651,15 @@ export type CoreCommands = {
   };
   "login.unlock": { params: { passphrase: string }; result: LoggedIn };
   "login.initialize": { params: { passphrase: string }; result: LoggedIn };
+  "login.createNotesRepo": {
+    params: { provider: ProviderId; passphrase: string };
+    /** `notesRepoId` is in its display form. */
+    result: { kind: "loggedIn"; notesRepoId: string };
+  };
+  "login.openNotesRepo": {
+    params: { provider: ProviderId; notesRepoId: string; passphrase: string };
+    result: LoggedIn;
+  };
   "passphrase.strength": {
     params: { passphrase: string; repositoryLabel: string };
     result: {
@@ -1072,6 +1081,8 @@ export const CORE_COMMAND_NAMES = [
   "login.inspectRepository",
   "login.unlock",
   "login.initialize",
+  "login.createNotesRepo",
+  "login.openNotesRepo",
   "passphrase.strength",
   "session.resume",
   "session.logout",
