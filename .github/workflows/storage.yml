@@ -67,3 +67,24 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: "false"
         run: node_modules/.bin/wrangler deploy
+
+      # A read-only request that reaches a Durable Object: an unknown notes repo must answer 404.
+      - name: Check the deployed service
+        working-directory: services/storage
+        run: |
+          host=$(python3 -c 'import tomllib; print(next(r["pattern"] for r in tomllib.load(open("wrangler.toml", "rb"))["routes"] if r.get("custom_domain")))')
+          url="https://$host/v1/notes-repos/aaaaaaaaaaaaaaaaaaaa/public-parameters"
+          expected='{"error":"not_found"}'
+          for attempt in 1 2 3 4 5 6; do
+            if [ "$attempt" -gt 1 ]; then sleep 10; fi
+            response=$(curl -sS --max-time 10 -w '\n%{http_code}' "$url" || true)
+            status=${response##*$'\n'}
+            body=${response%$'\n'*}
+            if [ "$status" = 404 ] && [ "$body" = "$expected" ]; then
+              echo "$url answered 404 $body."
+              exit 0
+            fi
+            echo "Attempt $attempt: $url answered ${status:-nothing} ${body}"
+          done
+          echo "::error::The deployed service did not answer 404 $expected."
+          exit 1
