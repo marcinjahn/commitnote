@@ -1,3 +1,4 @@
+import { afterAll } from "vitest";
 import { secureRandom } from "../../crypto/random";
 import { REPO_CONFIG_PATH, SAVE_SUBJECT } from "../../format/v1";
 import type {
@@ -343,6 +344,8 @@ class ServiceBackdoor {
   }
 }
 
+const createdNotesRepos: ServiceBackdoor[] = [];
+
 function newNotesRepo(): {
   backdoor: ServiceBackdoor;
   parents: Map<string, string | null>;
@@ -353,15 +356,51 @@ function newNotesRepo(): {
     fetch: recordingCommitParents(fetch, parents),
     now: Date.now,
   });
-  return {
-    backdoor: new ServiceBackdoor(
-      client,
-      generateNotesRepoId(secureRandom),
-      randomAuthToken(),
-    ),
-    parents,
-  };
+  const backdoor = new ServiceBackdoor(
+    client,
+    generateNotesRepoId(secureRandom),
+    randomAuthToken(),
+  );
+  createdNotesRepos.push(backdoor);
+  return { backdoor, parents };
 }
+
+// Notes repos that were never initialised answer 404, which is as good as deleted.
+const ACCEPTED_DELETE_OUTCOMES = new Set(["204", "404"]);
+
+// A full run creates about 100 notes repos, deleted one at a time at roughly 100 ms each.
+const NOTES_REPO_CLEAN_UP_TIMEOUT_MS = 120_000;
+
+afterAll(async () => {
+  const outcomeCounts = new Map<string, number>();
+  const count = (outcome: string) =>
+    outcomeCounts.set(outcome, (outcomeCounts.get(outcome) ?? 0) + 1);
+  for (const { notesRepoId, authToken } of createdNotesRepos) {
+    try {
+      const response = await fetch(
+        `${serviceUrl}/v1/notes-repos/${notesRepoId}`,
+        {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${authToken}` },
+        },
+      );
+      count(String(response.status));
+    } catch {
+      count("network failure");
+    }
+  }
+  const failures = [...outcomeCounts].filter(
+    ([outcome]) => !ACCEPTED_DELETE_OUTCOMES.has(outcome),
+  );
+  if (failures.length > 0) {
+    const summary = failures
+      .map(([outcome, repos]) => `${repos} x ${outcome}`)
+      .join(", ");
+    throw new Error(
+      `Deleting the notes repos the tests created failed: ${summary}`,
+    );
+  }
+}, NOTES_REPO_CLEAN_UP_TIMEOUT_MS);
 
 function buildSubject(
   backdoor: ServiceBackdoor,
