@@ -94,4 +94,6 @@ async fn responses_carry_the_allowed_origin_only_for_that_origin() {
         .await
         .expect(200);
     assert_eq!(none.header("Access-Control-Allow-Origin"), None);
+
+    repo.delete().await.expect(204);
 }

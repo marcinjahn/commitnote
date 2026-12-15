@@ -94,6 +94,8 @@ async fn share_lifecycle_with_unauthenticated_reads() {
         .send()
         .await
         .expect_error(404, "not_found");
+
+    repo.delete().await.expect(204);
 }
 
 #[tokio::test]
@@ -151,6 +153,8 @@ async fn share_writes_need_the_right_credentials() {
         .expect(200)
         .json();
     assert_eq!(content, json!({"envelope": "envelope", "imageCount": 2}));
+
+    repo.delete().await.expect(204);
 }
 
 #[tokio::test]
@@ -163,6 +167,8 @@ async fn a_share_with_too_many_images_is_too_large() {
 
     let (_, reply) = Share::create(&service, &repo, "envelope", 20).await;
     reply.expect(201);
+
+    repo.delete().await.expect(204);
 }
 
 #[tokio::test]
@@ -187,4 +193,6 @@ async fn share_reads_with_a_malformed_index_or_identifier() {
         .send()
         .await
         .expect_error(404, "not_found");
+
+    repo.delete().await.expect(204);
 }

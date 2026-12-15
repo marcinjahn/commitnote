@@ -63,6 +63,7 @@ async fn authenticated_routes_reject_a_missing_or_wrong_bearer_token() {
         );
     }
     assert_eq!(repo.head().await, head);
+    repo.delete().await.expect(204);
 }
 
 #[tokio::test]
@@ -98,6 +99,7 @@ async fn tree_paging_returns_every_entry_once_in_path_order() {
     let (all, pages) = repo.tree(&head, 1000).await;
     assert_eq!(all, entries);
     assert_eq!(pages, 1);
+    repo.delete().await.expect(204);
 }
 
 #[tokio::test]
@@ -116,6 +118,7 @@ async fn a_tree_at_an_older_commit_shows_the_older_files() {
     let newer: Vec<&str> = newer.iter().map(|(path, _)| path.as_str()).collect();
     assert_eq!(older, ["a.md", "b.md"]);
     assert_eq!(newer, ["b.md", "c.md"]);
+    repo.delete().await.expect(204);
 }
 
 #[tokio::test]
@@ -138,6 +141,7 @@ async fn blobs_round_trip_as_raw_bytes_and_commits_can_reference_them() {
     let new_head = repo.commit_ok(&head, vec![put("image.bin", &sha)]).await;
     let (entries, _) = repo.tree(&new_head, 100).await;
     assert!(entries.contains(&("image.bin".to_owned(), sha)));
+    repo.delete().await.expect(204);
 }
 
 #[tokio::test]
@@ -190,6 +194,7 @@ async fn history_across_a_rename_is_kept_per_path() {
     let second_page = repo.commits(&edited, "old.md", Some(cursor), 1).await;
     assert_eq!(second_page["commits"][0]["id"], first);
     assert_eq!(second_page["nextCursor"], json!(null));
+    repo.delete().await.expect(204);
 }
 
 #[tokio::test]
@@ -220,6 +225,8 @@ async fn files_at_an_older_commit_return_the_older_text() {
     .send()
     .await
     .expect_error(404, "not_found");
+
+    repo.delete().await.expect(204);
 }
 
 #[tokio::test]
@@ -239,6 +246,7 @@ async fn a_request_body_over_the_limit_is_too_large() {
         .expect_error(413, "too_large");
 
     assert_eq!(repo.head().await, head);
+    repo.delete().await.expect(204);
 }
 
 #[tokio::test]
@@ -265,6 +273,7 @@ async fn malformed_requests_are_bad_requests() {
         .await
         .expect_error(400, "bad_request");
     assert_eq!(repo.head().await, head);
+    repo.delete().await.expect(204);
 }
 
 #[tokio::test]
@@ -290,4 +299,6 @@ async fn internal_operations_are_not_reachable_from_outside() {
         .send()
         .await
         .expect_error(404, "not_found");
+
+    repo.delete().await.expect(204);
 }

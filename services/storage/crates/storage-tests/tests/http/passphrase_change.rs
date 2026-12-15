@@ -72,6 +72,8 @@ async fn passphrase_change_swaps_files_parameters_and_verifier_atomically() {
             Some(expected.as_str())
         );
     }
+
+    renewed.delete().await.expect(204);
 }
 
 #[tokio::test]
@@ -92,4 +94,5 @@ async fn a_commit_with_only_one_of_parameters_and_verifier_is_rejected() {
         .expect_error(400, "bad_request");
 
     assert_eq!(repo.head().await, head);
+    repo.delete().await.expect(204);
 }

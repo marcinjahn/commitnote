@@ -46,6 +46,8 @@ async fn concurrent_creates_of_one_id_have_exactly_one_winner() {
             .await;
         reply.expect(if index == winner { 200 } else { 401 });
     }
+
+    repo.with_token(&tokens[winner]).delete().await.expect(204);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -89,6 +91,7 @@ async fn concurrent_commits_on_one_parent_have_exactly_one_winner() {
     let paths: Vec<&str> = entries.iter().map(|(path, _)| path.as_str()).collect();
     let winning_path = format!("note-{winner}.md");
     assert_eq!(paths, ["a.md", winning_path.as_str()]);
+    repo.delete().await.expect(204);
 }
 
 #[tokio::test]
@@ -105,4 +108,5 @@ async fn a_replayed_create_is_stale_and_keeps_the_original_content() {
         Some("original")
     );
     assert_eq!(repo.public_parameters().await, "initial-parameters");
+    repo.delete().await.expect(204);
 }
