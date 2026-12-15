@@ -14,6 +14,7 @@ import {
 } from "../contract/storage-adapter-contract";
 import { seedCommits } from "../fake/in-memory-git-repo";
 import type { ContentCreatingRequest } from "../storage-adapter";
+import { GITHUB_CAPABILITIES } from "./github-capabilities";
 import { createGitHubAdapter } from "./github-adapter";
 import { MockGitHubRepo } from "./testing/mock-github-server";
 import { useMswServer } from "../fake/msw-test-server";
@@ -131,6 +132,8 @@ function buildSubject(mock: MockGitHubRepo): ContractSubject {
 }
 
 const harness: StorageAdapterContractHarness = {
+  capabilities: GITHUB_CAPABILITIES,
+  unknownCommitId: "0".repeat(40),
   async readShare(subject, locator) {
     if (locator.provider !== "github") throw new Error("unexpected provider");
     return mocks.get(subject)?.gistFiles(locator.gistId) ?? null;

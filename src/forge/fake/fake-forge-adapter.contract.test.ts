@@ -15,6 +15,9 @@ import type { ContentCreatingRequest } from "../storage-adapter";
 import { createFakeShareStore, type FakeShareStore } from "./fake-share-store";
 import { InMemoryGitRepo, seedCommits } from "./in-memory-git-repo";
 import { FakeForgeAdapter } from "./fake-forge-adapter";
+import { fakeForgeCapabilities } from "./fake-forge-capabilities";
+
+const CAPABILITIES = fakeForgeCapabilities(20);
 
 function translateFailure(failure: InjectedFailure): StorageError | "stale" {
   if (failure.kind === "stale") {
@@ -39,6 +42,7 @@ function buildSubject(
   const adapter = new FakeForgeAdapter({
     shares: { store: shareStore, provider: "github" },
     repo,
+    capabilities: CAPABILITIES,
     canWrite: options?.canWrite,
     defaultBranch: options?.defaultBranch,
     onContentCreatingRequest: (request) =>
@@ -62,6 +66,8 @@ function buildSubject(
 }
 
 const harness: StorageAdapterContractHarness = {
+  capabilities: CAPABILITIES,
+  unknownCommitId: "0".repeat(40),
   async readShare(subject, locator) {
     return stores.get(subject)?.read(locator) ?? null;
   },

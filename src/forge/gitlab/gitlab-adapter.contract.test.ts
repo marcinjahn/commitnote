@@ -14,6 +14,7 @@ import {
 } from "../contract/storage-adapter-contract";
 import { seedCommits } from "../fake/in-memory-git-repo";
 import type { ContentCreatingRequest } from "../storage-adapter";
+import { GITLAB_CAPABILITIES } from "./gitlab-capabilities";
 import { createGitLabAdapter } from "./gitlab-adapter";
 import { MockGitLabRepo } from "./testing/mock-gitlab-server";
 import { useMswServer } from "../fake/msw-test-server";
@@ -119,6 +120,8 @@ function buildSubject(mock: MockGitLabRepo): ContractSubject {
 }
 
 const harness: StorageAdapterContractHarness = {
+  capabilities: GITLAB_CAPABILITIES,
+  unknownCommitId: "0".repeat(40),
   async readShare(subject, locator) {
     if (locator.provider !== "gitlab") throw new Error("unexpected provider");
     return mocks.get(subject)?.snippetFiles(locator.snippetId) ?? null;

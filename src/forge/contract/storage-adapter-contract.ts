@@ -14,6 +14,8 @@ import { commitOnBranch } from "../fake/in-memory-git-repo";
 import type { InMemoryGitRepo } from "../fake/in-memory-git-repo";
 import type { MockFailure } from "../fake/mock-faults";
 import { PROVIDER_IDS } from "../provider-id";
+import { declaredCapabilities } from "../provider-capabilities";
+import type { ProviderCapabilities } from "../provider-capabilities";
 import { ROOT_LISTING_LIMIT } from "../storage-adapter";
 import { SHARE_FILE, shareImageFileName } from "../share-files";
 import type { ShareContent, ShareHost, ShareLocator } from "../share-host";
@@ -66,6 +68,10 @@ export interface ContractSubject {
 }
 
 export interface StorageAdapterContractHarness {
+  /** The provider's declaration; what the adapter's capabilities must agree with. */
+  readonly capabilities: ProviderCapabilities;
+  /** A commit id the adapter reports as not found. */
+  readonly unknownCommitId: string;
   /** Reads the hosted files (name to content) back through the test backend; the shareHost block is skipped when absent. */
   readShare?(
     subject: ContractSubject,
@@ -657,7 +663,7 @@ export function describeStorageAdapterContract(
         const subject = await harness.createPopulated(HISTORY_SEED);
         await expect(
           subject.adapter.listCommits({
-            from: "0".repeat(40),
+            from: harness.unknownCommitId,
             path: "dir/n.md",
             limit: 10,
           }),
@@ -783,7 +789,7 @@ export function describeStorageAdapterContract(
         const subject = await harness.createPopulated(HISTORY_SEED);
         await expect(
           subject.adapter.findOldestCommit({
-            from: "0".repeat(40),
+            from: harness.unknownCommitId,
             path: "dir/n.md",
           }),
         ).rejects.toMatchObject({ kind: "NotFound" });
@@ -1002,16 +1008,6 @@ export function describeStorageAdapterContract(
     });
 
     describe("atomic commit", () => {
-      it("reports atomic commits as available on a default repo", async () => {
-        const subject = await harness.createPopulated(configSeed());
-        const { atomicCommits } = subject.adapter.capabilities;
-        const support =
-          atomicCommits.kind === "afterSetup"
-            ? await atomicCommits.support()
-            : { kind: "available" };
-        expect(support).toEqual({ kind: "available" });
-      });
-
       it("lands exactly one commit on top of the parent", async () => {
         const subject = await harness.createPopulated(
           configSeed({ "keep.md": "keep", "gone.md": "gone" }),
@@ -1151,6 +1147,119 @@ export function describeStorageAdapterContract(
       });
     });
 
+    describe("capabilities", () => {
+      it("agree with the provider's declaration", async () => {
+        const subject = await harness.createPopulated(configSeed());
+        expect(declaredCapabilities(subject.adapter.capabilities)).toEqual(
+          harness.capabilities,
+        );
+      });
+
+      describe.runIf(harness.capabilities.atomicCommits === "afterSetup")(
+        "after-setup atomic commits",
+        () => {
+          it("are available on a default repo", async () => {
+            const subject = await harness.createPopulated(configSeed());
+            const { atomicCommits } = subject.adapter.capabilities;
+            if (atomicCommits.kind !== "afterSetup") {
+              throw new Error("expected after-setup atomic commits");
+            }
+            expect(await atomicCommits.support()).toEqual({
+              kind: "available",
+            });
+          });
+        },
+      );
+
+      describe.runIf(harness.capabilities.historyRemoval)(
+        "history removal",
+        () => {
+          function replaceHistoryOf(subject: ContractSubject) {
+            const { historyRemoval } = subject.adapter.capabilities;
+            if (!historyRemoval.supported) {
+              throw new Error("expected history removal support");
+            }
+            return historyRemoval.replaceHistory.bind(historyRemoval);
+          }
+
+          it("replaces main's history with one parentless commit keeping the tree", async () => {
+            const subject = await harness.createPopulated(HISTORY_SEED);
+            const head = await requireMainHead(subject);
+            const replaceHistory = replaceHistoryOf(subject);
+
+            const result = await replaceHistory({ head, message: "squash" });
+
+            expect(result.kind).toBe("ok");
+            const newHead = result.kind === "ok" ? result.head : "";
+            expect(newHead).not.toBe(head);
+            expect(await subject.mainHead()).toBe(newHead);
+            expect(await subject.commitParent(newHead)).toBeNull();
+            const paths = async (commit: string) =>
+              (await subject.adapter.listTree(commit))
+                .map((entry) => entry.path)
+                .sort();
+            expect(await paths(newHead)).toEqual(await paths(head));
+          });
+
+          it("becomes stale when main moved past the given head", async () => {
+            const subject = await harness.createPopulated(configSeed());
+            const head = await requireMainHead(subject);
+            const movedHead = await subject.pushFromAnotherDevice([
+              { kind: "upsert-text", path: "elsewhere.md", text: "theirs" },
+            ]);
+            const replaceHistory = replaceHistoryOf(subject);
+
+            expect(await replaceHistory({ head, message: "squash" })).toEqual({
+              kind: "stale",
+            });
+            expect(await subject.mainHead()).toBe(movedHead);
+          });
+        },
+      );
+
+      describe.runIf(harness.capabilities.blobPreUpload)(
+        "blob pre-upload",
+        () => {
+          it("stores bytes as a git blob that reads back", async () => {
+            const subject = await harness.createPopulated(configSeed());
+            const { blobPreUpload } = subject.adapter.capabilities;
+            if (!blobPreUpload.supported) {
+              throw new Error("expected blob pre-upload support");
+            }
+            const bytes = new Uint8Array([0, 1, 2, 250, 255]);
+
+            const sha = await blobPreUpload.createBlob(bytes);
+
+            expect(sha).toBe(await gitBlobShaOfBytes(bytes));
+            expect(await subject.adapter.readBlobBytes(sha)).toEqual(bytes);
+          });
+        },
+      );
+
+      describe.runIf(harness.capabilities.observedRateLimit)(
+        "observed rate limit",
+        () => {
+          it("reports null or a limit after a read", async () => {
+            const subject = await harness.createPopulated(configSeed());
+            const { observedRateLimit } = subject.adapter.capabilities;
+            if (!observedRateLimit.supported) {
+              throw new Error("expected rate-limit reporting");
+            }
+
+            await subject.adapter.getHead();
+
+            const current = observedRateLimit.current();
+            if (current !== null) {
+              expect(current).toEqual({
+                remaining: expect.any(Number),
+                resetAt: expect.any(Number),
+              });
+            }
+          });
+        },
+      );
+    });
+
     const readShare = harness.readShare;
     describe.skipIf(readShare === undefined)("shareHost", () => {
       async function createSubject(): Promise<{
@@ -1166,7 +1275,7 @@ export function describeStorageAdapterContract(
         return {
           subject,
           host,
-          maxImages: subject.adapter.capabilities.sharing.maxImages,
+          maxImages: harness.capabilities.sharing.maxImages,
         };
       }
 
