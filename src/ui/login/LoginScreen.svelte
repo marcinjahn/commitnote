@@ -14,6 +14,7 @@
     listRepositories,
     repositoryLabel,
   } from "../../login/login";
+  import type { CreateNotesRepoResult } from "../../login/notes-repo-id-login";
   import type { Session } from "../../session/session";
   import type { StorageAdapter } from "../../forge/storage-adapter";
   import type { ProviderId } from "../../forge/provider-id";
@@ -31,7 +32,10 @@
     FOREIGN_REPOSITORY_HINT,
     FOREIGN_REPOSITORY_HINT_LINK,
     GENERIC_LOGIN_ERROR,
+    loginTagline,
+    providerPickerLabel,
     PUBLIC_REPOSITORY_WARNING,
+    rememberMeHint,
   } from "./login-messages";
   import { providerWording } from "../provider-wording";
   import { rawSettingsOf } from "../../settings/settings";
@@ -42,6 +46,8 @@
   import { getStandalone } from "../standalone-context";
   import UnlockForm from "./UnlockForm.svelte";
   import CreateNotesRepoForm from "./CreateNotesRepoForm.svelte";
+  import LoginFormFooter from "./LoginFormFooter.svelte";
+  import NotesRepoIdLoginForm from "./NotesRepoIdLoginForm.svelte";
   import Wordmark from "../wordmark/Wordmark.svelte";
   import { LOGIN_TAB_TITLE, tabTitle } from "../../app/tab-title";
 
@@ -61,6 +67,15 @@
     ) => Promise<UnlockResult>;
     initialize: (
       pending: PendingInitialization,
+      passphrase: string,
+      onStep: (step: LoginStep) => void,
+    ) => Promise<LoginResult>;
+    createNotesRepo: (
+      passphrase: string,
+      onStep: (step: LoginStep) => void,
+    ) => Promise<CreateNotesRepoResult>;
+    openNotesRepo: (
+      notesRepoId: string,
       passphrase: string,
       onStep: (step: LoginStep) => void,
     ) => Promise<LoginResult>;
@@ -84,6 +99,8 @@
     inspect,
     unlock,
     initialize,
+    createNotesRepo,
+    openNotesRepo,
     belowInstallBar = false,
     unsavedNote = null,
     onLoggedIn,
@@ -159,6 +176,7 @@
   const standalone = getStandalone();
   let rememberMe = $state(false);
   let submitting = $state(false);
+  let notesRepoIdLocked = $state(false);
   let step = $state<LoginStep | null>(null);
   let formError = $state<string | null>(null);
 
@@ -392,46 +410,27 @@
 {/snippet}
 
 {#snippet passphraseFormFooter()}
-  {#if standalone}
-    <p class="field-hint">You stay logged in on this device until you log out.</p>
-  {:else}
-    <div>
-      <label class="checkbox-field">
-        <input
-          type="checkbox"
-          bind:checked={rememberMe}
-          disabled={submitting}
-          aria-describedby="login-remember-me-hint"
-        />
-        Remember me
-      </label>
-      <p id="login-remember-me-hint" class="field-hint">
-        Keeps your access token and keys in this browser until you log out. Use
-        only on your own device.
-      </p>
-    </div>
-  {/if}
-
-  {#if submitting}
-    {@render progress(describeLoginStep(step ?? "derivingKeys"))}
-  {/if}
-
-  {#if formError !== null}
-    <p id="login-form-error" role="alert" class="alert-error">{formError}</p>
-  {/if}
+  <LoginFormFooter
+    {standalone}
+    bind:rememberMe
+    hint={rememberMeHint(wording)}
+    busyLabel={submitting ? describeLoginStep(step ?? "derivingKeys") : null}
+    error={formError}
+  />
 {/snippet}
 
 <main class="login-shell window-drag" class:below-install-bar={belowInstallBar}>
   <div class="login-card">
     <Wordmark element="h1" />
-    <p class="login-tagline">
-      Encrypted markdown notes in your own git repository.
-    </p>
+    <p class="login-tagline">{loginTagline(wording)}</p>
 
     <form onsubmit={handleTokenSubmit}>
       {#if providers.length > 1}
-        <fieldset class="provider-picker" disabled={listing || submitting}>
-          <legend>Git host</legend>
+        <fieldset
+          class="provider-picker"
+          disabled={listing || submitting || notesRepoIdLocked}
+        >
+          <legend>{providerPickerLabel(providers)}</legend>
           <div class="provider-options">
             {#each providers as option (option.id)}
               <label class="provider-option">
@@ -531,6 +530,17 @@
           </p>
         </div>
       {/if}
+    {:else}
+      <NotesRepoIdLoginForm
+        {wording}
+        returning={initialProviderId === provider.id}
+        initialError={tokenError?.kind === "message" ? tokenError.text : null}
+        bind:rememberMe
+        bind:locked={notesRepoIdLocked}
+        {createNotesRepo}
+        {openNotesRepo}
+        {onLoggedIn}
+      />
     {/if}
 
     {#if inspection?.kind === "checking"}
@@ -706,79 +716,6 @@
   .step-progress progress {
     width: 100%;
     height: var(--space-1);
-  }
-
-  .provider-picker {
-    display: grid;
-    gap: var(--space-1);
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: none;
-  }
-
-  .provider-picker legend {
-    padding: 0;
-    margin-bottom: var(--space-1);
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-medium);
-  }
-
-  .provider-options {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
-    gap: var(--space-1);
-  }
-
-  .provider-option {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: var(--touch-target);
-    padding: 0 var(--space-2);
-    border: var(--hairline) solid var(--color-border-strong);
-    border-radius: var(--radius);
-    background: var(--color-surface-raised);
-    font-weight: var(--font-weight-medium);
-    text-align: center;
-    overflow-wrap: anywhere;
-    cursor: pointer;
-    transition:
-      background-color var(--motion-duration) var(--motion-easing),
-      border-color var(--motion-duration) var(--motion-easing);
-  }
-
-  @media (hover: hover) {
-    .provider-option:hover {
-      border-color: var(--color-text);
-    }
-  }
-
-  .provider-option:has(input:checked) {
-    background: var(--color-ink);
-    border-color: var(--color-ink);
-    color: var(--color-on-ink);
-  }
-
-  .provider-option:has(input:focus-visible) {
-    outline: 2px solid var(--color-focus);
-    outline-offset: 2px;
-  }
-
-  .provider-option input {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    opacity: 0;
-    cursor: pointer;
-  }
-
-  fieldset:disabled .provider-option {
-    cursor: default;
-    opacity: 0.6;
   }
 
   form > .button-primary {

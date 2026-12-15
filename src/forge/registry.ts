@@ -5,7 +5,6 @@ import { createNativeProvider } from "./native/native-provider";
 import type { StorageAdapter, StorageAdapterOptions } from "./storage-adapter";
 import type { StorageProvider } from "./storage-provider";
 import {
-  PROVIDER_IDS,
   PROVIDER_NAMES,
   type BuildConfiguredProviderId,
   type ProviderId,
@@ -56,8 +55,15 @@ export function nameOfProvider(
   return providerFor(registry, id)?.name ?? PROVIDER_NAMES[id];
 }
 
+/** The order providers are offered in, with Native storage first. */
+export const PROVIDER_LIST_ORDER: readonly ProviderId[] = [
+  "native",
+  "github",
+  "gitlab",
+];
+
 export function storageProviders(registry: StorageProviderRegistry): StorageProvider[] {
-  return PROVIDER_IDS.flatMap((id) => providerFor(registry, id) ?? []);
+  return PROVIDER_LIST_ORDER.flatMap((id) => providerFor(registry, id) ?? []);
 }
 
 export function adapterFactoryFor(

@@ -5,12 +5,13 @@
   import PassphraseStrength from "../passphrase/PassphraseStrength.svelte";
 
   interface Props {
-    username: string;
+    username: string | null;
     description: string;
     busy: boolean;
     passphrase: string;
     repeatedPassphrase: string;
     mismatch: boolean;
+    submitLabel?: string;
     onsubmit: () => void;
     children: Snippet;
   }
@@ -22,6 +23,7 @@
     passphrase = $bindable(),
     repeatedPassphrase = $bindable(),
     mismatch,
+    submitLabel = "Set up notes repo",
     onsubmit,
     children,
   }: Props = $props();
@@ -41,7 +43,9 @@
 <form onsubmit={handleSubmit}>
   <p class="setup-description">{description}</p>
 
-  <PasswordManagerUsername {username} />
+  {#if username !== null}
+    <PasswordManagerUsername {username} />
+  {/if}
 
   <div class="field">
     <label for="login-create-passphrase">Create passphrase</label>
@@ -62,7 +66,7 @@
     <PassphraseStrength
       id="login-create-passphrase-strength"
       {passphrase}
-      repositoryLabel={username}
+      repositoryLabel={username ?? undefined}
     />
   </div>
 
@@ -88,7 +92,7 @@
   {@render children()}
 
   <button type="submit" class="button button-primary" disabled={busy}>
-    Set up notes repo
+    {submitLabel}
   </button>
 </form>
 

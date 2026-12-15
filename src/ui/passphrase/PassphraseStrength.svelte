@@ -10,10 +10,10 @@
   interface Props {
     id: string;
     passphrase: string;
-    repositoryLabel: string;
+    repositoryLabel?: string;
   }
 
-  let { id, passphrase, repositoryLabel }: Props = $props();
+  let { id, passphrase, repositoryLabel = "" }: Props = $props();
 
   let checker = $state<StrengthChecker | null>(null);
 

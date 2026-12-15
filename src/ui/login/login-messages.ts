@@ -1,4 +1,5 @@
 import type { LoginError, LoginStep } from "../../login/login";
+import type { StorageProvider } from "../../forge/storage-provider";
 import { describeMinutes } from "../plural";
 import type { ProviderWording } from "../provider-wording";
 
@@ -49,6 +50,26 @@ export function describeLoginError(
   }
 }
 
+export function providerPickerLabel(
+  providers: readonly Pick<StorageProvider, "loginMethod">[],
+): string {
+  return providers.some((p) => p.loginMethod.kind === "notes-repo-id")
+    ? "Storage"
+    : "Git host";
+}
+
+export function loginTagline(provider: ProviderWording): string {
+  return provider.loginMethod === "notes-repo-id"
+    ? "Encrypted markdown notes that only you can read."
+    : "Encrypted markdown notes in your own git repository.";
+}
+
+export function rememberMeHint(provider: ProviderWording): string {
+  return provider.loginMethod === "notes-repo-id"
+    ? "Keeps your keys in this browser until you log out. Use only on your own device."
+    : "Keeps your access token and keys in this browser until you log out. Use only on your own device.";
+}
+
 export function describeLoginStep(step: LoginStep): string {
   switch (step) {
     case "listingRepositories":
@@ -71,6 +92,12 @@ export const FOREIGN_REPOSITORY_HINT = `To start a new notes repo, ${FOREIGN_REP
 
 export const PUBLIC_REPOSITORY_WARNING =
   "This repository is not private. Your notes stay encrypted, but anyone who can see the repository can see when you save, how many files there are, their sizes and how often you write.";
+
+export const CREATE_NOTES_REPO_DESCRIPTION =
+  "Your notes are encrypted on this device with this passphrase. Nobody can reset it for you.";
+
+export const NOTES_REPO_ID_WARNING =
+  "Keep this ID and your passphrase somewhere safe, such as a password manager. You need both to open your notes on another device. Keep the ID private. If you lose the ID or the passphrase, your notes cannot be recovered.";
 
 function listNames(names: readonly string[]): string {
   if (names.length === 1) return names[0];

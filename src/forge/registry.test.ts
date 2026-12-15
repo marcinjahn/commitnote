@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { isStorageError } from "./errors";
+import { PROVIDER_IDS } from "./provider-id";
 import { parseNotesRepoId } from "./native/notes-repo-id";
 import {
   adapterFactoryFor,
   nameOfProvider,
   providerFor,
   createStorageProviderRegistry,
+  PROVIDER_LIST_ORDER,
   storageProviders,
 } from "./registry";
 
@@ -16,7 +18,7 @@ describe("storage provider registry without Native storage", () => {
     storageServiceUrl: null,
   });
 
-  it("lists only the registered providers, in provider id order", () => {
+  it("lists only the registered providers, GitHub first", () => {
     expect(storageProviders(storageProviderRegistry).map((p) => p.id)).toEqual(
       ["github", "gitlab"],
     );
@@ -50,11 +52,11 @@ describe("storage provider registry with Native storage", () => {
     storageServiceUrl: "https://api.example.test",
   });
 
-  it("lists Native storage after the forges", () => {
+  it("lists Native storage first", () => {
     expect(storageProviders(registry).map((p) => p.id)).toEqual([
+      "native",
       "github",
       "gitlab",
-      "native",
     ]);
     expect(providerFor(registry, "native")?.name).toBe("Native storage");
   });
@@ -65,5 +67,11 @@ describe("storage provider registry with Native storage", () => {
       { accessToken: "token" },
     );
     expect(adapter.capabilities).toBeDefined();
+  });
+});
+
+describe("PROVIDER_LIST_ORDER", () => {
+  it("lists every provider id exactly once", () => {
+    expect([...PROVIDER_LIST_ORDER].sort()).toEqual([...PROVIDER_IDS].sort());
   });
 });

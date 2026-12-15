@@ -45,7 +45,9 @@ import { flushBeforeLogOut } from "./app/log-out";
     unlockNotesRepo,
   } from "./login/login";
   import {
+    createNotesRepo,
     keyChangeConfirmation,
+    openNotesRepo,
     sessionAfterPassphraseChange,
   } from "./login/notes-repo-id-login";
   import type { RepositorySummary } from "./forge/storage-provider";
@@ -224,13 +226,7 @@ import { flushBeforeLogOut } from "./app/log-out";
     return budget;
   }
 
-  // Native storage has no login UI yet, so the picker offers only the providers
-  // that log in with an access token.
-  const providers = $derived(
-    storageProviders(registry).filter(
-      (provider) => provider.loginMethod.kind === "access-token-and-repository",
-    ),
-  );
+  const providers = $derived(storageProviders(registry));
   const budgetedCreateAdapter: StorageAdapterFactory = (coordinates, options) => {
     const adapter = adapterFactoryFor(registry)(coordinates, {
       ...options,
@@ -633,6 +629,29 @@ import { flushBeforeLogOut } from "./app/log-out";
     onStep: (step: LoginStep) => void,
   ) {
     return initializeNotesRepo(pending, passphrase, loginDeps(), onStep);
+  }
+
+  function boundCreateNotesRepo(
+    passphrase: string,
+    onStep: (step: LoginStep) => void,
+  ) {
+    return createNotesRepo(
+      { provider: "native", passphrase },
+      loginDeps(),
+      onStep,
+    );
+  }
+
+  function boundOpenNotesRepo(
+    notesRepoId: string,
+    passphrase: string,
+    onStep: (step: LoginStep) => void,
+  ) {
+    return openNotesRepo(
+      { provider: "native", notesRepoId, passphrase },
+      loginDeps(),
+      onStep,
+    );
   }
 
   const onLoginScreen = $derived(phase.kind === "login");
@@ -1138,6 +1157,8 @@ import { flushBeforeLogOut } from "./app/log-out";
       inspect={boundInspect}
       unlock={boundUnlock}
       initialize={boundInitialize}
+      createNotesRepo={boundCreateNotesRepo}
+      openNotesRepo={boundOpenNotesRepo}
       onLoggedIn={handleLoggedIn}
       unsavedNote={earlyDraft !== null &&
       !isUntouched(earlyDraft) &&

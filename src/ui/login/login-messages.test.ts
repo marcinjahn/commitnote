@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { LoginError, LoginStep } from "../../login/login";
+import {
+  createStorageProviderRegistry,
+  storageProviders,
+} from "../../forge/registry";
 import type { ProviderWording } from "../provider-wording";
 import {
   describeLoginError,
   describeLoginStep,
   describeSetUp,
   GENERIC_LOGIN_ERROR,
+  loginTagline,
+  providerPickerLabel,
+  rememberMeHint,
 } from "./login-messages";
 
 const GITHUB: ProviderWording = {
@@ -177,6 +184,49 @@ describe("describeLoginError", () => {
 describe("GENERIC_LOGIN_ERROR", () => {
   it("is the generic fallback copy", () => {
     expect(GENERIC_LOGIN_ERROR).toBe("Something went wrong. Try again.");
+  });
+});
+
+describe("providerPickerLabel", () => {
+  const listed = (storageServiceUrl: string | null) =>
+    storageProviders(createStorageProviderRegistry({ storageServiceUrl }));
+
+  it("is Git host when only forges are listed", () => {
+    expect(providerPickerLabel(listed(null))).toBe("Git host");
+  });
+
+  it("is Storage when a notes repo ID provider is listed", () => {
+    expect(providerPickerLabel(listed("https://api.example.test"))).toBe(
+      "Storage",
+    );
+  });
+});
+
+describe("loginTagline", () => {
+  it("keeps the git repository tagline for forges", () => {
+    expect(loginTagline(GITHUB)).toBe(
+      "Encrypted markdown notes in your own git repository.",
+    );
+  });
+
+  it("drops the git repository for a notes repo ID provider", () => {
+    expect(loginTagline(NATIVE)).toBe(
+      "Encrypted markdown notes that only you can read.",
+    );
+  });
+});
+
+describe("rememberMeHint", () => {
+  it("mentions the access token for forges", () => {
+    expect(rememberMeHint(GITHUB)).toBe(
+      "Keeps your access token and keys in this browser until you log out. Use only on your own device.",
+    );
+  });
+
+  it("mentions only keys for a notes repo ID provider", () => {
+    expect(rememberMeHint(NATIVE)).toBe(
+      "Keeps your keys in this browser until you log out. Use only on your own device.",
+    );
   });
 });
 
