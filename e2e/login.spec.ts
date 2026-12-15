@@ -674,6 +674,7 @@ test.describe("several providers", () => {
     const fakelab = page.getByRole("radio", { name: "Fakelab" });
     await expect(github).toBeChecked();
     await expect(fakelab).not.toBeChecked();
+    await expect(page.getByRole("group", { name: "Git host" })).toBeVisible();
   });
 
   test("switching provider updates the token help and link and clears the token", async ({

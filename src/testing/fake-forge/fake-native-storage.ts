@@ -9,14 +9,10 @@ import type { StorageAdapter } from "../../forge/storage-adapter";
 import type { StorageProvider } from "../../forge/storage-provider";
 import { MAIN_BRANCH, REPO_CONFIG_PATH } from "../../format/v1";
 import { createSampleNotesRepoAdapter } from "../sample-notes-repo/seed-sample-notes-repo";
+import { FAKE_NATIVE_SAMPLE_NOTES_REPO_ID } from "./fake-native-sample-id";
 import { delay, type ForgeLatency } from "./forge-latency";
 
-/**
- * Opens with the sample notes repo passphrase. It must not occur in the
- * production bundle, so it is no run of the notes repo ID alphabet.
- */
-export const FAKE_NATIVE_SAMPLE_NOTES_REPO_ID =
-  "7k3m9q2x5b8d4f6h1j0n3p5r7t9v" as NotesRepoId;
+export { FAKE_NATIVE_SAMPLE_NOTES_REPO_ID };
 
 export interface FakeNativeStorage {
   readonly provider: StorageProvider<"native">;
