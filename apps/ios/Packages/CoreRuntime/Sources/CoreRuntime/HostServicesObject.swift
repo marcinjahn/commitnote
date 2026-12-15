@@ -435,6 +435,11 @@ final class HostServicesObject {
         func raw(_ name: String, _ algorithm: HostKeyAlgorithm) throws -> Data {
             try keyStore.raw(JSBridge.string(keys.forProperty(name)), for: algorithm)
         }
+        func optionalRaw(_ name: String, _ algorithm: HostKeyAlgorithm) throws -> Data? {
+            let handle = keys.forProperty(name)
+            if isAbsent(handle) { return nil }
+            return try keyStore.raw(JSBridge.string(handle), for: algorithm)
+        }
         let material = RememberedSessionMaterial(
             repoUrl: try JSBridge.string(record.forProperty("repoUrl")),
             coordinates: .init(
@@ -446,7 +451,8 @@ final class HostServicesObject {
                 contentKey: try raw("contentKey", .aesGcm),
                 nameKey: try raw("nameKey", .aesGcm),
                 nameIvKey: try raw("nameIvKey", .hmacSha256),
-                keyCheckKey: try raw("keyCheckKey", .hmacSha256)))
+                keyCheckKey: try raw("keyCheckKey", .hmacSha256),
+                authKey: try optionalRaw("authKey", .hmacSha256)))
         let storage = configuration.rememberedSession
         return try onStorageQueue(
             failure: "Could not save the remembered session",
@@ -463,14 +469,16 @@ final class HostServicesObject {
                 guard let material else { return host.null() }
                 let context = host.context
                 let store = host.keyStore
-                let keys = JSBridge.newObject(
-                    in: context,
-                    [
-                        ("contentKey", store.importKey(material.keys.contentKey, algorithm: .aesGcm)),
-                        ("nameKey", store.importKey(material.keys.nameKey, algorithm: .aesGcm)),
-                        ("nameIvKey", store.importKey(material.keys.nameIvKey, algorithm: .hmacSha256)),
-                        ("keyCheckKey", store.importKey(material.keys.keyCheckKey, algorithm: .hmacSha256)),
-                    ])
+                var keyEntries: [(String, Any)] = [
+                    ("contentKey", store.importKey(material.keys.contentKey, algorithm: .aesGcm)),
+                    ("nameKey", store.importKey(material.keys.nameKey, algorithm: .aesGcm)),
+                    ("nameIvKey", store.importKey(material.keys.nameIvKey, algorithm: .hmacSha256)),
+                    ("keyCheckKey", store.importKey(material.keys.keyCheckKey, algorithm: .hmacSha256)),
+                ]
+                if let authKey = material.keys.authKey {
+                    keyEntries.append(("authKey", store.importKey(authKey, algorithm: .hmacSha256)))
+                }
+                let keys = JSBridge.newObject(in: context, keyEntries)
                 let coordinates = JSBridge.newObject(
                     in: context,
                     [

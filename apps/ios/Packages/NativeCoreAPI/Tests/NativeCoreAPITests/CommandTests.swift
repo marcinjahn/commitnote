@@ -108,13 +108,42 @@ final class CommandTests: XCTestCase {
         let providers = try result(
             ProvidersList.self,
             #"""
-            {"providers":[{"id":"github","name":"GitHub","accessTokenHint":"hint",
-            "accessTokenCreationUrl":"https://a.test/token","repositoryCreationUrl":"https://a.test/new"}]}
+            {"providers":[{"id":"github","name":"GitHub",
+            "capabilities":{"atomicCommits":"native","historyRemoval":true,"blobPreUpload":true,
+            "observedRateLimit":true,"sharing":{"maxImages":20,"needsExtraTokenPermissions":true},
+            "repositoryLink":true},
+            "loginMethod":{"kind":"access-token-and-repository","accessTokenHint":"hint",
+            "accessTokenCreationUrl":"https://a.test/token","repositoryCreationUrl":"https://a.test/new"}},
+            {"id":"gitlab","name":"GitLab",
+            "capabilities":{"atomicCommits":"afterSetup","historyRemoval":false,"blobPreUpload":false,
+            "observedRateLimit":true,"sharing":{"maxImages":9,"needsExtraTokenPermissions":true},
+            "repositoryLink":true},
+            "loginMethod":{"kind":"notes-repo-id"}}]}
             """#)
-        XCTAssertEqual(providers.providers.count, 1)
-        XCTAssertEqual(providers.providers[0].id, .github)
-        XCTAssertEqual(providers.providers[0].accessTokenCreationUrl, "https://a.test/token")
-        XCTAssertEqual(providers.providers[0].repositoryCreationUrl, "https://a.test/new")
+        XCTAssertEqual(providers.providers.count, 2)
+        let github = providers.providers[0]
+        XCTAssertEqual(github.id, .github)
+        XCTAssertEqual(github.capabilities.atomicCommits, .native)
+        XCTAssertEqual(github.capabilities.sharing.maxImages, 20)
+        XCTAssertEqual(
+            github.accessTokenLogin,
+            AccessTokenLogin(
+                accessTokenHint: "hint", accessTokenCreationUrl: "https://a.test/token",
+                repositoryCreationUrl: "https://a.test/new"))
+        let gitlab = providers.providers[1]
+        XCTAssertEqual(gitlab.capabilities.atomicCommits, .afterSetup)
+        XCTAssertFalse(gitlab.capabilities.historyRemoval)
+        XCTAssertEqual(gitlab.loginMethod, .notesRepoId)
+        XCTAssertNil(gitlab.accessTokenLogin)
+        XCTAssertEqual(
+            try json(String(decoding: JSONEncoder().encode(gitlab.loginMethod), as: UTF8.self)),
+            try json(#"{"kind":"notes-repo-id"}"#))
+        XCTAssertEqual(
+            try JSONDecoder().decode(
+                ProviderView.self, from: JSONEncoder().encode(github)), github)
+        XCTAssertThrowsError(
+            try JSONDecoder().decode(
+                LoginMethodView.self, from: Data(#"{"kind":"other"}"#.utf8)))
 
         let last = try result(
             LoginLastRepository.self, #"{"repoUrl":"https://a.test/x/y","provider":"gitlab"}"#)
@@ -373,7 +402,7 @@ final class CommandTests: XCTestCase {
     }
 
     func testVersion3CommandParams() throws {
-        XCTAssertEqual(NativeCoreAPIVersion.current, 13)
+        XCTAssertEqual(NativeCoreAPIVersion.current, 14)
         XCTAssertEqual(
             try params(NodeRename(path: ["a"], name: "b")), try json(#"{"path":["a"],"name":"b"}"#))
         XCTAssertEqual(

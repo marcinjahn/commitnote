@@ -91,6 +91,7 @@ final class AppModel {
 
     private(set) var screen: Screen = .starting
     private(set) var providers: [ProviderView] = []
+    var tokenLoginProviders: [ProviderView] { providers.filter { $0.accessTokenLogin != nil } }
     private(set) var lastRepository: LoginLastRepository.Result?
     private(set) var loadingStep: String?
     private(set) var tree: [TreeNode]?

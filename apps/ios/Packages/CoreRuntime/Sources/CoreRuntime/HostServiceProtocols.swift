@@ -43,12 +43,17 @@ public struct RememberedSessionMaterial: Codable, Equatable, Sendable {
         public var nameKey: Data
         public var nameIvKey: Data
         public var keyCheckKey: Data
+        public var authKey: Data?
 
-        public init(contentKey: Data, nameKey: Data, nameIvKey: Data, keyCheckKey: Data) {
+        public init(
+            contentKey: Data, nameKey: Data, nameIvKey: Data, keyCheckKey: Data,
+            authKey: Data? = nil
+        ) {
             self.contentKey = contentKey
             self.nameKey = nameKey
             self.nameIvKey = nameIvKey
             self.keyCheckKey = keyCheckKey
+            self.authKey = authKey
         }
     }
 

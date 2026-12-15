@@ -30,11 +30,11 @@ struct UnusableRepositoryView: View {
 
     @ViewBuilder
     private func foreignText(_ hint: String) -> some View {
-        if let provider = state.provider {
+        if let login = state.accessTokenLogin {
             Text(
                 linkedText(
                     hint, link: "create an empty private repository",
-                    url: provider.repositoryCreationUrl)
+                    url: login.repositoryCreationUrl)
             )
             .foregroundStyle(.secondary)
         } else {

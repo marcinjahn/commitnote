@@ -176,9 +176,106 @@ public struct RepositoryView: Codable, Equatable, Sendable {
 public struct ProviderView: Codable, Equatable, Sendable {
     public var id: ProviderId
     public var name: String
+    public var capabilities: ProviderCapabilities
+    public var loginMethod: LoginMethodView
+
+    public init(
+        id: ProviderId, name: String, capabilities: ProviderCapabilities,
+        loginMethod: LoginMethodView
+    ) {
+        self.id = id
+        self.name = name
+        self.capabilities = capabilities
+        self.loginMethod = loginMethod
+    }
+
+    public var accessTokenLogin: AccessTokenLogin? {
+        if case .accessTokenAndRepository(let login) = loginMethod { return login }
+        return nil
+    }
+}
+
+public struct ProviderCapabilities: Codable, Equatable, Sendable {
+    public enum AtomicCommits: String, Codable, Equatable, Sendable {
+        case native
+        case afterSetup
+    }
+
+    public struct Sharing: Codable, Equatable, Sendable {
+        public var maxImages: Int
+        public var needsExtraTokenPermissions: Bool
+
+        public init(maxImages: Int, needsExtraTokenPermissions: Bool) {
+            self.maxImages = maxImages
+            self.needsExtraTokenPermissions = needsExtraTokenPermissions
+        }
+    }
+
+    public var atomicCommits: AtomicCommits
+    public var historyRemoval: Bool
+    public var blobPreUpload: Bool
+    public var observedRateLimit: Bool
+    public var sharing: Sharing
+    public var repositoryLink: Bool
+
+    public init(
+        atomicCommits: AtomicCommits, historyRemoval: Bool, blobPreUpload: Bool,
+        observedRateLimit: Bool, sharing: Sharing, repositoryLink: Bool
+    ) {
+        self.atomicCommits = atomicCommits
+        self.historyRemoval = historyRemoval
+        self.blobPreUpload = blobPreUpload
+        self.observedRateLimit = observedRateLimit
+        self.sharing = sharing
+        self.repositoryLink = repositoryLink
+    }
+}
+
+public struct AccessTokenLogin: Codable, Equatable, Sendable {
     public var accessTokenHint: String
     public var accessTokenCreationUrl: String
     public var repositoryCreationUrl: String
+
+    public init(
+        accessTokenHint: String, accessTokenCreationUrl: String, repositoryCreationUrl: String
+    ) {
+        self.accessTokenHint = accessTokenHint
+        self.accessTokenCreationUrl = accessTokenCreationUrl
+        self.repositoryCreationUrl = repositoryCreationUrl
+    }
+}
+
+public enum LoginMethodView: Codable, Equatable, Sendable {
+    case accessTokenAndRepository(AccessTokenLogin)
+    case notesRepoId
+
+    private enum CodingKeys: String, CodingKey {
+        case kind
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        switch try container.decode(String.self, forKey: .kind) {
+        case "access-token-and-repository":
+            self = .accessTokenAndRepository(try AccessTokenLogin(from: decoder))
+        case "notes-repo-id":
+            self = .notesRepoId
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .kind, in: container, debugDescription: "Unknown login method kind")
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .accessTokenAndRepository(let login):
+            try container.encode("access-token-and-repository", forKey: .kind)
+            try login.encode(to: encoder)
+        case .notesRepoId:
+            try container.encode("notes-repo-id", forKey: .kind)
+        }
+    }
 }
 
 public struct RepositoryListing: Codable, Equatable, Sendable {

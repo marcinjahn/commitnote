@@ -63,6 +63,7 @@ private struct KeyringVector {
     let nameKey: Data
     let nameIv: Data
     let keyCheckKey: Data
+    let authKey: Data
     let keyCheck: String
 }
 
@@ -76,6 +77,7 @@ private func keyring(_ name: String) throws -> KeyringVector {
         nameKey: try hex(entry, "nameKeyHex"),
         nameIv: try hex(entry, "nameIvKeyHex"),
         keyCheckKey: try hex(entry, "keyCheckKeyHex"),
+        authKey: try hex(entry, "authKeyHex"),
         keyCheck: try string(entry, "keyCheck")
     )
 }
@@ -209,6 +211,7 @@ private func keyCheck(keyCheckKey: Data) -> String {
             let checkKey = hkdf(master, "commitnote v1 key check key")
             #expect(checkKey == (try hex(vector, "keyCheckKeyHex")), "keyring \(name) key check key")
             #expect(keyCheck(keyCheckKey: checkKey) == (try string(vector, "keyCheck")), "keyring \(name) key check")
+            #expect(hkdf(master, "commitnote v1 auth key") == (try hex(vector, "authKeyHex")), "keyring \(name) auth key")
         }
     }
 }

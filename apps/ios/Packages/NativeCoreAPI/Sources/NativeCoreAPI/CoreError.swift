@@ -27,6 +27,8 @@ extension CoreError {
         public static let forbidden = "forbidden"
         public static let notFound = "notFound"
         public static let rateLimited = "rateLimited"
+        public static let serviceLimitReached = "serviceLimitReached"
+        public static let storageFull = "storageFull"
         public static let network = "network"
         public static let server = "server"
         public static let readOnly = "readOnly"

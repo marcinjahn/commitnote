@@ -17,7 +17,8 @@ final class KeychainTests: RuntimeTestCase {
                 contentKey: Data(repeating: 1, count: 32),
                 nameKey: Data(repeating: 2, count: 32),
                 nameIvKey: Data(repeating: 3, count: 32),
-                keyCheckKey: Data(repeating: 4, count: 32)))
+                keyCheckKey: Data(repeating: 4, count: 32),
+                authKey: Data(repeating: 5, count: 32)))
         try storage.save(record)
         XCTAssertEqual(try storage.load(), record)
 
@@ -51,6 +52,38 @@ final class KeychainTests: RuntimeTestCase {
         let coordinates = try XCTUnwrap(object["coordinates"] as? [String: Any])
         XCTAssertEqual(coordinates["provider"] as? String, "github")
         XCTAssertNil(coordinates["forge"])
+        XCTAssertEqual(
+            try JSONDecoder().decode(RememberedSessionMaterial.self, from: encoded), material)
+    }
+
+    func testRecordWithoutAuthKeyDecodesWithoutIt() throws {
+        let stored = Data(
+            #"""
+            {"repoUrl":"https://github.com/test/notes",
+            "coordinates":{"provider":"github","owner":"test","repo":"notes"},
+            "accessToken":"token",
+            "keys":{"contentKey":"AQ==","nameKey":"Ag==","nameIvKey":"Aw==","keyCheckKey":"BA=="}}
+            """#.utf8)
+
+        let material = try JSONDecoder().decode(RememberedSessionMaterial.self, from: stored)
+        XCTAssertNil(material.keys.authKey)
+        XCTAssertEqual(material.keys.keyCheckKey, Data([4]))
+    }
+
+    func testAuthKeyRoundTripsThroughJSON() throws {
+        let material = RememberedSessionMaterial(
+            repoUrl: "https://github.com/test/notes",
+            coordinates: .init(provider: .github, owner: "test", repo: "notes"),
+            accessToken: "token",
+            keys: .init(
+                contentKey: Data([1]), nameKey: Data([2]), nameIvKey: Data([3]),
+                keyCheckKey: Data([4]), authKey: Data([5])))
+
+        let encoded = try JSONEncoder().encode(material)
+        let keys = try XCTUnwrap(
+            (JSONSerialization.jsonObject(with: encoded) as? [String: Any])?["keys"]
+                as? [String: Any])
+        XCTAssertEqual(keys["authKey"] as? String, "BQ==")
         XCTAssertEqual(
             try JSONDecoder().decode(RememberedSessionMaterial.self, from: encoded), material)
     }

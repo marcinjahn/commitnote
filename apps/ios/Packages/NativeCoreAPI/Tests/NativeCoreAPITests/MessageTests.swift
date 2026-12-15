@@ -25,6 +25,17 @@ final class MessageTests: XCTestCase {
                 #"{"kind":"rateLimited","message":"m","transient":true,"retryAfterMs":1500}"#.utf8))
         XCTAssertEqual(limited.retryAfterMs, 1500)
         XCTAssertNil(limited.formatVersion)
+        let serviceLimit = try JSONDecoder().decode(
+            CoreError.self,
+            from: Data(
+                #"{"kind":"serviceLimitReached","message":"m","transient":true,"retryAfterMs":900}"#
+                    .utf8))
+        XCTAssertEqual(serviceLimit.kind, CoreError.Kind.serviceLimitReached)
+        XCTAssertEqual(serviceLimit.retryAfterMs, 900)
+        let storageFull = try JSONDecoder().decode(
+            CoreError.self,
+            from: Data(#"{"kind":"storageFull","message":"m","transient":false}"#.utf8))
+        XCTAssertEqual(storageFull.kind, CoreError.Kind.storageFull)
         let unknown = try JSONDecoder().decode(
             CoreError.self, from: Data(#"{"kind":"brandNew","message":"m","transient":false}"#.utf8))
         XCTAssertEqual(unknown.kind, "brandNew")

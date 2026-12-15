@@ -33,14 +33,18 @@ final class LoginFlowState {
 
     init(model: AppModel, entry: LoginEntry) {
         self.model = model
-        providerId = model.lastRepository?.provider ?? model.providers.first?.id ?? .github
+        providerId = model.lastRepository?.provider ?? model.tokenLoginProviders.first?.id ?? .github
         if let message = entry.errorMessage {
             tokenError = .message(message)
         }
     }
 
     var provider: ProviderView? {
-        model.providers.first { $0.id == providerId }
+        model.tokenLoginProviders.first { $0.id == providerId }
+    }
+
+    var accessTokenLogin: AccessTokenLogin? {
+        provider?.accessTokenLogin
     }
 
     var providerName: String {

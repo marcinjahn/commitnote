@@ -1,5 +1,5 @@
 public enum NativeCoreAPIVersion {
-    public static let current = 13
+    public static let current = 14
 }
 
 public protocol NativeCoreCommand: Encodable, Sendable {

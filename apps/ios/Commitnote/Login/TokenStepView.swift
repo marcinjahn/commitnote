@@ -16,14 +16,14 @@ struct TokenStepView: View {
                 .padding(.vertical, 8)
             }
 
-            if state.model.providers.count > 1 {
+            if state.model.tokenLoginProviders.count > 1 {
                 Section("Git host") {
                     Picker(
                         "Git host",
                         selection: Binding(
                             get: { state.providerId }, set: { state.selectProvider($0) })
                     ) {
-                        ForEach(state.model.providers, id: \.id) { provider in
+                        ForEach(state.model.tokenLoginProviders, id: \.id) { provider in
                             Text(provider.name).tag(provider.id)
                         }
                     }
@@ -83,10 +83,10 @@ struct TokenStepView: View {
 
     @ViewBuilder
     private var hints: some View {
-        if let provider = state.provider {
+        if let provider = state.provider, let login = state.accessTokenLogin {
             VStack(alignment: .leading, spacing: 8) {
-                Text(provider.accessTokenHint)
-                if let url = URL(string: provider.accessTokenCreationUrl) {
+                Text(login.accessTokenHint)
+                if let url = URL(string: login.accessTokenCreationUrl) {
                     Link(destination: url) {
                         Text(
                             "Create a token on \(provider.name) with these settings filled in, then choose the repository there."
@@ -102,11 +102,11 @@ struct TokenStepView: View {
 
     @ViewBuilder
     private var newRepositoryNote: some View {
-        if let provider = state.provider {
+        if let login = state.accessTokenLogin {
             Text(
                 linkedText(
                     "No notes repo yet? Create an empty private repository first, then give the token access to it.",
-                    link: "Create an empty private repository", url: provider.repositoryCreationUrl))
+                    link: "Create an empty private repository", url: login.repositoryCreationUrl))
         }
     }
 }
