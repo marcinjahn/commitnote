@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { accessTokenLoginOf } from "../../forge/testing/login-method-access";
 import { sharedMemoizedArgon2id } from "../../crypto/testing/shared-argon2id";
 import { sampleNotesRepoKeyring } from "../sample-notes-repo/sample-notes-repo-keyring";
 import { encryptPath } from "../../crypto/name-cipher";
@@ -382,7 +383,7 @@ describe("createFakeForge registry", () => {
   it("lists every fixture repository as a GitHub repository", async () => {
     const { registry } = await createFakeForge({ argon2id: sharedMemoizedArgon2id });
 
-    const repositories = await registry.github.listRepositories(TOKEN);
+    const repositories = await accessTokenLoginOf(registry.github).listRepositories(TOKEN);
 
     expect(repositories.map((r) => r.url)).toEqual([
       "https://github.com/sample/notes",
@@ -407,7 +408,7 @@ describe("createFakeForge registry", () => {
   it("links the GitHub provider to creating a private repository", async () => {
     const { registry } = await createFakeForge({ argon2id: sharedMemoizedArgon2id });
 
-    expect(registry.github.repositoryCreationUrl()).toBe(
+    expect(accessTokenLoginOf(registry.github).repositoryCreationUrl()).toBe(
       "https://github.com/new?name=notes&visibility=private",
     );
   });
@@ -416,7 +417,7 @@ describe("createFakeForge registry", () => {
     const { registry } = await createFakeForge({ argon2id: sharedMemoizedArgon2id });
 
     await expect(
-      registry.github.listRepositories(FAKE_FORGE_INVALID_TOKEN),
+      accessTokenLoginOf(registry.github).listRepositories(FAKE_FORGE_INVALID_TOKEN),
     ).rejects.toMatchObject({ kind: "Unauthorized" });
   });
 
@@ -424,7 +425,7 @@ describe("createFakeForge registry", () => {
     const { registry } = await createFakeForge({ argon2id: sharedMemoizedArgon2id });
 
     expect(
-      await registry.github.listRepositories(FAKE_FORGE_NO_REPOSITORIES_TOKEN),
+      await accessTokenLoginOf(registry.github).listRepositories(FAKE_FORGE_NO_REPOSITORIES_TOKEN),
     ).toEqual([]);
   });
 
@@ -447,20 +448,20 @@ describe("createFakeForge registry", () => {
 
     expect(providers.map((p) => p.name)).toEqual(["GitHub", "Fakelab"]);
     const second = providers[1];
-    const repositories = await second.listRepositories(TOKEN);
+    const repositories = await accessTokenLoginOf(second).listRepositories(TOKEN);
     expect(repositories.map((r) => r.url)).toEqual([
       "https://fakelab.test/team/notes",
       "https://fakelab.test/team/empty",
     ]);
     expect(repositories.every((r) => r.private)).toBe(true);
-    expect(second.repositoryCreationUrl()).toBe(
+    expect(accessTokenLoginOf(second).repositoryCreationUrl()).toBe(
       "https://fakelab.test/projects/new",
     );
     expect(repositories.every((r) => r.coordinates.provider === second.id)).toBe(
       true,
     );
     await expect(
-      second.listRepositories(FAKE_FORGE_INVALID_TOKEN),
+      accessTokenLoginOf(second).listRepositories(FAKE_FORGE_INVALID_TOKEN),
     ).rejects.toMatchObject({ kind: "Unauthorized" });
 
     const adapter = second.createAdapter(repositories[0].coordinates, {

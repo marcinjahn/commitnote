@@ -46,36 +46,49 @@ export function createGitHubProvider(
     id: "github",
     name: "GitHub",
     capabilities: GITHUB_CAPABILITIES,
-    accessTokenHint:
-      'A fine-grained token for your notes repository only, with "Contents: read and write", and "Gists: read and write" for sharing notes.',
-    accessTokenCreationUrl,
-    repositoryCreationUrl: () => REPOSITORY_CREATION_URL,
+    loginMethod: {
+      kind: "access-token-and-repository",
+      accessTokenHint:
+        'A fine-grained token for your notes repository only, with "Contents: read and write", and "Gists: read and write" for sharing notes.',
+      accessTokenCreationUrl,
+      repositoryCreationUrl: () => REPOSITORY_CREATION_URL,
 
-    async listRepositories(accessToken) {
-      const repositories: RepositorySummary[] = [];
-      let url: string | null = "/user/repos?per_page=100&sort=full_name";
-      for (let page = 0; url !== null && page < MAX_REPOSITORY_PAGES; page++) {
-        const response = await sendGitHubRequest(fetchImpl, accessToken, url, {
-          method: "GET",
-        });
-        if (!response.ok) {
-          throw await gitHubErrorFor(response, now);
-        }
-        const body = (await response.json()) as GitHubRepositoryBody[];
-        for (const repo of body) {
-          repositories.push({
-            coordinates: {
-              provider: "github",
-              owner: repo.owner.login,
-              repo: repo.name,
+      async listRepositories(accessToken) {
+        const repositories: RepositorySummary[] = [];
+        let url: string | null = "/user/repos?per_page=100&sort=full_name";
+        for (
+          let page = 0;
+          url !== null && page < MAX_REPOSITORY_PAGES;
+          page++
+        ) {
+          const response = await sendGitHubRequest(
+            fetchImpl,
+            accessToken,
+            url,
+            {
+              method: "GET",
             },
-            url: repo.html_url,
-            private: repo.private,
-          });
+          );
+          if (!response.ok) {
+            throw await gitHubErrorFor(response, now);
+          }
+          const body = (await response.json()) as GitHubRepositoryBody[];
+          for (const repo of body) {
+            repositories.push({
+              coordinates: {
+                provider: "github",
+                owner: repo.owner.login,
+                repo: repo.name,
+              },
+              url: repo.html_url,
+              private: repo.private,
+            });
+          }
+          url =
+            parseLinkHeader(response.headers.get("link")).get("next") ?? null;
         }
-        url = parseLinkHeader(response.headers.get("link")).get("next") ?? null;
-      }
-      return repositories;
+        return repositories;
+      },
     },
 
     createAdapter(coordinates, adapterOptions) {

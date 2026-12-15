@@ -5,6 +5,7 @@ import { adapterFactoryFor, storageProviderRegistry } from "../registry";
 import { createGitHubProvider } from "./github-provider";
 import { MockGitHubRepo } from "./testing/mock-github-server";
 import { useMswServer } from "../fake/msw-test-server";
+import { accessTokenLoginOf } from "../testing/login-method-access";
 
 const TOKEN = "s3cr3t-token";
 
@@ -21,9 +22,15 @@ function repoBody(owner: string, name: string, isPrivate = true) {
 }
 
 describe("GitHub provider", () => {
+  it("declares the access token and repository login method", () => {
+    expect(createGitHubProvider().loginMethod.kind).toBe(
+      "access-token-and-repository",
+    );
+  });
+
   it("builds a token creation URL with the needed permission and a dated name", () => {
     const url = new URL(
-      createGitHubProvider().accessTokenCreationUrl(
+      accessTokenLoginOf(createGitHubProvider()).accessTokenCreationUrl(
         new Date(2026, 8, 30, 23, 30),
       ),
     );
@@ -38,7 +45,7 @@ describe("GitHub provider", () => {
   });
 
   it("links to creating a private repository named notes", () => {
-    const url = new URL(createGitHubProvider().repositoryCreationUrl());
+    const url = new URL(accessTokenLoginOf(createGitHubProvider()).repositoryCreationUrl());
 
     expect(url.origin + url.pathname).toBe("https://github.com/new");
     expect(url.searchParams.get("name")).toBe("notes");
@@ -66,7 +73,7 @@ describe("GitHub provider", () => {
     );
 
     const repositories =
-      await createGitHubProvider().listRepositories(TOKEN);
+      await accessTokenLoginOf(createGitHubProvider()).listRepositories(TOKEN);
 
     expect(repositories).toEqual([
       {
@@ -95,7 +102,7 @@ describe("GitHub provider", () => {
       ),
     );
 
-    const listing = createGitHubProvider().listRepositories("bad");
+    const listing = accessTokenLoginOf(createGitHubProvider()).listRepositories("bad");
 
     await expect(listing).rejects.toBeInstanceOf(StorageError);
     await expect(listing).rejects.toMatchObject({ kind: "Unauthorized" });
@@ -107,7 +114,7 @@ describe("GitHub provider", () => {
     );
 
     await expect(
-      createGitHubProvider().listRepositories(TOKEN),
+      accessTokenLoginOf(createGitHubProvider()).listRepositories(TOKEN),
     ).rejects.toMatchObject({ kind: "Network" });
   });
 

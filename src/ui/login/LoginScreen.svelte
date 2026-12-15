@@ -166,10 +166,17 @@
   const provider = $derived(
     providers.find((p) => p.id === providerId) ?? providers[0],
   );
-  const tokenCreationUrl = $derived(
-    provider.accessTokenCreationUrl(new Date()),
+  const accessTokenLogin = $derived(
+    provider.loginMethod.kind === "access-token-and-repository"
+      ? provider.loginMethod
+      : null,
   );
-  const repositoryCreationUrl = $derived(provider.repositoryCreationUrl());
+  const tokenCreationUrl = $derived(
+    accessTokenLogin?.accessTokenCreationUrl(new Date()),
+  );
+  const repositoryCreationUrl = $derived(
+    accessTokenLogin?.repositoryCreationUrl(),
+  );
   const username = $derived(
     inspectedRepository === null
       ? ""
@@ -250,6 +257,7 @@
 
   async function handleTokenSubmit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    if (accessTokenLogin === null) return;
     if (accessToken.trim() === "") {
       tokenError = { kind: "message", text: "Enter the access token." };
       return;
@@ -260,7 +268,7 @@
     listing = true;
     let result: RepositoryListResult;
     try {
-      result = await listRepositories(provider, accessToken);
+      result = await listRepositories(accessTokenLogin, accessToken);
     } catch (e) {
       console.error(e);
       tokenError = { kind: "message", text: GENERIC_LOGIN_ERROR };
@@ -438,23 +446,24 @@
         </fieldset>
       {/if}
 
-      <div class="field">
-        <label for="login-access-token">Access token</label>
-        <input
-          id="login-access-token"
-          type="password"
-          {...inputKindAttributes("verbatim")}
-          autocomplete="off"
-          bind:value={accessToken}
-          oninput={forgetRepositories}
-          disabled={listing || submitting}
-          aria-invalid={tokenError !== null ? "true" : undefined}
-          aria-describedby={tokenError !== null
-            ? "login-access-token-hint login-access-token-error"
-            : "login-access-token-hint"}
-        />
-        <p id="login-access-token-hint" class="field-hint">
-          {provider.accessTokenHint ?? DEFAULT_ACCESS_TOKEN_HINT}
+      {#if accessTokenLogin !== null}
+        <div class="field">
+          <label for="login-access-token">Access token</label>
+          <input
+            id="login-access-token"
+            type="password"
+            {...inputKindAttributes("verbatim")}
+            autocomplete="off"
+            bind:value={accessToken}
+            oninput={forgetRepositories}
+            disabled={listing || submitting}
+            aria-invalid={tokenError !== null ? "true" : undefined}
+            aria-describedby={tokenError !== null
+              ? "login-access-token-hint login-access-token-error"
+              : "login-access-token-hint"}
+          />
+          <p id="login-access-token-hint" class="field-hint">
+            {accessTokenLogin.accessTokenHint ?? DEFAULT_ACCESS_TOKEN_HINT}
           <a href={tokenCreationUrl} target="_blank" rel="noopener noreferrer"
             >Create a token on {provider.name}</a
           > with these settings filled in, then choose the repository there.
@@ -488,34 +497,37 @@
         <button type="submit" class="button button-primary" disabled={listing}>
           Continue
         </button>
+        {/if}
       {/if}
     </form>
 
-    {#if repositories !== null}
-      <div class="field">
-        <label for="login-repository">Repository</label>
-        <select
-          id="login-repository"
-          bind:this={repositorySelect}
-          bind:value={selectedRepoUrl}
-          onchange={handleRepositoryChange}
-          disabled={submitting}
-          aria-describedby="login-repository-hint"
-        >
-          {#if selectedRepoUrl === ""}
-            <option value="" disabled>Choose a repository</option>
-          {/if}
-          {#each repositories as repository (repository.url)}
-            <option value={repository.url}>
-              {repositoryLabel(repository.coordinates)}
-            </option>
-          {/each}
-        </select>
-        <p id="login-repository-hint" class="field-hint">
-          Repositories this access token can open. Pick your notes repo, or an
-          empty one to start a new notes repo.
-        </p>
-      </div>
+    {#if accessTokenLogin !== null}
+      {#if repositories !== null}
+        <div class="field">
+          <label for="login-repository">Repository</label>
+          <select
+            id="login-repository"
+            bind:this={repositorySelect}
+            bind:value={selectedRepoUrl}
+            onchange={handleRepositoryChange}
+            disabled={submitting}
+            aria-describedby="login-repository-hint"
+          >
+            {#if selectedRepoUrl === ""}
+              <option value="" disabled>Choose a repository</option>
+            {/if}
+            {#each repositories as repository (repository.url)}
+              <option value={repository.url}>
+                {repositoryLabel(repository.coordinates)}
+              </option>
+            {/each}
+          </select>
+          <p id="login-repository-hint" class="field-hint">
+            Repositories this access token can open. Pick your notes repo, or an
+            empty one to start a new notes repo.
+          </p>
+        </div>
+      {/if}
     {/if}
 
     {#if inspection?.kind === "checking"}
@@ -527,7 +539,7 @@
             ? GENERIC_LOGIN_ERROR
             : describeLoginError(inspection.error, provider.name)}
         </p>
-        {#if inspection.error?.kind === "foreign"}
+        {#if inspection.error?.kind === "foreign" && repositoryCreationUrl !== undefined}
           {@const [beforeLink, afterLink] = FOREIGN_REPOSITORY_HINT.split(
             FOREIGN_REPOSITORY_HINT_LINK,
           )}

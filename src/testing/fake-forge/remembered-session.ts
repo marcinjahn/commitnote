@@ -16,7 +16,8 @@ async function findRepository(
   repoUrl: string,
 ): Promise<RepositorySummary> {
   for (const provider of storageProviders(registry)) {
-    const repositories = await provider.listRepositories(
+    if (provider.loginMethod.kind !== "access-token-and-repository") continue;
+    const repositories = await provider.loginMethod.listRepositories(
       FAKE_FORGE_SESSION_ACCESS_TOKEN,
     );
     const summary = repositories.find((repository) => repository.url === repoUrl);

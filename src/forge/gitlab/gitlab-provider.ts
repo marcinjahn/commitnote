@@ -55,36 +55,48 @@ export function createGitLabProvider(
     id: "gitlab",
     name: "GitLab",
     capabilities: GITLAB_CAPABILITIES,
-    accessTokenHint:
-      "A personal access token with the api scope, which GitLab's commit API requires.",
-    accessTokenCreationUrl,
-    repositoryCreationUrl: () => REPOSITORY_CREATION_URL,
+    loginMethod: {
+      kind: "access-token-and-repository",
+      accessTokenHint:
+        "A personal access token with the api scope, which GitLab's commit API requires.",
+      accessTokenCreationUrl,
+      repositoryCreationUrl: () => REPOSITORY_CREATION_URL,
 
-    async listRepositories(accessToken) {
-      const repositories: RepositorySummary[] = [];
-      let url: string | null =
-        "/projects?membership=true&simple=true&per_page=100&order_by=path&sort=asc";
-      for (let page = 0; url !== null && page < MAX_REPOSITORY_PAGES; page++) {
-        const response = await sendGitLabRequest(fetchImpl, accessToken, url, {
-          method: "GET",
-        });
-        if (!response.ok) {
-          throw gitLabErrorFor(response, now);
-        }
-        const body = (await response.json()) as GitLabProjectBody[];
-        for (const project of body) {
-          repositories.push({
-            coordinates: {
-              provider: "gitlab",
-              ...splitProjectPath(project.path_with_namespace),
+      async listRepositories(accessToken) {
+        const repositories: RepositorySummary[] = [];
+        let url: string | null =
+          "/projects?membership=true&simple=true&per_page=100&order_by=path&sort=asc";
+        for (
+          let page = 0;
+          url !== null && page < MAX_REPOSITORY_PAGES;
+          page++
+        ) {
+          const response = await sendGitLabRequest(
+            fetchImpl,
+            accessToken,
+            url,
+            {
+              method: "GET",
             },
-            url: project.web_url,
-            private: project.visibility === "private",
-          });
+          );
+          if (!response.ok) {
+            throw gitLabErrorFor(response, now);
+          }
+          const body = (await response.json()) as GitLabProjectBody[];
+          for (const project of body) {
+            repositories.push({
+              coordinates: {
+                provider: "gitlab",
+                ...splitProjectPath(project.path_with_namespace),
+              },
+              url: project.web_url,
+              private: project.visibility === "private",
+            });
+          }
+          url = nextPageUrl(response, url);
         }
-        url = nextPageUrl(response, url);
-      }
-      return repositories;
+        return repositories;
+      },
     },
 
     createAdapter(coordinates, adapterOptions) {

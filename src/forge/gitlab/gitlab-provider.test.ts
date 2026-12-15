@@ -4,6 +4,7 @@ import { adapterFactoryFor, storageProviderRegistry } from "../registry";
 import { createGitLabProvider } from "./gitlab-provider";
 import { MockGitLabRepo } from "./testing/mock-gitlab-server";
 import { useMswServer } from "../fake/msw-test-server";
+import { accessTokenLoginOf } from "../testing/login-method-access";
 
 const TOKEN = "s3cr3t-token";
 
@@ -18,9 +19,15 @@ function projectBody(pathWithNamespace: string, visibility = "private") {
 }
 
 describe("GitLab provider", () => {
+  it("declares the access token and repository login method", () => {
+    expect(createGitLabProvider().loginMethod.kind).toBe(
+      "access-token-and-repository",
+    );
+  });
+
   it("builds a token creation URL with the api scope and a dated name", () => {
     const url = new URL(
-      createGitLabProvider().accessTokenCreationUrl(
+      accessTokenLoginOf(createGitLabProvider()).accessTokenCreationUrl(
         new Date(2026, 8, 30, 23, 30),
       ),
     );
@@ -33,7 +40,7 @@ describe("GitLab provider", () => {
   });
 
   it("links to creating a blank project", () => {
-    expect(createGitLabProvider().repositoryCreationUrl()).toBe(
+    expect(accessTokenLoginOf(createGitLabProvider()).repositoryCreationUrl()).toBe(
       "https://gitlab.com/projects/new#blank_project",
     );
   });
@@ -66,7 +73,7 @@ describe("GitLab provider", () => {
       }),
     );
 
-    const repositories = await createGitLabProvider().listRepositories(TOKEN);
+    const repositories = await accessTokenLoginOf(createGitLabProvider()).listRepositories(TOKEN);
 
     expect(repositories).toEqual([
       {
@@ -103,7 +110,7 @@ describe("GitLab provider", () => {
     );
 
     await expect(
-      createGitLabProvider().listRepositories("bad"),
+      accessTokenLoginOf(createGitLabProvider()).listRepositories("bad"),
     ).rejects.toMatchObject({ kind: "Unauthorized" });
   });
 

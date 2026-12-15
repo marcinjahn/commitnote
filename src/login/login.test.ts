@@ -10,11 +10,10 @@ import {
 import { parseRepoConfig, type RepoConfig } from "../crypto/repo-config";
 import { StorageError } from "../forge/errors";
 import type {
-  StorageProvider,
+  AccessTokenAndRepositoryLogin,
   RepositorySummary,
 } from "../forge/storage-provider";
 import { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
-import { fakeForgeCapabilities } from "../forge/fake/fake-forge-capabilities";
 import { commitFiles, InMemoryGitRepo } from "../forge/fake/in-memory-git-repo";
 import { APP_ID, MAIN_BRANCH, REPO_CONFIG_PATH } from "../format/v1";
 import { createSampleNotesRepoAdapter } from "../testing/sample-notes-repo/seed-sample-notes-repo";
@@ -829,17 +828,14 @@ describe("resumeSession", () => {
 });
 
 describe("listRepositories", () => {
-  function providerListing(
+  function loginListing(
     listing: () => Promise<RepositorySummary[]>,
-  ): StorageProvider {
+  ): AccessTokenAndRepositoryLogin {
     return {
-      id: "github",
-      name: "GitHub",
+      kind: "access-token-and-repository",
       accessTokenCreationUrl: () => "https://example.test/token",
-      capabilities: fakeForgeCapabilities(20),
       repositoryCreationUrl: () => "https://example.test/new",
       listRepositories: vi.fn(listing),
-      createAdapter: () => new FakeForgeAdapter(),
     };
   }
 
@@ -852,13 +848,13 @@ describe("listRepositories", () => {
   }
 
   it("lists the token's repositories sorted by owner/repo, with the token trimmed", async () => {
-    const provider = providerListing(async () => [
+    const login = loginListing(async () => [
       summary("bob", "notes"),
       summary("alice", "zeta"),
       summary("alice", "notes"),
     ]);
 
-    const result = await listRepositories(provider, "  token  ");
+    const result = await listRepositories(login, "  token  ");
 
     expect(result).toEqual({
       kind: "listed",
@@ -868,7 +864,7 @@ describe("listRepositories", () => {
         summary("bob", "notes"),
       ],
     });
-    expect(provider.listRepositories).toHaveBeenCalledWith("token");
+    expect(login.listRepositories).toHaveBeenCalledWith("token");
   });
 
   it.each([
@@ -880,9 +876,9 @@ describe("listRepositories", () => {
       { kind: "rateLimited", retryAfterMs: 5_000 },
     ],
   ])("maps a %s listing failure", async (_label, storageError, error) => {
-    const provider = providerListing(() => Promise.reject(storageError));
+    const login = loginListing(() => Promise.reject(storageError));
 
-    expect(await listRepositories(provider, "token")).toEqual({
+    expect(await listRepositories(login, "token")).toEqual({
       kind: "failed",
       error,
     });

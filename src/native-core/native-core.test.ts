@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cachedTreeStorageKey } from "../blob-cache/cached-tree";
 import type { StorageProviderRegistry } from "../forge/registry";
+import { accessTokenLoginOf } from "../forge/testing/login-method-access";
 import {
   AUTO_REFRESH_THROTTLE_MS,
   CACHED_TREE_SAVE_DELAY_MS,
@@ -137,14 +138,20 @@ describe("login commands", () => {
   it("lists the providers with their token hints and creation URLs", async () => {
     const withoutHint: StorageProviderRegistry = {
       ...registry,
-      gitlab: { ...registry.gitlab, accessTokenHint: undefined },
+      gitlab: {
+        ...registry.gitlab,
+        loginMethod: {
+          ...accessTokenLoginOf(registry.gitlab),
+          accessTokenHint: undefined,
+        },
+      },
     };
     const { providers } = await call(startCore(withoutHint), "providers.list");
     expect(providers).toEqual([
       expect.objectContaining({
         id: "github",
         name: "GitHub",
-        accessTokenHint: registry.github.accessTokenHint,
+        accessTokenHint: accessTokenLoginOf(registry.github).accessTokenHint,
       }),
       {
         id: "gitlab",
@@ -155,6 +162,43 @@ describe("login commands", () => {
       },
     ]);
     expect(providers[0].accessTokenCreationUrl).toContain("2026-10-01");
+  });
+
+  describe("with a provider that logs in by notes repo id", () => {
+    function startWithNotesRepoIdProvider(): NativeCoreHandle {
+      return startCore({
+        ...registry,
+        gitlab: { ...registry.gitlab, loginMethod: { kind: "notes-repo-id" } },
+      });
+    }
+
+    it("refuses to list its repositories", async () => {
+      const response = await send(
+        startWithNotesRepoIdProvider(),
+        "login.listRepositories",
+        { provider: "gitlab", accessToken: TOKEN },
+      );
+      expect(response).toMatchObject({
+        ok: false,
+        error: { kind: "invalidParams" },
+      });
+    });
+
+    it("refuses to inspect one of its repositories", async () => {
+      const response = await send(
+        startWithNotesRepoIdProvider(),
+        "login.inspectRepository",
+        {
+          provider: "gitlab",
+          accessToken: TOKEN,
+          repositoryUrl: "https://fakelab.test/team/notes",
+        },
+      );
+      expect(response).toMatchObject({
+        ok: false,
+        error: { kind: "invalidParams" },
+      });
+    });
   });
 
   it("lists repositories and reports progress", async () => {

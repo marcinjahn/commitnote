@@ -21,7 +21,10 @@ import type {
   RepoInspection,
   RootEntry,
 } from "../forge/storage-adapter";
-import type { StorageProvider, RepositorySummary } from "../forge/storage-provider";
+import type {
+  AccessTokenAndRepositoryLogin,
+  RepositorySummary,
+} from "../forge/storage-provider";
 import type { StorageAdapterFactory } from "../forge/registry";
 import type { RepoCoordinates } from "../forge/repo-coordinates";
 import type { Session } from "../session/session";
@@ -228,12 +231,12 @@ export function repositoryLabel(coordinates: RepoCoordinates): string {
 }
 
 export async function listRepositories(
-  provider: StorageProvider,
+  login: AccessTokenAndRepositoryLogin,
   accessToken: string,
 ): Promise<RepositoryListResult> {
   let repositories: RepositorySummary[];
   try {
-    repositories = await provider.listRepositories(accessToken.trim());
+    repositories = await login.listRepositories(accessToken.trim());
   } catch (error) {
     return { kind: "failed", error: mapInspectError(error) };
   }

@@ -1,4 +1,8 @@
-import type { RepositorySummary } from "../../forge/storage-provider";
+import type {
+  AccessTokenAndRepositoryLogin,
+  RepositorySummary,
+  StorageProvider,
+} from "../../forge/storage-provider";
 import { storageProviders } from "../../forge/registry";
 import { isProviderId, type ProviderId } from "../../forge/repo-coordinates";
 import {
@@ -32,6 +36,7 @@ import { toCoreError, toCoreErrorFromStorage } from "../core-errors";
 import type { HostServices } from "../host-services";
 import {
   CoreCommandError,
+  invalidParams,
   providerParam,
   notReady,
   stringParam,
@@ -86,6 +91,16 @@ export function createLoginCommands(context: {
     );
   }
 
+  async function accessTokenLoginFor(providerId: ProviderId): Promise<{
+    readonly provider: StorageProvider;
+    readonly login: AccessTokenAndRepositoryLogin;
+  }> {
+    const provider = (await app.registry())[providerId];
+    const login = provider.loginMethod;
+    if (login.kind !== "access-token-and-repository") throw invalidParams();
+    return { provider, login };
+  }
+
   async function logIn(result: {
     readonly session: Session;
     readonly adapter: StorageAdapter;
@@ -105,14 +120,17 @@ export function createLoginCommands(context: {
     async "providers.list"(): Promise<Result<"providers.list">> {
       const now = new Date(host.clock.now());
       return {
-        providers: storageProviders(await app.registry()).map((provider) => ({
-          id: provider.id,
-          name: provider.name,
-          accessTokenHint:
-            provider.accessTokenHint ?? DEFAULT_ACCESS_TOKEN_HINT,
-          accessTokenCreationUrl: provider.accessTokenCreationUrl(now),
-          repositoryCreationUrl: provider.repositoryCreationUrl(),
-        })),
+        providers: storageProviders(await app.registry()).flatMap((provider) => {
+          const login = provider.loginMethod;
+          if (login.kind !== "access-token-and-repository") return [];
+          return {
+            id: provider.id,
+            name: provider.name,
+            accessTokenHint: login.accessTokenHint ?? DEFAULT_ACCESS_TOKEN_HINT,
+            accessTokenCreationUrl: login.accessTokenCreationUrl(now),
+            repositoryCreationUrl: login.repositoryCreationUrl(),
+          };
+        }),
       };
     },
 
@@ -130,9 +148,9 @@ export function createLoginCommands(context: {
       inspectionRun++;
       const providerId = providerParam(params, "provider");
       const accessToken = stringParam(params, "accessToken");
-      const provider = (await app.registry())[providerId];
+      const { provider, login } = await accessTokenLoginFor(providerId);
       onStep("listingRepositories");
-      const result = await listRepositories(provider, accessToken);
+      const result = await listRepositories(login, accessToken);
       if (result.kind === "failed") {
         throw new CoreCommandError(toCoreErrorFromStorage(result, provider.name));
       }
@@ -153,6 +171,7 @@ export function createLoginCommands(context: {
       const providerId = providerParam(params, "provider");
       const accessToken = stringParam(params, "accessToken");
       const repositoryUrl = stringParam(params, "repositoryUrl");
+      await accessTokenLoginFor(providerId);
       const summary =
         listing !== null &&
         listing.providerId === providerId &&

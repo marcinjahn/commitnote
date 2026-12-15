@@ -29,6 +29,7 @@ import type {
   StorageProvider,
   RepositorySummary,
 } from "../../forge/storage-provider";
+import { accessTokenLoginOf } from "../../forge/testing/login-method-access";
 import type { ProviderId } from "../../forge/repo-coordinates";
 import {
   GITHUB_WRITE_LIMITS,
@@ -485,13 +486,16 @@ export async function createFakeForge(options?: {
     return {
       ...options.base,
       capabilities: options.capabilities,
-      listRepositories: async (accessToken) => {
-        if (latency !== undefined) await delay(latency.listRepositoriesMs);
-        if (accessToken === FAKE_FORGE_INVALID_TOKEN) {
-          throw new StorageError("Unauthorized");
-        }
-        if (accessToken === FAKE_FORGE_NO_REPOSITORIES_TOKEN) return [];
-        return repositories;
+      loginMethod: {
+        ...accessTokenLoginOf(options.base),
+        listRepositories: async (accessToken) => {
+          if (latency !== undefined) await delay(latency.listRepositoriesMs);
+          if (accessToken === FAKE_FORGE_INVALID_TOKEN) {
+            throw new StorageError("Unauthorized");
+          }
+          if (accessToken === FAKE_FORGE_NO_REPOSITORIES_TOKEN) return [];
+          return repositories;
+        },
       },
       createAdapter: options.createAdapter,
     };
@@ -521,10 +525,15 @@ export async function createFakeForge(options?: {
         id: SECOND_FAKE_FORGE_ID,
         name: SECOND_FAKE_FORGE_NAME,
         capabilities: gitlabSlot.capabilities,
-        accessTokenHint: "A Fakelab token with the write_repository scope.",
-        accessTokenCreationUrl: () => `${SECOND_FAKE_FORGE_URL_PREFIX}tokens/new`,
-        repositoryCreationUrl: () => `${SECOND_FAKE_FORGE_URL_PREFIX}projects/new`,
-        listRepositories: () => Promise.resolve([]),
+        loginMethod: {
+          kind: "access-token-and-repository",
+          accessTokenHint: "A Fakelab token with the write_repository scope.",
+          accessTokenCreationUrl: () =>
+            `${SECOND_FAKE_FORGE_URL_PREFIX}tokens/new`,
+          repositoryCreationUrl: () =>
+            `${SECOND_FAKE_FORGE_URL_PREFIX}projects/new`,
+          listRepositories: () => Promise.resolve([]),
+        },
         createAdapter: secondFactory,
       },
       capabilities: gitlabSlot.capabilities,
