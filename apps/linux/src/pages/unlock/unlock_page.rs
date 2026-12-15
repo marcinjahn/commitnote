@@ -7,7 +7,7 @@ use gtk4::{self as gtk, glib};
 use libadwaita as adw;
 
 use super::forms::validate_unlock;
-use crate::model::{AppModel, UnlockError};
+use crate::model::{AppModel, RetryReason, UnlockError};
 use crate::pages::secret_text;
 
 mod imp {
@@ -174,12 +174,9 @@ impl UnlockPage {
         self.set_busy(false);
         match result {
             Ok(()) | Err(UnlockError::Routed) => imp.passphrase_row.set_text(""),
-            Err(UnlockError::Retry {
-                message,
-                wrong_passphrase,
-            }) => {
+            Err(UnlockError::Retry { message, reason }) => {
                 self.show_error(&message);
-                if wrong_passphrase {
+                if reason == RetryReason::WrongPassphrase {
                     imp.passphrase_row.set_text("");
                     imp.passphrase_row.grab_focus();
                 }

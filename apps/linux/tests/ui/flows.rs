@@ -14,16 +14,65 @@ pub const SHOWCASE_URL: &str = "https://github.com/sample/showcase";
 pub const PASSPHRASE: &str = "sample notes repo passphrase";
 pub const UNLOCK_TIMEOUT: Duration = Duration::from_secs(60);
 pub const SAMPLE_REPO_KEY: &str = "sample/notes";
+pub const GITHUB: &str = "github";
+pub const NATIVE: &str = "native";
+/// The notes repo the fake Native storage seeds on every start, in display form.
+pub const SEEDED_NOTES_REPO_ID: &str = "7k3m-9q2x-5b8d-4f6h-1j0n-3p5r-7t9v";
+pub const PROVIDER_TOGGLE: &str = "login-provider-toggle";
+pub const NOTES_REPO_MODE_TOGGLE: &str = "login-notes-repo-mode";
+pub const NOTES_REPO_BUTTON: &str = "login-notes-repo-button";
+pub const NOTES_REPO_ERROR: &str = "login-notes-repo-error-label";
 
 pub fn ensure(condition: bool, message: impl FnOnce() -> String) -> Result<(), String> {
     if condition { Ok(()) } else { Err(message()) }
 }
 
+pub fn choose_toggle(h: &Harness, toggle: &str, name: &str) -> Result<(), String> {
+    let group = h.widget_as::<adw::ToggleGroup>(toggle)?;
+    group.set_active_name(Some(name));
+    ensure(group.active_name().as_deref() == Some(name), || {
+        format!("{toggle} has no toggle named {name}")
+    })
+}
+
+pub fn active_toggle(h: &Harness, toggle: &str) -> Result<Option<String>, String> {
+    Ok(h.widget_as::<adw::ToggleGroup>(toggle)?
+        .active_name()
+        .map(|name| name.to_string()))
+}
+
+pub fn choose_provider(h: &Harness, provider: &str) -> Result<(), String> {
+    choose_toggle(h, PROVIDER_TOGGLE, provider)
+}
+
 pub fn submit_token(h: &Harness) -> Result<(), String> {
     h.wait_page("token")?;
+    choose_provider(h, GITHUB)?;
     h.set_text("login-token-row", "token")?;
     h.click("login-continue-button")?;
     h.wait_page("repositories")
+}
+
+/// Fills the Native storage open form and presses its button.
+pub fn submit_open_notes_repo(
+    h: &Harness,
+    notes_repo_id: &str,
+    passphrase: &str,
+    remember: bool,
+) -> Result<(), String> {
+    h.wait_page("token")?;
+    choose_provider(h, NATIVE)?;
+    choose_toggle(h, NOTES_REPO_MODE_TOGGLE, "open")?;
+    h.set_text("login-open-id-row", notes_repo_id)?;
+    h.set_text("login-open-passphrase-row", passphrase)?;
+    h.set_switch("login-notes-repo-remember-row", remember)?;
+    h.click(NOTES_REPO_BUTTON)
+}
+
+pub fn open_seeded_notes_repo(h: &Harness, remember: bool) -> Result<(), String> {
+    submit_open_notes_repo(h, SEEDED_NOTES_REPO_ID, PASSPHRASE, remember)?;
+    h.wait_page_for("notes", UNLOCK_TIMEOUT)?;
+    wait_tree(h)
 }
 
 pub fn choose_repository(h: &Harness, url: &str) -> Result<(), String> {

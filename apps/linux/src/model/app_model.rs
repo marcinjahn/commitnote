@@ -11,9 +11,11 @@ use commitnote_core_api::commands::{
     DraftCommitName, DraftCommitNameParams, DraftContent, DraftContentParams, DraftLeave,
     DraftLeaveParams, DraftStart, DraftStartParams, EarlyDraftHandOff, EarlyDraftHandOffParams,
     EarlyDraftOutcome, FlushOutcome, HistoryView, LifecycleSetOnline, LifecycleSetOnlineParams,
-    LifecycleSetVisible, LifecycleSetVisibleParams, LoginInitialize, LoginInspectRepository,
-    LoginInspectRepositoryParams, LoginInspectRepositoryResult, LoginLastRepository,
-    LoginLastRepositoryParams, LoginListRepositories, LoginListRepositoriesParams, LoginUnlock,
+    LifecycleSetVisible, LifecycleSetVisibleParams, LoginCreateNotesRepo,
+    LoginCreateNotesRepoParams, LoginCreateNotesRepoResult, LoginInitialize,
+    LoginInspectRepository, LoginInspectRepositoryParams, LoginInspectRepositoryResult,
+    LoginLastRepository, LoginLastRepositoryParams, LoginListRepositories,
+    LoginListRepositoriesParams, LoginOpenNotesRepo, LoginOpenNotesRepoParams, LoginUnlock,
     NameCommitOutcome, NoteDraft, NoteDraftOutcome, NoteEdit, NoteEditParams, NoteOpen,
     NoteOpenParams, NoteRename, NoteRenameParams, NoticeIdParams, NoticesDismiss, NoticesPerform,
     PassphraseParams, PassphraseStrengthCheck, PassphraseStrengthParams, ProvidersList,
@@ -137,6 +139,7 @@ pub enum Route {
     Unusable {
         outcome: UnusableOutcome,
     },
+    NotesRepoCreated,
     Loading {
         failure: Option<LoadingFailure>,
     },
@@ -243,13 +246,39 @@ pub enum TokenError {
     Message(String),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RetryReason {
+    WrongPassphrase,
+    UnknownNotesRepo,
+    Other,
+}
+
+impl RetryReason {
+    fn of(error: &CoreError) -> Self {
+        match error.kind {
+            CoreErrorKind::WrongPassphrase => Self::WrongPassphrase,
+            CoreErrorKind::UnknownNotesRepo => Self::UnknownNotesRepo,
+            _ => Self::Other,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UnlockError {
     Retry {
         message: String,
-        wrong_passphrase: bool,
+        reason: RetryReason,
     },
     Routed,
+}
+
+impl UnlockError {
+    fn generic() -> Self {
+        Self::Retry {
+            message: GENERIC_ERROR_MESSAGE.to_owned(),
+            reason: RetryReason::Other,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -270,7 +299,9 @@ pub struct NoticeView {
 struct State {
     route: Route,
     providers: Vec<ProviderView>,
-    last_repository: Option<(String, String)>,
+    last_repository_url: Option<String>,
+    last_provider: Option<String>,
+    notes_repo_id: Option<String>,
     device_name: Option<String>,
     draft: LoginDraft,
     repositories: Vec<RepositoryChoice>,
@@ -446,6 +477,11 @@ impl AppModel {
         self.state().route.clone()
     }
 
+    /// Every provider the native core lists, in display order.
+    pub fn providers(&self) -> Vec<ProviderView> {
+        self.state().providers.clone()
+    }
+
     /// The providers the token-based login flow can sign in to.
     pub fn access_token_providers(&self) -> Vec<ProviderView> {
         self.state()
@@ -457,7 +493,21 @@ impl AppModel {
     }
 
     pub fn last_repository(&self) -> Option<(String, String)> {
-        self.state().last_repository.clone()
+        let state = self.state();
+        state
+            .last_repository_url
+            .clone()
+            .zip(state.last_provider.clone())
+    }
+
+    /// The provider of the last login, also when it has no repository URL.
+    pub fn last_provider(&self) -> Option<String> {
+        self.state().last_provider.clone()
+    }
+
+    /// The notes repo ID shown after a notes repo was created, until the user continues.
+    pub fn created_notes_repo_id(&self) -> Option<String> {
+        self.state().notes_repo_id.clone()
     }
 
     pub fn device_name(&self) -> Option<String> {
@@ -770,6 +820,66 @@ impl AppModel {
 
     pub async fn initialize(&self, passphrase: Secret, remember: bool) -> Result<(), UnlockError> {
         self.log_in(passphrase, remember, true).await
+    }
+
+    pub async fn create_notes_repo(
+        &self,
+        provider: &str,
+        passphrase: Secret,
+        remember: bool,
+    ) -> Result<(), UnlockError> {
+        let provider = parse_provider(provider).ok_or_else(UnlockError::generic)?;
+        self.forget_inspected_repository();
+        self.prepare_login(remember).await?;
+        let result = self
+            .request::<LoginCreateNotesRepo>(LoginCreateNotesRepoParams {
+                provider,
+                passphrase,
+            })
+            .await;
+        match result {
+            Ok(LoginCreateNotesRepoResult::LoggedIn { notes_repo_id }) => {
+                self.state_mut().notes_repo_id = Some(notes_repo_id);
+                self.set_route(Route::NotesRepoCreated);
+                Ok(())
+            }
+            Err(error) => {
+                Err(self.notes_repo_login_failed("could not create the notes repo", error))
+            }
+        }
+    }
+
+    pub async fn open_notes_repo(
+        &self,
+        provider: &str,
+        notes_repo_id: &str,
+        passphrase: Secret,
+        remember: bool,
+    ) -> Result<(), UnlockError> {
+        let provider = parse_provider(provider).ok_or_else(UnlockError::generic)?;
+        self.forget_inspected_repository();
+        self.prepare_login(remember).await?;
+        let result = self
+            .request::<LoginOpenNotesRepo>(LoginOpenNotesRepoParams {
+                provider,
+                notes_repo_id: notes_repo_id.trim().to_owned(),
+                passphrase,
+            })
+            .await;
+        match result {
+            Ok(_) => {
+                self.begin_session();
+                Ok(())
+            }
+            Err(error) => Err(self.notes_repo_login_failed("could not open the notes repo", error)),
+        }
+    }
+
+    /// The core started the session when it created the notes repo; this enters the notes.
+    pub fn finish_notes_repo_creation(&self) {
+        if self.state_mut().notes_repo_id.take().is_some() {
+            self.begin_session();
+        }
     }
 
     pub async fn passphrase_strength(
@@ -1602,11 +1712,10 @@ impl AppModel {
         }
         match last_repository {
             Ok(result) => {
-                state.last_repository = result.repo_url.zip(
-                    result
-                        .provider
-                        .map(|provider| provider_id(provider).to_owned()),
-                );
+                state.last_repository_url = result.repo_url;
+                state.last_provider = result
+                    .provider
+                    .map(|provider| provider_id(provider).to_owned());
             }
             Err(error) => warn("could not read the last repository", &error),
         }
@@ -1615,10 +1724,7 @@ impl AppModel {
             Err(error) => warn("could not read the device name", &error),
         }
         if state.draft.provider.is_none() {
-            state.draft.provider = state
-                .last_repository
-                .as_ref()
-                .map(|(_, provider)| provider.clone());
+            state.draft.provider = state.last_provider.clone();
         }
     }
 
@@ -1692,17 +1798,17 @@ impl AppModel {
         self.set_route(route);
     }
 
-    async fn log_in(
-        &self,
-        passphrase: Secret,
-        remember: bool,
-        initialize: bool,
-    ) -> Result<(), UnlockError> {
+    /// A Native storage session has no forge repository, so one inspected earlier must not title it.
+    fn forget_inspected_repository(&self) {
+        let mut state = self.state_mut();
+        state.repository = None;
+        state.repository_url = None;
+    }
+
+    /// Sets whether the session is remembered, before a login command starts it.
+    async fn prepare_login(&self, remember: bool) -> Result<(), UnlockError> {
         let Some(client) = self.client() else {
-            return Err(UnlockError::Retry {
-                message: GENERIC_ERROR_MESSAGE.to_owned(),
-                wrong_passphrase: false,
-            });
+            return Err(UnlockError::generic());
         };
         if let Err(error) = client.set_persist(remember).await {
             glib::g_warning!(LOG_DOMAIN, "could not change session persistence: {error}");
@@ -1714,6 +1820,31 @@ impl AppModel {
             }
         }
         self.set_loading_message(None);
+        Ok(())
+    }
+
+    /// Every Native storage login failure is an error on the form, never an unusable repository.
+    fn notes_repo_login_failed(&self, what: &str, error: RequestError) -> UnlockError {
+        self.set_loading_message(None);
+        match error {
+            RequestError::Core(error) => UnlockError::Retry {
+                reason: RetryReason::of(&error),
+                message: error.message,
+            },
+            error => {
+                warn(what, &error);
+                UnlockError::generic()
+            }
+        }
+    }
+
+    async fn log_in(
+        &self,
+        passphrase: Secret,
+        remember: bool,
+        initialize: bool,
+    ) -> Result<(), UnlockError> {
+        self.prepare_login(remember).await?;
         let params = PassphraseParams { passphrase };
         let result = if initialize {
             self.request::<LoginInitialize>(params).await
@@ -1730,7 +1861,7 @@ impl AppModel {
             {
                 self.set_loading_message(None);
                 Err(UnlockError::Retry {
-                    wrong_passphrase: error.kind == CoreErrorKind::WrongPassphrase,
+                    reason: RetryReason::of(&error),
                     message: error.message,
                 })
             }
@@ -1752,10 +1883,7 @@ impl AppModel {
             Err(error) => {
                 warn("could not unlock the repository", &error);
                 self.set_loading_message(None);
-                Err(UnlockError::Retry {
-                    message: GENERIC_ERROR_MESSAGE.to_owned(),
-                    wrong_passphrase: false,
-                })
+                Err(UnlockError::generic())
             }
         }
     }
@@ -2009,7 +2137,8 @@ impl AppModel {
             *state = State {
                 route: previous.route,
                 providers: previous.providers,
-                last_repository: previous.last_repository,
+                last_repository_url: previous.last_repository_url,
+                last_provider: previous.last_provider,
                 device_name: previous.device_name,
                 draft: LoginDraft {
                     provider: previous.draft.provider,
@@ -2134,7 +2263,7 @@ impl AppModel {
         self.emit_by_name::<()>("loading-message-changed", &[]);
     }
 
-    fn show_toast(&self, message: &str) {
+    pub(crate) fn show_toast(&self, message: &str) {
         self.emit_by_name::<()>("toast", &[&message]);
     }
 
@@ -2261,7 +2390,7 @@ impl AppModel {
             .as_ref()
             .map(|repository| repository.url.as_str())
             .or(state.repository_url.as_deref())
-            .or(state.last_repository.as_ref().map(|(url, _)| url.as_str()))
+            .or(state.last_repository_url.as_deref())
             .and_then(repo_key)
     }
 
@@ -2677,11 +2806,8 @@ mod tests {
                 .unlock(Secret::new("not the passphrase"), false)
                 .await
             {
-                Err(UnlockError::Retry {
-                    message,
-                    wrong_passphrase,
-                }) => {
-                    assert!(wrong_passphrase);
+                Err(UnlockError::Retry { message, reason }) => {
+                    assert_eq!(reason, RetryReason::WrongPassphrase);
                     assert!(!message.is_empty());
                     assert_ne!(message, GENERIC_ERROR_MESSAGE);
                 }
@@ -2724,6 +2850,169 @@ mod tests {
                 session.model.login_draft().provider.as_deref(),
                 Some("github")
             );
+        });
+    }
+
+    const SEEDED_NOTES_REPO_ID: &str = "7k3m-9q2x-5b8d-4f6h-1j0n-3p5r-7t9v";
+
+    #[test]
+    fn creates_a_notes_repo_shows_its_id_and_opens_another_after_logging_out() {
+        run(|| async {
+            let session = Session::start(fake_bundle());
+            session
+                .wait_until("the token page", |model| model.route() == Route::Token)
+                .await;
+
+            session
+                .model
+                .create_notes_repo("native", Secret::new("a fresh passphrase 7392"), false)
+                .await
+                .expect("a notes repo is created");
+            assert_eq!(session.model.route(), Route::NotesRepoCreated);
+            let id = session
+                .model
+                .created_notes_repo_id()
+                .expect("the ID is kept");
+            let groups: Vec<&str> = id.split('-').collect();
+            assert_eq!(groups.len(), 7);
+            assert!(groups.iter().all(|group| group.len() == 4));
+
+            session.model.finish_notes_repo_creation();
+            session
+                .wait_until("the notes page", |model| model.route() == Route::Notes)
+                .await;
+            assert_eq!(session.model.created_notes_repo_id(), None);
+
+            session.model.log_out().await.expect("logging out succeeds");
+            session
+                .wait_until("the token page after logging out", |model| {
+                    model.route() == Route::Token
+                })
+                .await;
+            assert_eq!(session.model.last_provider().as_deref(), Some("native"));
+            assert_eq!(session.model.last_repository(), None);
+
+            // Logging out restarts the core, which forgets notes repos created through the login.
+            session
+                .model
+                .open_notes_repo(
+                    "native",
+                    SEEDED_NOTES_REPO_ID,
+                    Secret::new(PASSPHRASE),
+                    false,
+                )
+                .await
+                .expect("the seeded notes repo opens");
+            session
+                .wait_until("the notes page", |model| model.route() == Route::Notes)
+                .await;
+        });
+    }
+
+    #[test]
+    fn opens_the_seeded_notes_repo_with_a_padded_id() {
+        run(|| async {
+            let session = Session::start(fake_bundle());
+            session
+                .wait_until("the token page", |model| model.route() == Route::Token)
+                .await;
+
+            session
+                .model
+                .open_notes_repo(
+                    "native",
+                    &format!("  {SEEDED_NOTES_REPO_ID}\n"),
+                    Secret::new(PASSPHRASE),
+                    false,
+                )
+                .await
+                .expect("the seeded notes repo opens");
+            session
+                .wait_until("the notes page", |model| model.route() == Route::Notes)
+                .await;
+        });
+    }
+
+    #[test]
+    fn a_notes_repo_session_is_not_titled_after_an_inspected_forge_repository() {
+        run(|| async {
+            let session = Session::start(fake_bundle());
+            session.choose(NOTES_URL).await;
+            assert!(matches!(session.model.route(), Route::Unlock { .. }));
+
+            session.model.navigated_back();
+            session.model.navigated_back();
+            assert_eq!(session.model.route(), Route::Token);
+
+            session
+                .model
+                .open_notes_repo(
+                    "native",
+                    SEEDED_NOTES_REPO_ID,
+                    Secret::new(PASSPHRASE),
+                    false,
+                )
+                .await
+                .expect("the seeded notes repo opens");
+            session
+                .wait_until("the notes page", |model| model.route() == Route::Notes)
+                .await;
+            assert_eq!(session.model.repository_label(), None);
+        });
+    }
+
+    #[test]
+    fn retry_reasons_tell_the_core_error_kinds_apart() {
+        let reason = |kind| RetryReason::of(&CoreError::new(kind, "message", false));
+        assert_eq!(
+            reason(CoreErrorKind::WrongPassphrase),
+            RetryReason::WrongPassphrase
+        );
+        assert_eq!(
+            reason(CoreErrorKind::UnknownNotesRepo),
+            RetryReason::UnknownNotesRepo
+        );
+        assert_eq!(reason(CoreErrorKind::TooLarge), RetryReason::Other);
+    }
+
+    #[test]
+    fn notes_repo_login_failures_are_retryable_form_errors() {
+        run(|| async {
+            let session = Session::start(fake_bundle());
+            session
+                .wait_until("the token page", |model| model.route() == Route::Token)
+                .await;
+
+            match session
+                .model
+                .open_notes_repo("native", "not an id", Secret::new(PASSPHRASE), false)
+                .await
+            {
+                Err(UnlockError::Retry { message, reason }) => {
+                    assert_eq!(reason, RetryReason::UnknownNotesRepo);
+                    assert!(!message.is_empty());
+                    assert_ne!(message, GENERIC_ERROR_MESSAGE);
+                }
+                other => panic!("expected an unknown notes repo, got {other:?}"),
+            }
+            match session
+                .model
+                .open_notes_repo(
+                    "native",
+                    SEEDED_NOTES_REPO_ID,
+                    Secret::new("not the passphrase"),
+                    false,
+                )
+                .await
+            {
+                Err(UnlockError::Retry { message, reason }) => {
+                    assert_eq!(reason, RetryReason::WrongPassphrase);
+                    assert!(!message.is_empty());
+                    assert_ne!(message, GENERIC_ERROR_MESSAGE);
+                }
+                other => panic!("expected a wrong passphrase, got {other:?}"),
+            }
+            assert_eq!(session.model.route(), Route::Token);
         });
     }
 

@@ -1,8 +1,10 @@
+mod notes_repo_created_page;
 mod repository_list_page;
 mod text;
 mod token_page;
 mod unusable_repository_page;
 
+pub use notes_repo_created_page::NotesRepoCreatedPage;
 pub use repository_list_page::RepositoryListPage;
 pub use token_page::TokenPage;
 pub use unusable_repository_page::UnusableRepositoryPage;

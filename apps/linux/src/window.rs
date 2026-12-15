@@ -23,7 +23,9 @@ use crate::model::{
     AppModel, DraftFocus, LoadingFailure, LogOutResult, NoticeView, Route, UserError,
 };
 use crate::pages::StartupErrorPage;
-use crate::pages::login::{RepositoryListPage, TokenPage, UnusableRepositoryPage};
+use crate::pages::login::{
+    NotesRepoCreatedPage, RepositoryListPage, TokenPage, UnusableRepositoryPage,
+};
 use crate::pages::notes::NotesPage;
 use crate::pages::unlock::{InitializePage, KeyChangedPage, LoadingPage, UnlockPage};
 use crate::preferences;
@@ -626,6 +628,9 @@ impl CommitnoteWindow {
             Route::Unusable { outcome } => {
                 self.push_at(2, UnusableRepositoryPage::new(model, outcome).upcast_ref());
             }
+            Route::NotesRepoCreated => self.replace_unless::<NotesRepoCreatedPage>(|| {
+                NotesRepoCreatedPage::new(model).upcast()
+            }),
             Route::Loading { .. } => {
                 self.replace_unless::<LoadingPage>(|| LoadingPage::new(model).upcast());
             }

@@ -39,8 +39,7 @@ template $CommitnoteTokenPage: Adw.NavigationPage {
               styles ["title-1"]
             }
 
-            Gtk.Label {
-              label: "Encrypted markdown notes in your own git repository.";
+            Gtk.Label tagline_label {
               wrap: true;
               justify: center;
               styles ["dim-label"]
@@ -48,15 +47,9 @@ template $CommitnoteTokenPage: Adw.NavigationPage {
           }
 
           Adw.PreferencesGroup provider_group {
-            title: "Git host";
-
             Adw.ToggleGroup provider_toggle {
               name: "login-provider-toggle";
               homogeneous: true;
-
-              accessibility {
-                label: "Git host";
-              }
             }
           }
 
@@ -92,6 +85,126 @@ template $CommitnoteTokenPage: Adw.NavigationPage {
               xalign: 0;
               use-markup: true;
               styles ["dim-label"]
+            }
+          }
+
+          Gtk.Box notes_repo_group {
+            visible: false;
+            orientation: vertical;
+            spacing: 24;
+
+            Adw.PreferencesGroup {
+              title: "Notes repo";
+
+              Adw.ToggleGroup notes_repo_mode_toggle {
+                name: "login-notes-repo-mode";
+                homogeneous: true;
+
+                accessibility {
+                  label: "Notes repo";
+                }
+              }
+            }
+
+            Gtk.Box create_box {
+              orientation: vertical;
+              spacing: 24;
+
+              Gtk.Label {
+                label: "Your notes are encrypted on this device with this passphrase. Nobody can reset it for you.";
+                wrap: true;
+                xalign: 0;
+              }
+
+              Adw.PreferencesGroup {
+                title: "Create passphrase";
+
+                Adw.PasswordEntryRow create_passphrase_row {
+                  name: "login-create-passphrase-row";
+                  title: "Create passphrase";
+                }
+
+                $CommitnoteStrengthMeter create_strength_meter {
+                  name: "login-create-strength";
+                  margin-top: 12;
+                }
+              }
+
+              Adw.PreferencesGroup {
+                title: "Repeat passphrase";
+
+                Adw.PasswordEntryRow create_repeat_row {
+                  name: "login-create-repeat-row";
+                  title: "Repeat passphrase";
+                }
+              }
+            }
+
+            Gtk.Box open_box {
+              orientation: vertical;
+              spacing: 24;
+
+              Adw.PreferencesGroup {
+                title: "Notes repo ID";
+                description: "The ID shown when the notes repo was created.";
+
+                Adw.EntryRow open_id_row {
+                  name: "login-open-id-row";
+                  title: "Notes repo ID";
+                  input-hints: no_spellcheck | no_emoji;
+                }
+              }
+
+              Adw.PreferencesGroup {
+                title: "Passphrase";
+
+                Adw.PasswordEntryRow open_passphrase_row {
+                  name: "login-open-passphrase-row";
+                  title: "Passphrase";
+                }
+              }
+            }
+
+            Adw.PreferencesGroup {
+              Adw.SwitchRow notes_repo_remember_row {
+                name: "login-notes-repo-remember-row";
+                title: "Remember me";
+                subtitle: "Stay logged in on this device until you log out.";
+                active: true;
+              }
+            }
+
+            Gtk.Label notes_repo_error_label {
+              name: "login-notes-repo-error-label";
+              visible: false;
+              wrap: true;
+              xalign: 0;
+              styles ["error"]
+            }
+
+            Gtk.Box notes_repo_progress_box {
+              visible: false;
+              spacing: 12;
+              halign: center;
+
+              Adw.Spinner {
+                width-request: 24;
+                height-request: 24;
+
+                accessibility {
+                  label: _("Loading");
+                }
+              }
+
+              Gtk.Label notes_repo_progress_label {
+                wrap: true;
+              }
+            }
+
+            Gtk.Button notes_repo_button {
+              name: "login-notes-repo-button";
+              halign: center;
+              styles ["suggested-action", "pill"]
             }
           }
 

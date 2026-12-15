@@ -4,10 +4,14 @@ use gtk4 as gtk;
 use libadwaita as adw;
 
 use crate::flows::{
-    NOTES_URL, UNLOCK_TIMEOUT, choose_repository, ensure, launch_and_log_in, open_first_note,
-    split_view, submit_token, unlock, wait_tree,
+    NATIVE, NOTES_REPO_BUTTON, NOTES_REPO_ERROR, NOTES_REPO_MODE_TOGGLE, NOTES_URL, PASSPHRASE,
+    PROVIDER_TOGGLE, SEEDED_NOTES_REPO_ID, UNLOCK_TIMEOUT, active_toggle, choose_repository,
+    ensure, launch_and_log_in, log_in, open_first_note, open_seeded_notes_repo, split_view,
+    submit_open_notes_repo, submit_token, unlock, wait_tree,
 };
 use crate::p2::focus_within;
+use crate::p4::clipboard_text;
+use crate::p5::{close_preferences, open_preferences};
 use crate::support::{
     ALL_VARIANTS, Case, Harness, NARROW_VARIANTS, Theme, WIDE_VARIANTS, Width, descendants,
 };
@@ -21,6 +25,15 @@ pub const CASES: &[Case] = &[
     ("read_note", read_note),
     ("narrow_navigation", narrow_navigation),
     ("key_changed", key_changed),
+    (
+        "native_storage_create_and_open",
+        native_storage_create_and_open,
+    ),
+    ("native_storage_login_errors", native_storage_login_errors),
+    (
+        "native_storage_remembered_session_and_settings",
+        native_storage_remembered_session_and_settings,
+    ),
 ];
 
 const EMPTY_URL: &str = "https://github.com/sample/empty";
@@ -28,6 +41,15 @@ const FOREIGN_URL: &str = "https://github.com/sample/foreign";
 const NEW_PASSPHRASE: &str = "harbour lantern copper meadow violin";
 const EMPTY_PASSPHRASE_MESSAGE: &str = "Enter the passphrase.";
 const MISMATCH_MESSAGE: &str = "Passphrases do not match.";
+const EMPTY_NEW_PASSPHRASE_MESSAGE: &str = "Create a passphrase.";
+const STORAGE_GROUP_TITLE: &str = "Storage";
+const NOTES_REPO_TAGLINE: &str = "Encrypted markdown notes that only you can read.";
+const UNKNOWN_NOTES_REPO_MESSAGE: &str = "No notes repo has this ID. Check the ID and try again.";
+const WRONG_PASSPHRASE_MESSAGE: &str = "Wrong passphrase.";
+const UNKNOWN_NOTES_REPO_ID: &str = "abcd-efgh-jkmn-pqrs-tvwx-yz01-2345";
+const ID_COPIED_MESSAGE: &str = "Notes repo ID copied.";
+const NOTES_REPO_ID_ROW: &str = "preferences-notes-repo-id-row";
+const NOTES_REPO_ID_COPY: &str = "preferences-notes-repo-id-copy";
 const REMOTE_EDIT_LINE: &str = "Edited on another device";
 pub(crate) const HELD_LOADING_MESSAGE: &str = "Checking repository…";
 
@@ -273,4 +295,194 @@ fn key_changed(h: &mut Harness) -> Result<(), String> {
 
     h.click("key-changed-log-in-again-button")?;
     h.wait_page("token")
+}
+
+fn error_text(h: &Harness, label: &str) -> Option<String> {
+    h.label(label).ok().filter(|text| !text.is_empty())
+}
+
+fn is_display_form(id: &str) -> bool {
+    let groups: Vec<&str> = id.split('-').collect();
+    groups.len() == 7
+        && groups.iter().all(|group| {
+            group.len() == 4
+                && group
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        })
+}
+
+fn native_storage_create_and_open(h: &mut Harness) -> Result<(), String> {
+    h.launch()?;
+    h.wait_page("token")?;
+    ensure(h.label_shown_with(STORAGE_GROUP_TITLE), || {
+        format!("the provider group is not titled {STORAGE_GROUP_TITLE}")
+    })?;
+    ensure(
+        active_toggle(h, PROVIDER_TOGGLE)?.as_deref() == Some(NATIVE),
+        || "Native storage is not preselected".to_owned(),
+    )?;
+    ensure(
+        active_toggle(h, NOTES_REPO_MODE_TOGGLE)?.as_deref() == Some("create"),
+        || "the form does not start in create mode".to_owned(),
+    )?;
+    ensure(h.label_shown_with(NOTES_REPO_TAGLINE), || {
+        "the tagline does not describe Native storage".to_owned()
+    })?;
+
+    h.click(NOTES_REPO_BUTTON)?;
+    h.wait("the empty passphrase message", || {
+        error_text(h, NOTES_REPO_ERROR).is_some_and(|text| text == EMPTY_NEW_PASSPHRASE_MESSAGE)
+    })?;
+
+    h.set_text("login-create-passphrase-row", PASSPHRASE)?;
+    h.wait_shown("login-create-strength")?;
+    h.set_text("login-create-repeat-row", "a different passphrase")?;
+    h.click(NOTES_REPO_BUTTON)?;
+    h.wait("the mismatch message", || {
+        error_text(h, NOTES_REPO_ERROR).is_some_and(|text| text == MISMATCH_MESSAGE)
+    })?;
+    ensure(h.route()? == Route::Token, || {
+        "a mismatched repeat left the token page".to_owned()
+    })?;
+
+    h.set_text("login-create-repeat-row", PASSPHRASE)?;
+    h.screenshots("native-storage-create", ALL_VARIANTS)?;
+    h.click(NOTES_REPO_BUTTON)?;
+    h.wait_page_for("notes-repo-created", UNLOCK_TIMEOUT)?;
+    let id = h.label("notes-repo-created-id")?;
+    ensure(is_display_form(&id), || {
+        "the notes repo ID is not seven groups of four lowercase characters".to_owned()
+    })?;
+    h.screenshots("notes-repo-created", ALL_VARIANTS)?;
+
+    h.click("notes-repo-created-copy-button")?;
+    h.wait("the copied toast", || h.label_shown_with(ID_COPIED_MESSAGE))?;
+    ensure(clipboard_text(h)? == id, || {
+        "the clipboard does not hold the notes repo ID".to_owned()
+    })?;
+
+    h.click("notes-repo-created-continue-button")?;
+    h.wait_page_for("notes", UNLOCK_TIMEOUT)?;
+    h.wait("the empty notes repo placeholder", || {
+        h.stack_page("notes-tree").ok().flatten().as_deref() == Some("empty")
+    })?;
+
+    h.window_action("log-out")?;
+    h.wait_page("token")?;
+    ensure(
+        active_toggle(h, PROVIDER_TOGGLE)?.as_deref() == Some(NATIVE),
+        || "Native storage is not preselected after logging out".to_owned(),
+    )?;
+    ensure(
+        active_toggle(h, NOTES_REPO_MODE_TOGGLE)?.as_deref() == Some("open"),
+        || "the form does not open in open mode after logging out".to_owned(),
+    )?;
+    ensure(!h.widget(NOTES_REPO_BUTTON)?.is_sensitive(), || {
+        "the open button is enabled with empty fields".to_owned()
+    })?;
+
+    // Logging out restarts the fake core, which forgets the notes repo created above.
+    open_seeded_notes_repo(h, false)
+}
+
+fn native_storage_login_errors(h: &mut Harness) -> Result<(), String> {
+    h.launch()?;
+    submit_open_notes_repo(h, UNKNOWN_NOTES_REPO_ID, PASSPHRASE, false)?;
+    h.wait("the unknown notes repo message", || {
+        error_text(h, NOTES_REPO_ERROR).is_some_and(|text| text == UNKNOWN_NOTES_REPO_MESSAGE)
+            && h.widget(NOTES_REPO_BUTTON)
+                .is_ok_and(|button| button.is_sensitive())
+    })?;
+    ensure(h.route()? == Route::Token, || {
+        "an unknown notes repo ID left the token page".to_owned()
+    })?;
+    ensure(
+        h.text("login-open-id-row")? == UNKNOWN_NOTES_REPO_ID,
+        || "the notes repo ID was not kept".to_owned(),
+    )?;
+    ensure(h.text("login-open-passphrase-row")? == PASSPHRASE, || {
+        "the passphrase was not kept after an unknown notes repo ID".to_owned()
+    })?;
+
+    submit_open_notes_repo(h, SEEDED_NOTES_REPO_ID, "not the passphrase", false)?;
+    h.wait("the wrong passphrase message", || {
+        error_text(h, NOTES_REPO_ERROR).is_some_and(|text| text == WRONG_PASSPHRASE_MESSAGE)
+    })?;
+    ensure(h.route()? == Route::Token, || {
+        "a wrong passphrase left the token page".to_owned()
+    })?;
+    ensure(h.text("login-open-id-row")? == SEEDED_NOTES_REPO_ID, || {
+        "the notes repo ID was not kept after a wrong passphrase".to_owned()
+    })?;
+    ensure(h.text("login-open-passphrase-row")?.is_empty(), || {
+        "the wrong passphrase was left in the field".to_owned()
+    })
+}
+
+fn scroll_dialog_to_bottom(h: &Harness) -> Result<(), String> {
+    let dialog = h.widget("preferences-dialog")?;
+    for scrolled in descendants(&dialog)
+        .into_iter()
+        .filter_map(|widget| widget.downcast::<gtk::ScrolledWindow>().ok())
+    {
+        let adjustment = scrolled.vadjustment();
+        adjustment.set_value(adjustment.upper() - adjustment.page_size());
+    }
+    Ok(())
+}
+
+fn native_storage_remembered_session_and_settings(h: &mut Harness) -> Result<(), String> {
+    h.launch()?;
+    open_seeded_notes_repo(h, true)?;
+    h.close();
+
+    h.launch()?;
+    h.wait_page_for("notes", UNLOCK_TIMEOUT)?;
+    wait_tree(h)?;
+    ensure(
+        !h.routes_seen()
+            .iter()
+            .any(|route| matches!(route, Route::Token)),
+        || "the remembered Native storage session asked to log in again".to_owned(),
+    )?;
+
+    open_preferences(h)?;
+    h.wait_shown(NOTES_REPO_ID_ROW)?;
+    let row = h.widget_as::<adw::ActionRow>(NOTES_REPO_ID_ROW)?;
+    ensure(
+        row.subtitle()
+            .is_some_and(|subtitle| subtitle.contains(SEEDED_NOTES_REPO_ID)),
+        || "the row does not show the notes repo ID".to_owned(),
+    )?;
+    for &(width, theme) in ALL_VARIANTS {
+        h.show_variant(width, theme)?;
+        scroll_dialog_to_bottom(h)?;
+        h.capture_variant("native-storage-preferences", width, theme)?;
+    }
+    h.click(NOTES_REPO_ID_COPY)?;
+    h.wait("the copied toast", || h.label_shown_with(ID_COPIED_MESSAGE))?;
+    ensure(clipboard_text(h)? == SEEDED_NOTES_REPO_ID, || {
+        "the clipboard does not hold the notes repo ID".to_owned()
+    })?;
+    close_preferences(h)?;
+
+    h.window_action("log-out")?;
+    h.wait_page("token")?;
+    log_in(h, false)?;
+    wait_tree(h)?;
+    open_preferences(h)?;
+    h.wait_shown("settings-change-passphrase")?;
+    let model = h.model()?;
+    let id = h.run(
+        "the notes repo ID",
+        async move { model.notes_repo_id().await },
+    )?;
+    ensure(id.is_none(), || {
+        "a forge session has a notes repo ID".to_owned()
+    })?;
+    h.settle()?;
+    ensure(!h.shown(NOTES_REPO_ID_ROW), || {
+        "a forge session's Preferences show the notes repo ID row".to_owned()
+    })
 }

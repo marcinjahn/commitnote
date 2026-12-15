@@ -8,7 +8,7 @@ use libadwaita as adw;
 
 use super::forms::validate_initialize;
 use super::strength_meter::StrengthMeter;
-use crate::model::{AppModel, UnlockError};
+use crate::model::{AppModel, RetryReason, UnlockError};
 use crate::pages::secret_text;
 
 mod imp {
@@ -197,12 +197,9 @@ impl InitializePage {
         self.set_busy(false);
         match result {
             Ok(()) | Err(UnlockError::Routed) => self.clear_entries(),
-            Err(UnlockError::Retry {
-                message,
-                wrong_passphrase,
-            }) => {
+            Err(UnlockError::Retry { message, reason }) => {
                 self.show_error(&message);
-                if wrong_passphrase {
+                if reason == RetryReason::WrongPassphrase {
                     self.clear_entries();
                     self.imp().passphrase_row.grab_focus();
                 }

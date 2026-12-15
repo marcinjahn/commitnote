@@ -1,0 +1,82 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $CommitnoteNotesRepoCreatedPage: Adw.NavigationPage {
+  title: "Your notes repo ID";
+  tag: "notes-repo-created";
+  can-pop: false;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Gtk.ScrolledWindow {
+      hscrollbar-policy: never;
+
+      Adw.Clamp {
+        maximum-size: 480;
+        tightening-threshold: 360;
+        margin-top: 24;
+        margin-bottom: 24;
+        margin-start: 12;
+        margin-end: 12;
+
+        Gtk.Box {
+          orientation: vertical;
+          spacing: 24;
+
+          Gtk.Label {
+            label: "Your notes repo ID";
+            wrap: true;
+            xalign: 0;
+            css-classes: ["title-1"];
+          }
+
+          Gtk.Box {
+            orientation: vertical;
+            spacing: 6;
+
+            Gtk.Label id_heading {
+              label: "Notes repo ID";
+              xalign: 0;
+              mnemonic-widget: id_label;
+              css-classes: ["heading"];
+            }
+
+            Gtk.Box {
+              spacing: 12;
+
+              Gtk.Label id_label {
+                name: "notes-repo-created-id";
+                hexpand: true;
+                wrap: true;
+                xalign: 0;
+                selectable: true;
+                css-classes: ["monospace", "title-4"];
+              }
+
+              Gtk.Button copy_button {
+                name: "notes-repo-created-copy-button";
+                label: "Copy";
+                valign: center;
+              }
+            }
+          }
+
+          Gtk.Label {
+            label: "Keep this ID and your passphrase somewhere safe, such as a password manager. You need both to open your notes on another device. Keep the ID private. If you lose the ID or the passphrase, your notes cannot be recovered.";
+            wrap: true;
+            xalign: 0;
+          }
+
+          Gtk.Button continue_button {
+            name: "notes-repo-created-continue-button";
+            label: "Continue";
+            halign: center;
+            css-classes: ["suggested-action", "pill"];
+          }
+        }
+      }
+    };
+  };
+}

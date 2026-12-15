@@ -10,6 +10,7 @@
     <file>ui/initialize-page.ui</file>
     <file>ui/loading-page.ui</file>
     <file>ui/key-changed-page.ui</file>
+    <file>ui/notes-repo-created-page.ui</file>
     <file>ui/notes-page.ui</file>
     <file>ui/tree-view.ui</file>
     <file>ui/note-view.ui</file>

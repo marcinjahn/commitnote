@@ -1,4 +1,4 @@
-use commitnote_core_api::shapes::ProviderId;
+use commitnote_core_api::shapes::{LoginMethodView, ProviderId, ProviderView};
 
 use crate::model::TokenError;
 
@@ -8,6 +8,86 @@ pub const CHECKING_MESSAGE: &str = "Checking repository…";
 pub const NEW_REPOSITORY_NOTE: &str = "No notes repo yet? Create an empty private repository first, then give the token access to it.";
 pub const NEW_REPOSITORY_PHRASE: &str = "Create an empty private repository";
 pub const FOREIGN_HINT_PHRASE: &str = "create an empty private repository";
+pub const CREATING_NOTES_REPO_MESSAGE: &str = "Setting up…";
+pub const OPENING_NOTES_REPO_MESSAGE: &str = "Unlocking…";
+
+const FORGE_PROVIDER_LABEL: &str = "Git host";
+const STORAGE_PROVIDER_LABEL: &str = "Storage";
+const FORGE_TAGLINE: &str = "Encrypted markdown notes in your own git repository.";
+const NOTES_REPO_TAGLINE: &str = "Encrypted markdown notes that only you can read.";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotesRepoMode {
+    Create,
+    Open,
+}
+
+impl NotesRepoMode {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Create => "create",
+            Self::Open => "open",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "create" => Some(Self::Create),
+            "open" => Some(Self::Open),
+            _ => None,
+        }
+    }
+
+    /// Someone who logged in with this provider before most likely opens their notes repo again.
+    pub fn default_for(provider: &str, last_provider: Option<&str>) -> Self {
+        if last_provider == Some(provider) {
+            Self::Open
+        } else {
+            Self::Create
+        }
+    }
+
+    pub fn toggle_label(self) -> &'static str {
+        match self {
+            Self::Create => "Create a notes repo",
+            Self::Open => "Open a notes repo",
+        }
+    }
+
+    pub fn button_label(self) -> &'static str {
+        match self {
+            Self::Create => "Create notes repo",
+            Self::Open => "Open notes repo",
+        }
+    }
+
+    pub fn progress_fallback(self) -> &'static str {
+        match self {
+            Self::Create => CREATING_NOTES_REPO_MESSAGE,
+            Self::Open => OPENING_NOTES_REPO_MESSAGE,
+        }
+    }
+}
+
+pub fn uses_notes_repo_id(provider: &ProviderView) -> bool {
+    matches!(provider.login_method, LoginMethodView::NotesRepoId)
+}
+
+pub fn provider_group_label(providers: &[ProviderView]) -> &'static str {
+    if providers.iter().any(uses_notes_repo_id) {
+        STORAGE_PROVIDER_LABEL
+    } else {
+        FORGE_PROVIDER_LABEL
+    }
+}
+
+pub fn tagline(provider: Option<&ProviderView>) -> &'static str {
+    if provider.is_some_and(uses_notes_repo_id) {
+        NOTES_REPO_TAGLINE
+    } else {
+        FORGE_TAGLINE
+    }
+}
 
 pub fn provider_id(provider: ProviderId) -> &'static str {
     match provider {
@@ -100,6 +180,7 @@ fn escape(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use commitnote_core_api::shapes::{AtomicCommits, ProviderCapabilities, SharingCapability};
 
     const URL: &str = "https://github.com/new";
 
@@ -239,6 +320,106 @@ mod tests {
         assert_eq!(provider_id(ProviderId::Github), "github");
         assert_eq!(provider_id(ProviderId::Gitlab), "gitlab");
         assert_eq!(provider_id(ProviderId::Native), "native");
+    }
+
+    fn provider(id: ProviderId, login_method: LoginMethodView) -> ProviderView {
+        ProviderView {
+            id,
+            name: provider_id(id).to_owned(),
+            capabilities: ProviderCapabilities {
+                atomic_commits: AtomicCommits::Native,
+                history_removal: false,
+                blob_pre_upload: false,
+                observed_rate_limit: false,
+                sharing: SharingCapability {
+                    max_images: 0,
+                    needs_extra_token_permissions: false,
+                },
+                repository_link: false,
+            },
+            login_method,
+        }
+    }
+
+    fn forge(id: ProviderId) -> ProviderView {
+        provider(
+            id,
+            LoginMethodView::AccessTokenAndRepository {
+                access_token_hint: String::new(),
+                access_token_creation_url: String::new(),
+                repository_creation_url: String::new(),
+            },
+        )
+    }
+
+    fn native() -> ProviderView {
+        provider(ProviderId::Native, LoginMethodView::NotesRepoId)
+    }
+
+    #[test]
+    fn the_provider_group_says_storage_when_a_notes_repo_provider_is_listed() {
+        assert_eq!(
+            provider_group_label(&[native(), forge(ProviderId::Github)]),
+            "Storage"
+        );
+        assert_eq!(provider_group_label(&[native()]), "Storage");
+    }
+
+    #[test]
+    fn the_provider_group_says_git_host_for_forges_only() {
+        assert_eq!(
+            provider_group_label(&[forge(ProviderId::Github), forge(ProviderId::Gitlab)]),
+            "Git host"
+        );
+        assert_eq!(provider_group_label(&[]), "Git host");
+    }
+
+    #[test]
+    fn the_tagline_follows_the_selected_providers_login_method() {
+        assert_eq!(
+            tagline(Some(&native())),
+            "Encrypted markdown notes that only you can read."
+        );
+        assert_eq!(
+            tagline(Some(&forge(ProviderId::Github))),
+            "Encrypted markdown notes in your own git repository."
+        );
+        assert_eq!(
+            tagline(None),
+            "Encrypted markdown notes in your own git repository."
+        );
+    }
+
+    #[test]
+    fn a_notes_repo_is_opened_by_default_only_for_the_last_used_provider() {
+        assert_eq!(
+            NotesRepoMode::default_for("native", Some("native")),
+            NotesRepoMode::Open
+        );
+        assert_eq!(
+            NotesRepoMode::default_for("native", Some("github")),
+            NotesRepoMode::Create
+        );
+        assert_eq!(
+            NotesRepoMode::default_for("native", None),
+            NotesRepoMode::Create
+        );
+    }
+
+    #[test]
+    fn notes_repo_modes_round_trip_through_their_names() {
+        for mode in [NotesRepoMode::Create, NotesRepoMode::Open] {
+            assert_eq!(NotesRepoMode::from_name(mode.name()), Some(mode));
+        }
+        assert_eq!(NotesRepoMode::from_name("other"), None);
+    }
+
+    #[test]
+    fn notes_repo_modes_are_labelled_for_the_choice_and_the_button() {
+        assert_eq!(NotesRepoMode::Create.toggle_label(), "Create a notes repo");
+        assert_eq!(NotesRepoMode::Open.toggle_label(), "Open a notes repo");
+        assert_eq!(NotesRepoMode::Create.button_label(), "Create notes repo");
+        assert_eq!(NotesRepoMode::Open.button_label(), "Open notes repo");
     }
 
     #[test]

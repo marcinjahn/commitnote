@@ -1416,6 +1416,7 @@ pub fn route_name(route: &Route) -> &'static str {
         Route::Unlock { .. } => "unlock",
         Route::Initialize { .. } => "initialize",
         Route::Unusable { .. } => "unusable",
+        Route::NotesRepoCreated => "notes repo created",
         Route::Loading { failure: None } => "loading",
         Route::Loading { failure: Some(_) } => "loading failed",
         Route::Notes => "notes",

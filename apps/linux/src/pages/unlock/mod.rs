@@ -1,4 +1,4 @@
-mod forms;
+pub(super) mod forms;
 mod initialize_page;
 mod key_changed_page;
 mod loading_page;
