@@ -11,6 +11,9 @@ designed to cost nothing: it stays within the Workers Free plan.
   the blobs, the commits, the per-path change log and the current file list.
 - `Share`: one Durable Object per share.
 
+Deleting a notes repo removes its object's whole storage at once, leaves no marker and leaves shares
+alone.
+
 Objects are created in the EU jurisdiction.
 
 The Worker itself is stateless: it does routing, CORS, request size checks and forwarding. The service
@@ -57,7 +60,8 @@ Run the recipes from the repository root as `just -f services/storage/justfile <
 - `test-http [base-url] [-- cargo test args]`: run the HTTP-level tests. They are three test targets:
   `http` (API behaviour that is safe against any deployment), `rows_written` (tests that read the
   `Commitnote-Rows-Written` header, so the server needs `REPORT_ROWS_WRITTEN=true`) and
-  `storage_cap` (tests that fill a notes repo up to its storage cap, then replace its history).
+  `storage_cap` (tests that fill a notes repo up to its storage cap, then replace its history or
+  delete the notes repo).
   Without a base URL the script starts a fresh local service with a small storage cap and
   rows-written reporting, and runs all three. With a base URL it runs `http`, adds `rows_written`
   when `STORAGE_SERVICE_REPORTS_ROWS_WRITTEN=true`, and adds `storage_cap` when
@@ -121,12 +125,13 @@ a workstation.
 they never fill a notes repo and never run the timing probe. One run of both on the Workers Free
 plan uses and leaves behind the following.
 
-- Daily allowances used: about 850 Worker requests and 850 Durable Object requests (under 1 percent
-  of 100,000 each), about 6,400 rows written (under 7 percent of 100,000) and about 3,800 rows read
-  (under 0.1 percent of 5,000,000).
-- Data left behind: about 115 notes repos and 25 shares, under 7 MB stored in total. The API cannot
-  delete a notes repo, and the suites delete only a few shares, so this data stays. Their IDs are
-  random and never printed, so nobody can reach it.
+- Daily allowances used: about 950 Worker requests and 950 Durable Object requests (under 1 percent
+  of 100,000 each; the `http` target makes about 25 delete requests and the contract run up to about
+  70), about 6,400 rows written (under 7 percent of 100,000) and about 3,800 rows read (under 0.1
+  percent of 5,000,000).
+- Data left behind: both suites delete the notes repos they create. What remains is the shares the
+  suites do not delete, about 25 per run and under 7 MB with the rest of a run's data. Their IDs are
+  random and never printed, so nobody can reach them.
 - Run them rarely on a free-plan account, and not near the end of a UTC day if the service is in
   use, because the allowances reset at 00:00 UTC.
 
@@ -186,3 +191,8 @@ and what to check.
 The service has no restore operation, so it promises no server-side recovery. Cloudflare documents
 point-in-time recovery for SQLite-backed Durable Objects over the last 30 days, but the service does
 not use it. A user's own export is their only backup. There is no off-site backup.
+
+Deleting a notes repo is immediate, and the service cannot restore a deleted notes repo. Cloudflare's
+documentation does not say whether deleting all of an object's storage also discards its
+point-in-time recovery data, so the platform's own recovery window (up to 30 days according to
+Cloudflare's documentation) may still apply.

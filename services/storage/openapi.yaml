@@ -1,13 +1,14 @@
 openapi: 3.1.0
 info:
   title: commitnote storage service
-  version: 1.0.0
+  version: 1.1.0
   summary: HTTP API of the commitnote "Native storage" service, versioned under /v1.
   description: |
     The service keeps encrypted notes repos and shares. It stores only ciphertext, encrypted paths
     and public parameters, never a passphrase or a key.
 
-    A notes repo is an append-only history of commits over a tree of files. Every file is a blob
+    A notes repo is an append-only history of commits over a tree of files, which can be deleted as a
+    whole. Every file is a blob
     addressed by a 40-character lowercase hex `blobSha`, which the client computes; the service does
     not recompute it from the content. The head of a notes repo moves only by a commit whose
     `parent` is the current head; otherwise the operation answers the `stale` result with status 409
@@ -122,6 +123,34 @@ paths:
           $ref: "#/components/responses/ServiceLimitReached"
         "507":
           $ref: "#/components/responses/StorageFull"
+    delete:
+      operationId: deleteNotesRepo
+      tags: [Notes repos]
+      summary: Delete a notes repo
+      description: |
+        Deletes everything stored for the notes repo: its blobs, commits, files, per-path change log,
+        public parameters and verifier. The id then answers 404 `not_found` on every operation, as
+        if the notes repo had never been created, and a repeated delete answers 404. No marker is
+        kept, so anyone who knows the id can create a notes repo with it again.
+
+        Shares are separate resources and are not deleted with a notes repo; a share is deleted with
+        its own write secret.
+      parameters:
+        - $ref: "#/components/parameters/NotesRepoId"
+      responses:
+        "204":
+          description: The notes repo was deleted.
+          headers:
+            Commitnote-Rows-Written:
+              $ref: "#/components/headers/CommitnoteRowsWritten"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "503":
+          $ref: "#/components/responses/ServiceLimitReached"
   /v1/notes-repos/{notesRepoId}/public-parameters:
     get:
       operationId: getPublicParameters
