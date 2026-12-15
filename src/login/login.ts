@@ -51,7 +51,8 @@ export type LoginError =
   | { readonly kind: "wrongPassphrase" }
   | { readonly kind: "initializationRaced" }
   | { readonly kind: "repositoryChanged" }
-  | { readonly kind: "unknownNotesRepo" };
+  | { readonly kind: "unknownNotesRepo" }
+  | { readonly kind: "notesRepoGone" };
 
 export type LoginStep =
   | "listingRepositories"
@@ -431,6 +432,24 @@ async function keyChanged(
   return confirm !== undefined && (await confirm());
 }
 
+/**
+ * Where the app deletes data, a notes repo the storage service reports as
+ * empty may have been deleted; confirmed by its public parameters being gone.
+ */
+async function emptyNotesRepoError(
+  adapter: StorageAdapter,
+): Promise<LoginError> {
+  const { dataDeletion } = adapter.capabilities;
+  if (dataDeletion.by !== "app") return { kind: "foreign" };
+  try {
+    return (await dataDeletion.notesRepoExists())
+      ? { kind: "foreign" }
+      : { kind: "notesRepoGone" };
+  } catch (error) {
+    return mapInspectError(error);
+  }
+}
+
 export async function resumeSession(
   session: Session,
   deps: LoginDependencies,
@@ -450,7 +469,10 @@ export async function resumeSession(
     }
     return { kind: "failed", error: check.error };
   }
-  if (check.kind === "empty" || check.kind === "almostEmpty") {
+  if (check.kind === "empty") {
+    return { kind: "failed", error: await emptyNotesRepoError(adapter) };
+  }
+  if (check.kind === "almostEmpty") {
     return { kind: "failed", error: { kind: "foreign" } };
   }
 

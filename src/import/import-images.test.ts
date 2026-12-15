@@ -263,7 +263,7 @@ describe("prepareImportImages", () => {
       async (imageId) => exported[imageId] ?? null,
     );
 
-    const contents = readNotesArchive(archive);
+    const contents = readNotesArchive(archive.bytes);
     const result = await prepareImportImages(
       contents.entries,
       contents.images,

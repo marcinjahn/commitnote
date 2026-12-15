@@ -157,7 +157,7 @@ export class FakeForgeAdapter implements StorageAdapter {
           ? {
               by: "app",
               deleteNotesRepo: () => this.deleteNotesRepo(),
-              notesRepoExists: () => Promise.resolve(!this.notesRepoDeleted),
+              notesRepoExists: () => this.notesRepoExists(),
             }
           : declared.dataDeletion,
     };
@@ -202,6 +202,13 @@ export class FakeForgeAdapter implements StorageAdapter {
     this.throwIfNotesRepoDeleted();
     this.report({ operation: "deleteNotesRepo" });
     this.markNotesRepoDeleted();
+  }
+
+  /** Like the public parameters read: an ID that was never set up does not exist either. */
+  private async notesRepoExists(): Promise<boolean> {
+    if (this.notesRepoDeleted) return false;
+    const head = this.repo.getRef(MAIN_BRANCH);
+    return head !== undefined && (await this.readConfigAt(head)) !== null;
   }
 
   /**

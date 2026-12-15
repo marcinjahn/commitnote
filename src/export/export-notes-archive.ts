@@ -20,21 +20,26 @@ async function browserDownload(file: File): ReturnType<ArchiveDownload> {
   return "downloaded";
 }
 
+export interface NotesArchiveExport {
+  readonly delivery: ArchiveDelivery;
+  readonly leftOutNotes: number;
+}
+
 export async function exportNotesArchive(
   snapshot: NotesSnapshot,
   options: { download?: ArchiveDownload; readImage?: ReadImagePayload } = {},
-): Promise<ArchiveDelivery> {
+): Promise<NotesArchiveExport> {
   const now = new Date();
-  const archive = await buildNotesArchive(
+  const { bytes, leftOutNotes } = await buildNotesArchive(
     snapshot.tree.root,
     snapshot.readNote,
     now,
     options.readImage,
   );
-  const file = new File([archive], exportFileName(now), {
+  const file = new File([bytes], exportFileName(now), {
     type: "application/zip",
   });
-  return deliverArchive(file, {
+  const delivery = await deliverArchive(file, {
     coarsePointer: matchMedia("(pointer: coarse)").matches,
     canShare:
       typeof navigator.canShare === "function"
@@ -46,4 +51,5 @@ export async function exportNotesArchive(
         : undefined,
     download: options.download ?? browserDownload,
   });
+  return { delivery, leftOutNotes };
 }

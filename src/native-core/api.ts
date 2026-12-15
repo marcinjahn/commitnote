@@ -38,6 +38,7 @@ export type CoreErrorKind =
   | "treeTruncated"
   | "undecryptable"
   | "keyChanged"
+  | "notesRepoGone"
   | "storageFull"
   | "tooLarge"
   | "serviceLimitReached"
@@ -437,6 +438,8 @@ export interface ExportedArchive {
   fileName: string;
   mimeType: "application/zip";
   base64: string;
+  /** Says that notes this device does not hold were left out; null when the archive is complete. */
+  notice: string | null;
 }
 
 export interface RepositoryView {

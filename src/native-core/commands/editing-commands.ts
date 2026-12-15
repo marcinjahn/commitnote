@@ -1,5 +1,6 @@
 import { buildNotesArchive } from "../../export/notes-archive";
 import { exportFileName } from "../../export/export-file-name";
+import { notesRepoGoneLeftOutNotesMessage } from "../../ui/data-deletion/data-deletion-messages";
 import type { CoreCommands, ConflictResolution } from "../api";
 import type { AppSession } from "../app-session";
 import { toBase64 } from "../base64";
@@ -81,7 +82,7 @@ export function createEditingCommands(context: {
       const snapshot = current.engine.snapshotNotes();
       if (snapshot === null) throw notReady();
       const now = new Date(host.clock.now());
-      const archive = await buildNotesArchive(
+      const { bytes, leftOutNotes } = await buildNotesArchive(
         snapshot.tree.root,
         snapshot.readNote,
         now,
@@ -92,7 +93,11 @@ export function createEditingCommands(context: {
       return {
         fileName: exportFileName(now),
         mimeType: "application/zip",
-        base64: toBase64(archive),
+        base64: toBase64(bytes),
+        notice:
+          leftOutNotes > 0
+            ? notesRepoGoneLeftOutNotesMessage(leftOutNotes)
+            : null,
       };
     },
   };

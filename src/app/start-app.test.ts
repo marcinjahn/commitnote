@@ -6,6 +6,7 @@ import { createRepoConfig, type Keyring } from "../crypto/keyring";
 import { sharedMemoizedArgon2id } from "../crypto/testing/shared-argon2id";
 import { StorageError } from "../forge/errors";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
+import { createFakeShareStore } from "../forge/fake/fake-share-store";
 import type { AdapterCapabilities } from "../forge/provider-capabilities";
 import type { StorageAdapter } from "../forge/storage-adapter";
 import type { RepoCoordinates } from "../forge/repo-coordinates";
@@ -20,6 +21,10 @@ import {
   sampleNotesRepoKeyring,
 } from "../testing/sample-notes-repo/sample-notes-repo-keyring";
 import { createSampleNotesRepoAdapter } from "../testing/sample-notes-repo/seed-sample-notes-repo";
+import {
+  createFakeNativeStorage,
+  FAKE_NATIVE_SAMPLE_NOTES_REPO_ID,
+} from "../testing/fake-forge/fake-native-storage";
 import type { PlatformPorts } from "./platform-ports";
 import {
   startApp,
@@ -240,6 +245,40 @@ describe("startApp", () => {
     expect(h.keyChanges.at(-1)).toEqual({ unsavedCount: 0 });
     await stopApp(running, { clearBlobCache: false });
     expect(h.keyChanges.at(-1)).toBeNull();
+  });
+
+  it("reports a notes repo gone once when a refresh finds it deleted", async () => {
+    const h = createHarness();
+    const notesRepoGone: boolean[] = [];
+    const storage = await createFakeNativeStorage({
+      shares: { store: createFakeShareStore(), provider: "native" },
+      wrap: (_notesRepoId, adapter) => adapter,
+    });
+    const coordinates = {
+      provider: "native",
+      notesRepoId: FAKE_NATIVE_SAMPLE_NOTES_REPO_ID,
+    } as const;
+    const running = await startApp(
+      { ...h.deps, onNotesRepoGone: (gone) => notesRepoGone.push(gone) },
+      await inputFor({
+        session: { ...sessionWith(keyring), repoUrl: null, coordinates },
+        adapter: storage.provider.createAdapter(coordinates, {
+          accessToken: "token",
+        }),
+      }),
+    );
+    expect(notesRepoGone).toEqual([]);
+
+    storage.deleteNotesRepo(FAKE_NATIVE_SAMPLE_NOTES_REPO_ID);
+    await running.engine.refresh();
+    await running.engine.refresh();
+
+    expect(running.engine.getState().stopped).toEqual({
+      kind: "notesRepoGone",
+    });
+    expect(notesRepoGone).toEqual([true]);
+    await stopApp(running, { clearBlobCache: false });
+    expect(notesRepoGone).toEqual([true, false]);
   });
 
   it("tears everything down and keeps the injected blob cache unless asked to clear it", async () => {

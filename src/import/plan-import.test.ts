@@ -100,7 +100,7 @@ describe("planImport", () => {
       async (path) => `# ${path.join(" / ")}\n`,
       new Date(2026, 8, 30),
     );
-    const { entries, skipped } = readNotesArchive(archive);
+    const { entries, skipped } = readNotesArchive(archive.bytes);
 
     const synced = syncedTree({});
     const result = planImport(buildWorkingTree(synced, []), ROOT, entries, "stop");

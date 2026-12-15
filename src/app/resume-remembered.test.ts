@@ -2,12 +2,17 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Keyring } from "../crypto/keyring";
 import { StorageError, type StorageErrorKind } from "../forge/errors";
 import { delegateAdapter } from "../forge/fake/delegating-adapter";
+import { createFakeShareStore } from "../forge/fake/fake-share-store";
 import { parseNotesRepoId } from "../forge/native/notes-repo-id";
 import { createStorageProviderRegistry } from "../forge/registry";
 import type { StorageAdapter } from "../forge/storage-adapter";
 import type { Session } from "../session/session";
 import { sampleNotesRepoKeyring } from "../testing/sample-notes-repo/sample-notes-repo-keyring";
 import { createSampleNotesRepoAdapter } from "../testing/sample-notes-repo/seed-sample-notes-repo";
+import {
+  createFakeNativeStorage,
+  FAKE_NATIVE_SAMPLE_NOTES_REPO_ID,
+} from "../testing/fake-forge/fake-native-storage";
 import { resumeRemembered } from "./resume-remembered";
 
 let keyring: Keyring;
@@ -137,6 +142,48 @@ describe("resumeRemembered", () => {
     expect(startFromCache).toHaveBeenCalledExactlyOnceWith(session, adapter);
     expect(inspect).not.toHaveBeenCalled();
     expect(h.clearAfterFailure).not.toHaveBeenCalled();
+  });
+
+  it("fails for good, clearing the remembered data, when the notes repo was deleted", async () => {
+    const storage = await createFakeNativeStorage({
+      shares: { store: createFakeShareStore(), provider: "native" },
+      wrap: (_notesRepoId, adapter) => adapter,
+    });
+    storage.deleteNotesRepo(FAKE_NATIVE_SAMPLE_NOTES_REPO_ID);
+    const coordinates = {
+      provider: "native",
+      notesRepoId: FAKE_NATIVE_SAMPLE_NOTES_REPO_ID,
+    } as const;
+    const session: Session = {
+      repoUrl: null,
+      coordinates,
+      accessToken: "token",
+      keyring,
+    };
+    const clearAfterFailure = vi.fn((_session: Session | null) =>
+      Promise.resolve(),
+    );
+
+    const result = await resumeRemembered({
+      store: { loadRememberedSession: () => Promise.resolve(session) },
+      registry: {
+        ...createStorageProviderRegistry({ storageServiceUrl: null }),
+        native: storage.provider,
+      },
+      loginDeps: {
+        createAdapter: (_coordinates, options) =>
+          storage.provider.createAdapter(coordinates, options),
+        loginMethodOf: () => undefined,
+      },
+      clearAfterFailure,
+    });
+
+    expect(result).toEqual({
+      kind: "failed",
+      error: { kind: "notesRepoGone" },
+      transient: false,
+    });
+    expect(clearAfterFailure).toHaveBeenCalledExactlyOnceWith(session);
   });
 
   it("checks the session with the forge when nothing is cached", async () => {

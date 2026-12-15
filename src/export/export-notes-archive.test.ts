@@ -67,6 +67,15 @@ describe("exportNotesArchive", () => {
     expect(strFromU8(files["Trip.md"])).toBe(`![](_images/${IMAGE_ID}.webp)`);
   });
 
+  it("gives back the delivery and how many notes were left out", async () => {
+    const result = await exportNotesArchive(
+      { ...snapshot(), readNote: async () => null },
+      { download: async () => "downloaded" },
+    );
+
+    expect(result).toEqual({ delivery: "downloaded", leftOutNotes: 1 });
+  });
+
   it("leaves notes untouched without an image reader", async () => {
     const files = await exportFiles();
 

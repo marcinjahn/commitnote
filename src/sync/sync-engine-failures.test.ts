@@ -58,6 +58,7 @@ async function setup(options?: {
   readonly budget?: (clock: ReturnType<typeof createTestClock>) => RateBudget;
   readonly wireBudget?: boolean;
   readonly confirmKeyChange?: () => Promise<boolean>;
+  readonly confirmNotesRepoGone?: () => Promise<boolean>;
 }): Promise<Harness> {
   const clock = createTestClock(START);
   const rateBudget = options?.budget?.(clock);
@@ -78,6 +79,9 @@ async function setup(options?: {
     ...(options?.confirmKeyChange === undefined
       ? {}
       : { confirmKeyChange: options.confirmKeyChange }),
+    ...(options?.confirmNotesRepoGone === undefined
+      ? {}
+      : { confirmNotesRepoGone: options.confirmNotesRepoGone }),
   });
   await engine.refresh();
   return {
@@ -509,6 +513,57 @@ describe("sync engine failure handling", () => {
         kind: "network",
       });
     });
+  });
+
+  describe("with a notes repo gone confirmation", () => {
+    const confirming = (answer: boolean) => vi.fn(async () => answer);
+
+    it("stops for good when a refresh finds the notes repo gone, keeping unsaved edits", async () => {
+      const confirmNotesRepoGone = confirming(true);
+      const h = await setup({ confirmNotesRepoGone });
+      h.engine.editNote(WELCOME, "kept");
+      h.fake.failNext("getHead", new StorageError("NotFound"));
+
+      await h.engine.refresh();
+
+      const state = h.engine.getState();
+      expect(confirmNotesRepoGone).toHaveBeenCalledTimes(1);
+      expect(state.stopped).toEqual({ kind: "notesRepoGone" });
+      expect(state.refresh.lastError).toEqual({ kind: "notesRepoGone" });
+      expect(state.save).toEqual({
+        kind: "waiting",
+        reason: "failed",
+        retryAt: null,
+        error: { kind: "notesRepoGone" },
+      });
+      expect(state.pending).toEqual([
+        { kind: "update-note", path: WELCOME, content: "kept" },
+      ]);
+    });
+
+    it("keeps the not found error when the notes repo still exists", async () => {
+      const confirmNotesRepoGone = confirming(false);
+      const h = await setup({ confirmNotesRepoGone });
+      h.fake.failNext("getHead", new StorageError("NotFound"));
+
+      await h.engine.refresh();
+
+      const state = h.engine.getState();
+      expect(confirmNotesRepoGone).toHaveBeenCalledTimes(1);
+      expect(state.stopped).toBeNull();
+      expect(state.refresh.lastError).toEqual({ kind: "notFound" });
+    });
+  });
+
+  it("keeps the not found error without a notes repo gone confirmation", async () => {
+    const h = await setup();
+    h.fake.failNext("getHead", new StorageError("NotFound"));
+
+    await h.engine.refresh();
+
+    const state = h.engine.getState();
+    expect(state.stopped).toBeNull();
+    expect(state.refresh.lastError).toEqual({ kind: "notFound" });
   });
 
   it("records a full storage as the refresh error", async () => {

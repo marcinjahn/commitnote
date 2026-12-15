@@ -31,8 +31,8 @@ async function unzip(
   readNote: (path: NotePath) => Promise<string> = async (path) =>
     `content of ${path.join("|")}`,
 ): Promise<Record<string, string>> {
-  const archive = await buildNotesArchive(tree, readNote, MTIME);
-  const files = unzipSync(archive);
+  const { bytes } = await buildNotesArchive(tree, readNote, MTIME);
+  const files = unzipSync(bytes);
   return Object.fromEntries(
     Object.entries(files).map(([name, data]) => [name, strFromU8(data)]),
   );
@@ -55,6 +55,48 @@ describe("buildNotesArchive", () => {
       "Empty folder/": "",
       "Zażółć gęślą jaźń.md": "content of Zażółć gęślą jaźń",
     });
+  });
+
+  it("leaves out and counts the notes that are not available, keeping the rest", async () => {
+    const tree = root((r) => [
+      folder(r, "Journal", (j) => [note(j, "January"), note(j, "February")]),
+      note(r, "Ideas"),
+      note(r, "Welcome"),
+    ]);
+    const held = new Map([
+      ["Journal|February", "february"],
+      ["Welcome", "welcome"],
+    ]);
+
+    const { bytes, leftOutNotes } = await buildNotesArchive(
+      tree,
+      async (path) => held.get(path.join("|")) ?? null,
+      MTIME,
+    );
+
+    expect(leftOutNotes).toBe(2);
+    const files = unzipSync(bytes);
+    expect(
+      Object.fromEntries(
+        Object.entries(files).map(([name, data]) => [name, strFromU8(data)]),
+      ),
+    ).toEqual({
+      "Journal/": "",
+      "Journal/February.md": "february",
+      "Welcome.md": "welcome",
+    });
+  });
+
+  it("counts no left out notes when every note is available", async () => {
+    const tree = root((r) => [note(r, "Welcome")]);
+
+    const { leftOutNotes } = await buildNotesArchive(
+      tree,
+      async () => "welcome",
+      MTIME,
+    );
+
+    expect(leftOutNotes).toBe(0);
   });
 
   it("keeps an existing .md extension instead of doubling it", async () => {
@@ -141,7 +183,7 @@ describe("buildNotesArchive", () => {
         MTIME,
         reader,
       );
-      return unzipSync(archive);
+      return unzipSync(archive.bytes);
     }
 
     it("writes images next to a nested note and rewrites its references", async () => {
@@ -253,11 +295,11 @@ describe("buildNotesArchive", () => {
         MTIME,
         readImage,
       );
-      const withoutReader = unzipSync(plain);
+      const withoutReader = unzipSync(plain.bytes);
 
       expect(Object.keys(withoutReader)).toEqual(["Trips/", "Trips/Paris.md", "Top.md"]);
       expect(strFromU8(withoutReader["Top.md"])).toBe(text);
-      expect(Object.keys(unzipSync(withoutImages))).toEqual(
+      expect(Object.keys(unzipSync(withoutImages.bytes))).toEqual(
         Object.keys(withoutReader),
       );
     });

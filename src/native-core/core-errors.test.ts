@@ -43,6 +43,23 @@ describe("toCoreError", () => {
     });
   });
 
+  it("maps a notes repo gone as a non-transient login and sync error", () => {
+    expect(
+      toCoreError({ kind: "notesRepoGone" }, { source: "login", provider: NATIVE }),
+    ).toEqual({
+      kind: "notesRepoGone",
+      message: "This notes repo no longer exists. It was deleted from Native storage.",
+      transient: false,
+    });
+    expect(
+      toCoreError({ kind: "notesRepoGone" }, { source: "sync", provider: NATIVE }),
+    ).toEqual({
+      kind: "notesRepoGone",
+      message: "This notes repo no longer exists.",
+      transient: false,
+    });
+  });
+
   it("maps a reached service limit to the service limit core kind", () => {
     expect(
       toCoreError(

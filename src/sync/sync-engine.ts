@@ -146,7 +146,8 @@ export type SyncError =
         | "storageFull"
         | "tooLarge"
         | "undecryptable"
-        | "keyChanged";
+        | "keyChanged"
+        | "notesRepoGone";
     }
   | { readonly kind: "rateLimited"; readonly retryAfterMs: number }
   | { readonly kind: "serviceLimitReached"; readonly retryAfterMs: number };
@@ -339,7 +340,11 @@ export type ImportResult =
 
 export interface NotesSnapshot {
   readonly tree: WorkingTree;
-  readNote(path: NotePath): Promise<string>;
+  /**
+   * Null when this device does not hold the note, which only happens after
+   * the notes repo is gone: it is then never read from the notes repo.
+   */
+  readNote(path: NotePath): Promise<string | null>;
 }
 
 export interface SyncEngine {
@@ -601,6 +606,7 @@ const INITIAL_STATE: SyncEngineState = {
 };
 
 const KEY_CHANGED: SyncError = { kind: "keyChanged" };
+const NOTES_REPO_GONE: SyncError = { kind: "notesRepoGone" };
 
 class KeyChangedError extends Error {
   constructor() {
@@ -636,6 +642,11 @@ export function createSyncEngine(options: {
    * key-check mismatch.
    */
   readonly confirmKeyChange?: () => Promise<boolean>;
+  /**
+   * Asked after a `NotFound` failure whether the notes repo no longer
+   * exists; `true` stops the engine for good.
+   */
+  readonly confirmNotesRepoGone?: () => Promise<boolean>;
 }): SyncEngine {
   const { keyring, clock } = options;
   const isOnline = options.isOnline ?? (() => true);
@@ -806,6 +817,10 @@ export function createSyncEngine(options: {
     const cached = noteContentCache.get(blobSha);
     if (cached !== undefined) return cached;
     return decryptNote(keyring, await adapter.readBlob(blobSha));
+  }
+
+  async function readHeldNoteBlob(blobSha: string): Promise<string | null> {
+    return noteContentCache.get(blobSha) ?? readCachedNoteText(blobSha);
   }
 
   async function readCachedNoteText(blobSha: string): Promise<string | null> {
@@ -1154,11 +1169,11 @@ export function createSyncEngine(options: {
       noteContentCache.set(blobSha, content);
       applyOpenNoteResult(epoch, { kind: "loaded", path, blobSha, content });
     } catch (error) {
-      const keyChanged = await stoppedForKeyChange(error);
+      const stoppedWith = await stoppedForGood(error);
       applyOpenNoteResult(epoch, {
         kind: "failed",
         path,
-        error: keyChanged ? KEY_CHANGED : toSyncError(error),
+        error: stoppedWith ?? toSyncError(error),
       });
     }
   }
@@ -1716,7 +1731,7 @@ export function createSyncEngine(options: {
       }
     } catch (error) {
       if (error instanceof KeyChangedError) {
-        stopForKeyChange();
+        stopForGood(KEY_CHANGED);
         return;
       }
       if (isStorageError(error)) {
@@ -1727,7 +1742,7 @@ export function createSyncEngine(options: {
         ) {
           return;
         }
-        if (await stoppedForKeyChange(error)) return;
+        if ((await stoppedForGood(error)) !== null) return;
         failAttempt(mapStorageError(error));
         return;
       }
@@ -1829,40 +1844,43 @@ export function createSyncEngine(options: {
   }
 
   /**
-   * Stops the engine when an `Unauthorized` failure turns out to be a
-   * passphrase change; resolves whether it did.
+   * Stops the engine for good when an `Unauthorized` failure turns out to be
+   * a passphrase change, or a `NotFound` failure a notes repo that no longer
+   * exists; resolves the error it stopped with, or null.
    */
-  async function stoppedForKeyChange(error: unknown): Promise<boolean> {
-    if (
-      options.confirmKeyChange === undefined ||
-      !isStorageError(error, "Unauthorized")
-    ) {
-      return false;
-    }
-    let changed: boolean;
+  async function stoppedForGood(error: unknown): Promise<SyncError | null> {
+    const check = isStorageError(error, "Unauthorized")
+      ? { confirm: options.confirmKeyChange, stopWith: KEY_CHANGED }
+      : isStorageError(error, "NotFound")
+        ? { confirm: options.confirmNotesRepoGone, stopWith: NOTES_REPO_GONE }
+        : null;
+    if (check?.confirm === undefined) return null;
+    let confirmed: boolean;
     try {
-      changed = await options.confirmKeyChange();
+      confirmed = await check.confirm();
     } catch {
-      changed = false;
+      confirmed = false;
     }
-    if (changed) stopForKeyChange();
-    return changed;
+    if (!confirmed) return null;
+    stopForGood(check.stopWith);
+    return check.stopWith;
   }
 
-  function stopForKeyChange(): void {
+  function stopForGood(error: SyncError): void {
     stopped = true;
-    noteContentCache.clear();
+    // After the notes repo is gone, these notes may be all this device holds.
+    if (error.kind !== "notesRepoGone") noteContentCache.clear();
     autosave.cancel();
     cancelRetry();
     returnUncommitted();
     update((current) => ({
       ...current,
-      stopped: KEY_CHANGED,
+      stopped: error,
       save: {
         kind: "waiting",
         reason: "failed",
         retryAt: null,
-        error: KEY_CHANGED,
+        error,
       },
     }));
   }
@@ -2350,14 +2368,12 @@ export function createSyncEngine(options: {
         },
       }));
     } catch (error) {
-      if (error instanceof KeyChangedError) stopForKeyChange();
+      if (error instanceof KeyChangedError) stopForGood(KEY_CHANGED);
       const mapped =
-        error instanceof KeyChangedError ||
-        (await stoppedForKeyChange(error))
+        error instanceof KeyChangedError
           ? KEY_CHANGED
-          : isStorageError(error)
-            ? mapStorageError(error)
-            : null;
+          : ((await stoppedForGood(error)) ??
+            (isStorageError(error) ? mapStorageError(error) : null));
       if (mapped !== null) {
         update((current) => ({
           ...current,
@@ -2411,6 +2427,7 @@ export function createSyncEngine(options: {
       }
     }
     collect(tree.root);
+    const notesRepoGone = state.stopped?.kind === "notesRepoGone";
 
     return {
       tree,
@@ -2420,7 +2437,9 @@ export function createSyncEngine(options: {
           case "local":
             return resolution.content;
           case "blob":
-            return readNoteBlob(resolution.blobSha);
+            return notesRepoGone
+              ? readHeldNoteBlob(resolution.blobSha)
+              : readNoteBlob(resolution.blobSha);
           default:
             throw new Error("No note at the requested path");
         }

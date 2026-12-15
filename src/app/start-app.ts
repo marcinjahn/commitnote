@@ -76,6 +76,8 @@ export interface StartAppDeps<S = undefined> {
    * the passphrase was changed elsewhere; undefined where it cannot mean that.
    */
   confirmKeyChangeFor?(session: Session): (() => Promise<boolean>) | undefined;
+  /** Told when the engine stops because the notes repo no longer exists, and when that ends. */
+  onNotesRepoGone?(gone: boolean): void;
   onRefreshState(state: {
     readonly lastError: SyncError | null;
     readonly treeLoaded: boolean;
@@ -171,6 +173,7 @@ async function launch<S>(
     cachedAdapter,
   );
   const confirmKeyChange = deps.confirmKeyChangeFor?.(session);
+  const confirmNotesRepoGone = notesRepoGoneConfirmation(adapter);
   const engine = createSyncEngine({
     adapter: cachedAdapter,
     keyring: session.keyring,
@@ -180,6 +183,7 @@ async function launch<S>(
     deviceName: deps.deviceName,
     ...(blobCache === null ? {} : { blobCache }),
     ...(confirmKeyChange === undefined ? {} : { confirmKeyChange }),
+    ...(confirmNotesRepoGone === undefined ? {} : { confirmNotesRepoGone }),
   });
   const cachedTreeStore =
     blobCache === null
@@ -231,6 +235,12 @@ async function launch<S>(
     stored: () => engine.getState().rawSettings,
     save: (edits) => engine.changeSettings(edits),
   });
+  let notesRepoGone = false;
+  const setNotesRepoGone = (gone: boolean) => {
+    if (gone === notesRepoGone) return;
+    notesRepoGone = gone;
+    deps.onNotesRepoGone?.(gone);
+  };
   const unsubscribeEngine = engine.subscribe((state) => {
     deps.onRefreshState({
       lastError: state.refresh.lastError,
@@ -241,6 +251,7 @@ async function launch<S>(
         ? { unsavedCount: state.syncStates.unsavedCount }
         : null,
     );
+    setNotesRepoGone(state.stopped?.kind === "notesRepoGone");
   });
 
   let autoRefresh: AutoRefresh | null = null;
@@ -374,6 +385,7 @@ async function launch<S>(
     uninstallBlobCachePurge?.();
     unsubscribeEngine();
     deps.onKeyChanged(null);
+    setNotesRepoGone(false);
     deps.onRefreshState({ lastError: null, treeLoaded: false });
     settingsSaver.dispose();
     contentIndexer.dispose();
@@ -398,6 +410,15 @@ async function launch<S>(
     startupRefresh,
     teardown,
   };
+}
+
+/** Where the app deletes data, a `NotFound` may mean the notes repo was deleted. */
+function notesRepoGoneConfirmation(
+  adapter: StorageAdapter,
+): (() => Promise<boolean>) | undefined {
+  const { dataDeletion } = adapter.capabilities;
+  if (dataDeletion.by !== "app") return undefined;
+  return async () => !(await dataDeletion.notesRepoExists());
 }
 
 export function stopApp<S>(

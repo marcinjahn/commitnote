@@ -1,5 +1,6 @@
 import type { LoginError, LoginStep } from "../../login/login";
 import type { StorageProvider } from "../../forge/storage-provider";
+import { notesRepoGoneLoginMessage } from "../data-deletion/data-deletion-messages";
 import { describeMinutes } from "../plural";
 import type { ProviderWording } from "../provider-wording";
 
@@ -47,6 +48,8 @@ export function describeLoginError(
       return "The repository changed since it was checked. Check it again.";
     case "unknownNotesRepo":
       return "No notes repo has this ID. Check the ID and try again.";
+    case "notesRepoGone":
+      return notesRepoGoneLoginMessage(provider);
   }
 }
 

@@ -5,6 +5,7 @@ import type { ProviderWording } from "../provider-wording";
 
 export const KEY_CHANGED_MESSAGE =
   "The passphrase was changed on another device. Log in again.";
+export const NOTES_REPO_GONE_MESSAGE = "This notes repo no longer exists.";
 export const STORAGE_FULL_MESSAGE =
   "Your notes repo is full. Your edits are kept on this device. Deleting the old history when you change your passphrase, or removing images, frees space.";
 export const TOO_LARGE_MESSAGE =
@@ -108,6 +109,8 @@ export function describeSyncError(
       return "This note could not be decrypted.";
     case "keyChanged":
       return KEY_CHANGED_MESSAGE;
+    case "notesRepoGone":
+      return NOTES_REPO_GONE_MESSAGE;
   }
 }
 

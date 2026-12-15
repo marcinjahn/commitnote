@@ -9,6 +9,7 @@ import type { SyncError } from "../../sync/sync-engine";
 import type { ToastMessage } from "../notices/notice-messages";
 import {
   KEY_CHANGED_MESSAGE,
+  NOTES_REPO_GONE_MESSAGE,
   SERVICE_LIMIT_REACHED_MESSAGE,
   STORAGE_FULL_MESSAGE,
   TOO_LARGE_MESSAGE,
@@ -193,6 +194,8 @@ function describeStorageError(
       return "A note could not be decrypted.";
     case "keyChanged":
       return KEY_CHANGED_MESSAGE;
+    case "notesRepoGone":
+      return NOTES_REPO_GONE_MESSAGE;
   }
 }
 

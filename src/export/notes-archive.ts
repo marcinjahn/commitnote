@@ -123,22 +123,33 @@ async function exportNote(
   return { text: rewritten, images };
 }
 
+export interface NotesArchive {
+  readonly bytes: Uint8Array<ArrayBuffer>;
+  /** Notes `readNote` did not have, so the archive is not complete. */
+  readonly leftOutNotes: number;
+}
+
+/** `readNote` resolves null for a note that is not available; it is left out. */
 export async function buildNotesArchive(
   root: WorkingFolder,
-  readNote: (path: NotePath) => Promise<string>,
+  readNote: (path: NotePath) => Promise<string | null>,
   mtime: Date,
   readImage?: ReadImagePayload,
-): Promise<Uint8Array<ArrayBuffer>> {
+): Promise<NotesArchive> {
   const entries = planArchive(root);
   const files: Zippable = {};
   const notes = entries.filter((entry) => entry.kind === "note");
-  const exported = new Array<ExportedNote>(notes.length);
+  const exported = new Array<ExportedNote | null>(notes.length);
 
   let next = 0;
   async function worker(): Promise<void> {
     while (next < notes.length) {
       const index = next++;
       const text = await readNote(notes[index].path);
+      if (text === null) {
+        exported[index] = null;
+        continue;
+      }
       exported[index] = await exportNote(
         notes[index].zipPath,
         text,
@@ -151,16 +162,21 @@ export async function buildNotesArchive(
   );
 
   let noteIndex = 0;
+  let leftOutNotes = 0;
   for (const entry of entries) {
     if (entry.kind === "folder") {
       files[entry.zipPath] = new Uint8Array(0);
       continue;
     }
-    const { text, images } = exported[noteIndex++];
-    files[entry.zipPath] = strToU8(text);
-    for (const [path, bytes] of images) {
+    const note = exported[noteIndex++];
+    if (note === null) {
+      leftOutNotes++;
+      continue;
+    }
+    files[entry.zipPath] = strToU8(note.text);
+    for (const [path, bytes] of note.images) {
       files[path] = [bytes, { level: 0 }];
     }
   }
-  return zipSync(files, { mtime });
+  return { bytes: zipSync(files, { mtime }), leftOutNotes };
 }

@@ -1,13 +1,17 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { TAGS_PATH } from "../format/v1";
+import { REPO_CONFIG_PATH, TAGS_PATH } from "../format/v1";
 import {
   colorTagOf,
   encryptTagIndex,
   parseTagIndex,
   tagKey,
 } from "../tags/tag-index";
-import { sampleNotesRepoKeyring } from "../testing/sample-notes-repo/sample-notes-repo-keyring";
-import { type Keyring } from "../crypto/keyring";
+import {
+  sampleNotesRepoConfig,
+  sampleNotesRepoKeyring,
+} from "../testing/sample-notes-repo/sample-notes-repo-keyring";
+import { createRepoConfig, type Keyring } from "../crypto/keyring";
+import { sharedMemoizedArgon2id } from "../crypto/testing/shared-argon2id";
 import { encryptPath } from "../crypto/name-cipher";
 import { encryptNote } from "../crypto/note-cipher";
 import type { FakeForgeAdapter } from "../forge/fake/fake-forge-adapter";
@@ -22,6 +26,7 @@ import { findNode, listNotes } from "../tree/note-tree";
 import { createTestClock } from "./testing/test-clock";
 import { findWorkingNode, type WorkingFolder } from "./working-tree";
 import {
+  type CachedBlobReader,
   createSyncEngine,
   type OpenNoteState,
   type SyncEngine,
@@ -549,5 +554,105 @@ describe("snapshotNotes", () => {
       sampleMarkdown("Welcome"),
     );
     engine.dispose();
+  });
+
+  describe("after the engine stopped for good", () => {
+    const OTHER = ["Zażółć gęślą jaźń"];
+
+    async function stoppable(blobCache?: CachedBlobReader) {
+      const fake = await createSampleNotesRepoAdapter();
+      const { adapter, counts } = wrapWithCounts(fake);
+      const engine = createSyncEngine({
+        adapter,
+        keyring,
+        clock: createTestClock(1_000_000),
+        confirmNotesRepoGone: async () => true,
+        ...(blobCache === undefined ? {} : { blobCache }),
+      });
+      await engine.refresh();
+      return { fake, counts, engine };
+    }
+
+    async function goneElsewhere(
+      fake: FakeForgeAdapter,
+      engine: SyncEngine,
+    ): Promise<void> {
+      fake.deleteNotesRepoFromAnotherDevice();
+      await engine.refresh();
+      expect(engine.getState().stopped).toEqual({ kind: "notesRepoGone" });
+    }
+
+    function blobShaAt(engine: SyncEngine, path: string[]): string {
+      const node = findNode(engine.getState().synced!.tree, path);
+      if (node?.kind !== "note") throw new Error("expected a note");
+      return node.blobSha;
+    }
+
+    it("reads only what this device holds once the notes repo is gone", async () => {
+      const { fake, counts, engine } = await stoppable();
+      await engine.openNote(["Welcome"]);
+      engine.editNote(["Journal", "2026", "January"], "edited here");
+      await goneElsewhere(fake, engine);
+      counts.readBlob = 0;
+
+      const snapshot = engine.snapshotNotes();
+
+      expect(await snapshot?.readNote(["Welcome"])).toBe(
+        sampleMarkdown("Welcome"),
+      );
+      expect(await snapshot?.readNote(["Journal", "2026", "January"])).toBe(
+        "edited here",
+      );
+      expect(await snapshot?.readNote(OTHER)).toBeNull();
+      expect(counts.readBlob).toBe(0);
+      engine.dispose();
+    });
+
+    it("reads a note that is not in memory from the blob cache once the notes repo is gone", async () => {
+      const held = new Map<string, string>();
+      const { fake, counts, engine } = await stoppable({
+        read: async (sha) => held.get(sha) ?? null,
+      });
+      const sha = blobShaAt(engine, OTHER);
+      held.set(sha, await fake.readBlob(sha));
+      await goneElsewhere(fake, engine);
+      counts.readBlob = 0;
+
+      const snapshot = engine.snapshotNotes();
+
+      expect(await snapshot?.readNote(OTHER)).toBe(
+        sampleMarkdown("Zażółć gęślą jaźń"),
+      );
+      expect(await snapshot?.readNote(["Welcome"])).toBeNull();
+      expect(counts.readBlob).toBe(0);
+      engine.dispose();
+    });
+
+    it("still reads the notes repo, and fails on a failed read, after a key change", async () => {
+      const { fake, counts, engine } = await stoppable();
+      await engine.openNote(["Welcome"]);
+      const rekeyed = (
+        await createRepoConfig("another passphrase", {
+          argon2id: sharedMemoizedArgon2id,
+          kdf: sampleNotesRepoConfig().kdf,
+        })
+      ).configText;
+      await fake.pushFromAnotherDevice([
+        { kind: "upsert-text", path: REPO_CONFIG_PATH, text: rekeyed },
+      ]);
+      await engine.refresh();
+      expect(engine.getState().stopped).toEqual({ kind: "keyChanged" });
+      counts.readBlob = 0;
+
+      const snapshot = engine.snapshotNotes();
+
+      expect(await snapshot?.readNote(["Welcome"])).toBe(
+        sampleMarkdown("Welcome"),
+      );
+      expect(counts.readBlob).toBe(1);
+      fake.failNext("readBlob", new StorageError("Network"));
+      await expect(snapshot?.readNote(OTHER)).rejects.toThrow();
+      engine.dispose();
+    });
   });
 });

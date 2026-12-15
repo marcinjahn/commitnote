@@ -34,6 +34,7 @@ const LOGIN_KINDS: ReadonlySet<string> = new Set<LoginError["kind"]>([
   "initializationRaced",
   "repositoryChanged",
   "unknownNotesRepo",
+  "notesRepoGone",
 ]);
 
 const SYNC_KINDS: ReadonlySet<string> = new Set<SyncError["kind"]>([
@@ -45,6 +46,7 @@ const SYNC_KINDS: ReadonlySet<string> = new Set<SyncError["kind"]>([
   "treeTruncated",
   "undecryptable",
   "keyChanged",
+  "notesRepoGone",
   "rateLimited",
   "storageFull",
   "tooLarge",

@@ -57,3 +57,4 @@ export const NOTES_REPO_ID_LABEL = "Notes repo ID";
 export const COPY_NOTES_REPO_ID_LABEL = "Copy notes repo ID";
 export const NOTES_REPO_ID_COPIED_MESSAGE = "Notes repo ID copied.";
 export const SETTINGS_EXPORT_FAILED_MESSAGE = "Export failed. Try again later.";
+export const DELETE_ALL_DATA_LABEL = "Delete all data";
