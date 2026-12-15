@@ -29,6 +29,8 @@ extension CoreError {
         public static let rateLimited = "rateLimited"
         public static let serviceLimitReached = "serviceLimitReached"
         public static let storageFull = "storageFull"
+        public static let tooLarge = "tooLarge"
+        public static let unknownNotesRepo = "unknownNotesRepo"
         public static let network = "network"
         public static let server = "server"
         public static let readOnly = "readOnly"

@@ -1,5 +1,5 @@
 public enum NativeCoreAPIVersion {
-    public static let current = 14
+    public static let current = 15
 }
 
 public protocol NativeCoreCommand: Encodable, Sendable {
@@ -78,6 +78,33 @@ public struct LoginInitialize: NativeCoreCommand {
     public typealias Result = LoggedIn
     public var passphrase: String
     public init(passphrase: String) { self.passphrase = passphrase }
+}
+
+public struct LoginCreateNotesRepo: NativeCoreCommand {
+    public static let name = "login.createNotesRepo"
+    public struct Result: Codable, Equatable, Sendable {
+        public var kind: String
+        public var notesRepoId: String
+    }
+    public var provider: ProviderId
+    public var passphrase: String
+    public init(provider: ProviderId, passphrase: String) {
+        self.provider = provider
+        self.passphrase = passphrase
+    }
+}
+
+public struct LoginOpenNotesRepo: NativeCoreCommand {
+    public static let name = "login.openNotesRepo"
+    public typealias Result = LoggedIn
+    public var provider: ProviderId
+    public var notesRepoId: String
+    public var passphrase: String
+    public init(provider: ProviderId, notesRepoId: String, passphrase: String) {
+        self.provider = provider
+        self.notesRepoId = notesRepoId
+        self.passphrase = passphrase
+    }
 }
 
 public struct PassphraseStrengthCheck: NativeCoreCommand {
@@ -798,6 +825,8 @@ public enum NativeCoreCommands {
         LoginInspectRepository.name,
         LoginUnlock.name,
         LoginInitialize.name,
+        LoginCreateNotesRepo.name,
+        LoginOpenNotesRepo.name,
         PassphraseStrengthCheck.name,
         SessionResume.name,
         SessionLogout.name,

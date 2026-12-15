@@ -36,6 +36,16 @@ final class MessageTests: XCTestCase {
             CoreError.self,
             from: Data(#"{"kind":"storageFull","message":"m","transient":false}"#.utf8))
         XCTAssertEqual(storageFull.kind, CoreError.Kind.storageFull)
+        let tooLarge = try JSONDecoder().decode(
+            CoreError.self,
+            from: Data(#"{"kind":"tooLarge","message":"m","transient":false}"#.utf8))
+        XCTAssertEqual(tooLarge.kind, CoreError.Kind.tooLarge)
+        XCTAssertFalse(tooLarge.transient)
+        let unknownNotesRepo = try JSONDecoder().decode(
+            CoreError.self,
+            from: Data(#"{"kind":"unknownNotesRepo","message":"m","transient":false}"#.utf8))
+        XCTAssertEqual(unknownNotesRepo.kind, CoreError.Kind.unknownNotesRepo)
+        XCTAssertFalse(unknownNotesRepo.transient)
         let unknown = try JSONDecoder().decode(
             CoreError.self, from: Data(#"{"kind":"brandNew","message":"m","transient":false}"#.utf8))
         XCTAssertEqual(unknown.kind, "brandNew")

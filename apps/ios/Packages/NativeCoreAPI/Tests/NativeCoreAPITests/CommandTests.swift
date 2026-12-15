@@ -57,6 +57,17 @@ final class CommandTests: XCTestCase {
         XCTAssertEqual(
             try params(LoginInitialize(passphrase: "p")), try json(#"{"passphrase":"p"}"#))
         XCTAssertEqual(
+            try params(LoginCreateNotesRepo(provider: .native, passphrase: "p")),
+            try json(#"{"provider":"native","passphrase":"p"}"#))
+        XCTAssertEqual(
+            try params(
+                LoginOpenNotesRepo(
+                    provider: .native, notesRepoId: "abcd-efgh-jkmn-pqrs-tvwx-yz01-2345",
+                    passphrase: "p")),
+            try json(
+                #"{"provider":"native","notesRepoId":"abcd-efgh-jkmn-pqrs-tvwx-yz01-2345","passphrase":"p"}"#
+            ))
+        XCTAssertEqual(
             try params(PassphraseStrengthCheck(passphrase: "p", repositoryLabel: "a/b")),
             try json(#"{"passphrase":"p","repositoryLabel":"a/b"}"#))
         XCTAssertEqual(
@@ -118,9 +129,16 @@ final class CommandTests: XCTestCase {
             "capabilities":{"atomicCommits":"afterSetup","historyRemoval":false,"blobPreUpload":false,
             "observedRateLimit":true,"sharing":{"maxImages":9,"needsExtraTokenPermissions":true},
             "repositoryLink":true},
+            "loginMethod":{"kind":"notes-repo-id"}},
+            {"id":"native","name":"Native storage",
+            "capabilities":{"atomicCommits":"native","historyRemoval":true,"blobPreUpload":true,
+            "observedRateLimit":false,"sharing":{"maxImages":20,"needsExtraTokenPermissions":false},
+            "repositoryLink":false},
             "loginMethod":{"kind":"notes-repo-id"}}]}
             """#)
-        XCTAssertEqual(providers.providers.count, 2)
+        XCTAssertEqual(providers.providers.count, 3)
+        XCTAssertEqual(providers.providers[2].id, .native)
+        XCTAssertNil(providers.providers[2].accessTokenLogin)
         let github = providers.providers[0]
         XCTAssertEqual(github.id, .github)
         XCTAssertEqual(github.capabilities.atomicCommits, .native)
@@ -204,6 +222,13 @@ final class CommandTests: XCTestCase {
     func testLoginAndStrengthResults() throws {
         XCTAssertEqual(try result(LoginUnlock.self, #"{"kind":"loggedIn"}"#).kind, "loggedIn")
         XCTAssertEqual(try result(LoginInitialize.self, #"{"kind":"loggedIn"}"#).kind, "loggedIn")
+        XCTAssertEqual(try result(LoginOpenNotesRepo.self, #"{"kind":"loggedIn"}"#).kind, "loggedIn")
+        XCTAssertEqual(
+            try result(
+                LoginCreateNotesRepo.self,
+                #"{"kind":"loggedIn","notesRepoId":"abcd-efgh-jkmn-pqrs-tvwx-yz01-2345"}"#),
+            LoginCreateNotesRepo.Result(
+                kind: "loggedIn", notesRepoId: "abcd-efgh-jkmn-pqrs-tvwx-yz01-2345"))
         let strength = try result(
             PassphraseStrengthCheck.self,
             #"{"score":3,"label":"Good","filledSegments":3,"weak":false,"warning":""}"#)
@@ -402,7 +427,7 @@ final class CommandTests: XCTestCase {
     }
 
     func testVersion3CommandParams() throws {
-        XCTAssertEqual(NativeCoreAPIVersion.current, 14)
+        XCTAssertEqual(NativeCoreAPIVersion.current, 15)
         XCTAssertEqual(
             try params(NodeRename(path: ["a"], name: "b")), try json(#"{"path":["a"],"name":"b"}"#))
         XCTAssertEqual(

@@ -6,6 +6,7 @@ public enum LaunchAction: String, Codable, Sendable, CaseIterable {
 public enum ProviderId: String, Codable, Equatable, Sendable {
     case github
     case gitlab
+    case native
 }
 
 public indirect enum TreeNode: Codable, Equatable, Sendable {
