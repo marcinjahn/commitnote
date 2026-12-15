@@ -1,7 +1,6 @@
 <script lang="ts">
   import { flushSync, onMount, tick, untrack } from "svelte";
 import { flushBeforeLogOut } from "./app/log-out";
-  import { removeLastView } from "./app/last-view";
   import type { AutoRefresh } from "./app/auto-refresh";
   import { installLifecycleTriggers } from "./app/lifecycle-triggers";
   import { createBrowserPlatformPorts } from "./app/platform-ports";
@@ -25,7 +24,6 @@ import { flushBeforeLogOut } from "./app/log-out";
   import { resumeRemembered as resumeRememberedSession } from "./app/resume-remembered";
   import { deleteBlobCacheDatabase } from "./blob-cache/blob-store";
   import { repoKeyOf } from "./blob-cache/blob-cache";
-  import { removeCachedTree } from "./blob-cache/cached-tree";
   import {
     createEarlyDraftStore,
     deleteEarlyDraftDatabase,
@@ -59,6 +57,7 @@ import { flushBeforeLogOut } from "./app/log-out";
     providerFor,
     storageProviders,
   } from "./forge/registry";
+  import { removeLocalData, type LocalDataStores } from "./session/local-data";
   import { createSessionStore } from "./session/session-store";
   import type { Session } from "./session/session";
   import { systemClock } from "./sync/clock";
@@ -554,12 +553,10 @@ import { flushBeforeLogOut } from "./app/log-out";
     const { running, session } = phase;
     await stopRunningApp(running, { clearBlobCache: true });
     earlyDraftBacking = null;
-    if (clearStore) {
-      await store.clear();
-      await discardEarlyDraftData();
-    }
-    removeLastView(repoKeyOf(session.coordinates));
-    removeCachedTree(repoKeyOf(session.coordinates));
+    await removeLocalData(
+      clearStore ? localData : localDataKeepingSession,
+      repoKeyOf(session.coordinates),
+    );
     logout = null;
     platformPorts.navigation.clearNoteFragment();
     showLogin(null);
@@ -765,6 +762,18 @@ import { flushBeforeLogOut } from "./app/log-out";
       earlyDraftStore = createEarlyDraftStore();
     });
   }
+
+  const localData: LocalDataStores = {
+    rememberedSession: store,
+    blobCache: { deleteAll: () => deleteBlobCacheDatabase() },
+    drafts: { discard: discardEarlyDraftData },
+  };
+  // A resume that failed only transiently keeps the remembered session and drafts.
+  const localDataKeepingSession: LocalDataStores = {
+    ...localData,
+    rememberedSession: { clear: async () => {} },
+    drafts: { discard: () => {} },
+  };
 
   $effect(() => {
     const backing = earlyDraftBacking;
@@ -1008,13 +1017,10 @@ import { flushBeforeLogOut } from "./app/log-out";
   }
 
   async function clearRememberedData(session: Session | null): Promise<void> {
-    if (session !== null) {
-      await store.clear();
-      removeLastView(repoKeyOf(session.coordinates));
-      removeCachedTree(repoKeyOf(session.coordinates));
-    }
-    await deleteBlobCacheDatabase();
-    await discardEarlyDraftData();
+    await removeLocalData(
+      localData,
+      session === null ? null : repoKeyOf(session.coordinates),
+    );
   }
 
   let focusRetryOnFailure = false;

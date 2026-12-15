@@ -1,11 +1,13 @@
-import { removeLastView } from "../../app/last-view";
 import { flushBeforeLogOut } from "../../app/log-out";
 import { resumeRemembered } from "../../app/resume-remembered";
 import { repoKeyOf } from "../../blob-cache/blob-cache";
-import { removeCachedTree } from "../../blob-cache/cached-tree";
 import type { StorageAdapter } from "../../forge/storage-adapter";
 import type { ProviderId } from "../../forge/provider-id";
 import { repositoryLabel } from "../../login/login";
+import {
+  removeLocalData,
+  type LocalDataStores,
+} from "../../session/local-data";
 import type { Session } from "../../session/session";
 import { describeLoginStep } from "../../ui/login/login-messages";
 import { UNKNOWN_PROVIDER_WORDING } from "../../ui/provider-wording";
@@ -41,6 +43,12 @@ export function createSessionCommands(context: {
   readonly drafts: Pick<DraftCommands, "discard">;
 }): Record<string, CommandHandler> {
   const { host, app, emit, drafts } = context;
+  const localData: LocalDataStores = {
+    rememberedSession: app.store,
+    blobCache: app.blobStore,
+    drafts,
+    deviceStorage: host.deviceSettings,
+  };
 
   return {
     async "session.resume"(params): Promise<Result<"session.resume">> {
@@ -63,16 +71,11 @@ export function createSessionCommands(context: {
                 app.startFromCache({ session, adapter }),
             }
           : {}),
-        async clearAfterFailure(session) {
-          if (session !== null) {
-            await app.store.clear();
-            removeCachedTree(
-              repoKeyOf(session.coordinates),
-              host.deviceSettings,
-            );
-          }
-          await app.blobStore.deleteAll();
-        },
+        clearAfterFailure: (session) =>
+          removeLocalData(
+            localData,
+            session === null ? null : repoKeyOf(session.coordinates),
+          ),
       });
       switch (result.kind) {
         case "none":
@@ -105,9 +108,7 @@ export function createSessionCommands(context: {
     async "session.logout"(params): Promise<Result<"session.logout">> {
       const anyway = booleanParam(params, "anyway");
       const running = app.current();
-      if (running === null) {
-        await app.blobStore.deleteAll();
-      } else {
+      if (running !== null) {
         if (!anyway) {
           const count = await unsavedCountAfterFlush(running);
           if (count > 0) {
@@ -120,18 +121,12 @@ export function createSessionCommands(context: {
             };
           }
         }
-        drafts.discard();
         await app.stop({ clearBlobCache: true });
-        removeLastView(
-          repoKeyOf(running.session.coordinates),
-          host.deviceSettings,
-        );
-        removeCachedTree(
-          repoKeyOf(running.session.coordinates),
-          host.deviceSettings,
-        );
       }
-      await app.store.clear();
+      await removeLocalData(
+        localData,
+        running === null ? null : repoKeyOf(running.session.coordinates),
+      );
       emit("sessionEnded", { reason: "loggedOut" });
       return { outcome: { kind: "loggedOut" } };
     },
