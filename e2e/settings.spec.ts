@@ -433,7 +433,7 @@ test("arrow keys move the note placement selection", async ({ page }) => {
 
   const segmentBackground = (name: string) =>
     group
-      .locator("label.segment")
+      .locator("label.segmented-control-option")
       .filter({ has: page.getByRole("radio", { name }) })
       .evaluate((el) => getComputedStyle(el).backgroundColor);
   const ink = await page.evaluate(() => {

@@ -16,9 +16,9 @@
     $props();
 </script>
 
-<div class="segmented" role="radiogroup" aria-label={label}>
+<div class="segmented-control" role="radiogroup" aria-label={label}>
   {#each options as option (option.id)}
-    <label class="segment">
+    <label class="segmented-control-option">
       <input
         type="radio"
         {name}
@@ -37,12 +37,12 @@
 </div>
 
 <style>
-  .segment {
+  .segmented-control-option {
     padding-inline: var(--space-3);
   }
 
   @media (min-width: 768px) {
-    .segment {
+    .segmented-control-option {
       min-height: var(--control-height-compact);
     }
   }

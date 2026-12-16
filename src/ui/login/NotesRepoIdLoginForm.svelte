@@ -225,12 +225,12 @@
   <fieldset class="provider-picker" disabled={busy}>
     <legend>Notes repo</legend>
     <div
-      class="segmented"
-      style:--segment-count={MODE_OPTIONS.length}
-      style:--segment-min-width="9rem"
+      class="segmented-control"
+      style:--segmented-control-count={MODE_OPTIONS.length}
+      style:--segmented-control-option-min-width="9rem"
     >
       {#each MODE_OPTIONS as option (option.id)}
-        <label class="segment">
+        <label class="segmented-control-option">
           <input
             type="radio"
             name="login-notes-repo-mode"

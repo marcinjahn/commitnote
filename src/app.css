@@ -438,24 +438,28 @@ button,
 }
 
 /*
- * Segments share one row at equal widths. A group that sets --segment-count stacks all of them
- * full-width once it is narrower than that many --segment-min-width, so it never wraps only some.
- * Each segment pulls itself one hairline up and left over its neighbour, which keeps the shared
- * borders single in both layouts; the group's padding gives that hairline back.
+ * Options share one row at equal widths. A group that sets --segmented-control-count stacks all
+ * of them full-width once it is narrower than that many --segmented-control-option-min-width, so
+ * it never wraps only some. Each option pulls itself one hairline up and left over its neighbour,
+ * which keeps the shared borders single in both layouts; the group's padding gives that hairline
+ * back.
  */
-.segmented {
+.segmented-control {
   display: flex;
   flex-wrap: wrap;
   min-width: 0;
   padding: var(--hairline) 0 0 var(--hairline);
 }
 
-.segment {
+.segmented-control-option {
   position: relative;
   display: flex;
   flex: 1 1
     calc(
-      (var(--segment-count, 0) * var(--segment-min-width, 6.75rem) - 100%) * 999
+      (
+          var(--segmented-control-count, 0) *
+            var(--segmented-control-option-min-width, 6.75rem) - 100%
+        ) * 999
     );
   flex-direction: column;
   align-items: center;
@@ -477,7 +481,7 @@ button,
     color var(--motion-duration) var(--motion-easing);
 }
 
-.segment > input[type="radio"] {
+.segmented-control-option > input[type="radio"] {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -488,30 +492,30 @@ button,
 }
 
 @media (hover: hover) {
-  .segment:hover:not(:has(input:checked, input:disabled)) {
+  .segmented-control-option:hover:not(:has(input:checked, input:disabled)) {
     background: var(--color-hover);
   }
 }
 
-.segment:has(input:checked) {
+.segmented-control-option:has(input:checked) {
   z-index: 1;
   background: var(--color-ink);
   color: var(--color-on-ink);
 }
 
-.segment:has(input:focus-visible) {
+.segmented-control-option:has(input:focus-visible) {
   z-index: 2;
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
-fieldset:disabled .segment {
+fieldset:disabled .segmented-control-option {
   cursor: default;
   opacity: 0.6;
 }
 
 @media (forced-colors: active) {
-  .segment:has(input:checked) {
+  .segmented-control-option:has(input:checked) {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }

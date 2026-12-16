@@ -127,6 +127,32 @@ test("a weak passphrase shows a strength warning but does not block setup", asyn
   await expect(page.getByRole("textbox", { name: "Note name" })).toBeFocused();
 });
 
+test("the passphrase strength meter is four thin bars that ignore the pointer", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await chooseRepository(page, { repo: EMPTY_REPO });
+  await page.getByLabel("Create passphrase").fill("violet anchor pepper tundra kayak");
+
+  const bars = page.locator(".strength .bar > *");
+  await expect(bars).toHaveCount(4);
+  const colors = () =>
+    bars.evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
+  const idle = await colors();
+
+  await bars.nth(1).hover();
+  // Reduced motion still runs declared transitions for one frame.
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+
+  expect(await colors()).toEqual(idle);
+  for (const bar of await bars.all()) {
+    expect((await bar.boundingBox())!.height).toBeLessThanOrEqual(8);
+    expect(await bar.evaluate((el) => getComputedStyle(el).cursor)).toBe("auto");
+  }
+});
+
 test("the log-in form has no strength meter", async ({ page }) => {
   await page.goto("./");
   await chooseRepository(page, { repo: SAMPLE.repo });
