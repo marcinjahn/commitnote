@@ -70,6 +70,12 @@ export default defineConfig(({ mode, command }) => {
     build: {
       outDir: resolve(repoRoot, mode === "fake-forge" ? "dist-fake" : "dist"),
       emptyOutDir: true,
+      rolldownOptions: {
+        input: {
+          index: resolve(landingRoot, "index.html"),
+          privacy: resolve(landingRoot, "privacy.html"),
+        },
+      },
       assetsInlineLimit: (filePath: string) =>
         /\.(woff2|svg)$/.test(filePath) ? false : undefined,
     },

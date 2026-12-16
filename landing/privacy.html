@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="theme-color"
+      media="(prefers-color-scheme: light)"
+      content="#fafafa"
+    />
+    <meta
+      name="theme-color"
+      media="(prefers-color-scheme: dark)"
+      content="#0b0b0b"
+    />
+    <!--landing-boot-->
+    <title>Privacy · commitnote</title>
+    <meta
+      name="description"
+      content="What data is involved when you use commitnote, and who handles it."
+    />
+    <link rel="canonical" href="https://commitnote.eu/privacy.html" />
+    <link rel="icon" type="image/svg+xml" href="../src/assets/favicon.svg" />
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="container">
+        <a class="home-link" href="./" aria-label="commitnote"
+          ><span class="wordmark" aria-hidden="true"
+            >commit<span class="wordmark-regular"
+              >n<span class="wordmark-tail wordmark-tail-1">o</span
+              ><span class="wordmark-tail wordmark-tail-2">t</span
+              ><span class="wordmark-tail wordmark-tail-3">e</span></span
+            ></span
+          ></a
+        >
+        <nav class="site-nav" aria-label="Primary">
+          <a class="nav-link" href="https://github.com/marcinjahn/commitnote"
+            ><svg
+              class="github-mark"
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"
+              /></svg
+            ><span class="nav-label">GitHub</span></a
+          >
+          <a class="button button-primary" href="app/">Open app</a>
+        </nav>
+      </div>
+    </header>
+    <main id="main" tabindex="-1">
+      <div class="container">
+        <article class="prose">
+          <h1>Privacy</h1>
+          <p>Last updated: 16 December 2026</p>
+          <p>
+            commitnote is an encrypted markdown notes app. Your notes are
+            encrypted on your device before they are saved anywhere, and only
+            your passphrase can open them. This page explains what data is
+            involved when you use the website and the apps, and who handles it.
+          </p>
+
+          <h2>Who runs commitnote</h2>
+          <p>commitnote is run by cirro.services, a company based in Poland.</p>
+
+          <h2>The website</h2>
+          <p>
+            The website and the web app at commitnote.eu are hosted on GitHub
+            Pages. According to
+            <a
+              href="https://docs.github.com/en/pages/getting-started-with-github-pages/about-github-pages"
+              >GitHub's documentation</a
+            >, GitHub logs the IP address of every visitor to a GitHub Pages
+            site for security purposes. The fonts and images are served from
+            commitnote.eu itself; the website loads nothing from other sites.
+          </p>
+          <p>
+            <strong>Statistics.</strong> We count visits with
+            <a href="https://www.goatcounter.com/help/privacy">GoatCounter</a>,
+            reached through <code>stats.commitnote.eu</code>. When you open the
+            website or the web app, your browser sends one request with:
+          </p>
+          <ul>
+            <li>
+              which page was opened (the website or the app, in a browser or
+              installed);
+            </li>
+            <li>
+              the address of the site that linked to us, without its query, if
+              there is one;
+            </li>
+            <li>
+              campaign tags from the link you followed (such as
+              <code>utm_source</code> or <code>ref</code>), if there are any;
+            </li>
+            <li>your screen width.</li>
+          </ul>
+          <p>
+            Nothing else from the page address is sent, and the request carries
+            no cookies. The Linux, iOS and Android apps send one similar request
+            when they start, with the platform name and the screen width.
+            According to GoatCounter's documentation, it does not store IP
+            addresses or the full browser identification. It uses them to work
+            out a country and a browser and system name, and to recognise a
+            repeat visit within eight hours, and it stores only daily or hourly
+            totals.
+          </p>
+          <p>
+            <strong>Cookies.</strong> Neither the website nor the apps set
+            cookies.
+          </p>
+
+          <h2>The app with GitHub or GitLab</h2>
+          <p>
+            If you keep your notes in a GitHub or GitLab repository, the app
+            talks directly from your device to GitHub
+            (<code>api.github.com</code>) or GitLab (<code>gitlab.com</code>)
+            using the access token you give it. commitnote runs no server in
+            between and never sees your notes, your token or your repository.
+          </p>
+          <p>
+            What GitHub or GitLab store is the encrypted notes, encrypted file
+            and folder names, and a commit for every save. Commit messages never
+            contain note names or contents. GitHub and GitLab handle that data
+            under their own privacy policies:
+            <a
+              href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement"
+              >GitHub</a
+            >, <a href="https://about.gitlab.com/privacy/">GitLab</a>.
+          </p>
+
+          <h2>The app with Native storage</h2>
+          <p>
+            With Native storage, your notes are saved to commitnote's storage
+            service at <code>api.commitnote.eu</code>. There is no account and
+            no email address: a notes repo is identified by a random notes repo
+            ID, and your passphrase opens it.
+          </p>
+          <p>
+            <strong>What the storage service stores</strong> for each notes
+            repo:
+          </p>
+          <ul>
+            <li>your notes and images, encrypted on your device;</li>
+            <li>encrypted file and folder names;</li>
+            <li>
+              the public parameters for deriving your keys from your passphrase
+              (settings, a salt and a key check). They do not reveal the
+              passphrase or the keys;
+            </li>
+            <li>
+              a hash of a token your device derives from your passphrase, used
+              to check that a request comes from someone who knows it. The
+              passphrase and the keys themselves are never sent;
+            </li>
+            <li>
+              the history of saves: when each save was stored, which encrypted
+              files it changed, and the kind of change (for example a note
+              created, renamed or shared);
+            </li>
+            <li>how much space the notes repo uses.</li>
+          </ul>
+          <p>
+            <strong>What the storage service can see.</strong> It cannot read
+            your notes, their names or your images. It can see the size of what
+            you store, how many files there are, when you save, and the kind of
+            each change.
+          </p>
+          <p>
+            <strong>Where it runs.</strong> The storage service runs on
+            Cloudflare. Notes repos and shares are stored in Cloudflare's EU
+            jurisdiction: according to
+            <a
+              href="https://developers.cloudflare.com/durable-objects/reference/data-location/"
+              >Cloudflare's documentation</a
+            >, that data is kept and processed only within the EU. Requests
+            reach Cloudflare's global network at a location near you, so the
+            part that receives and routes a request can run outside the EU.
+          </p>
+          <p>
+            <strong>IP addresses and logs.</strong> The storage service itself
+            does not store IP addresses and keeps no request logs. When a
+            request fails because of a fault on our side, the error message
+            (never the request's contents) is visible only to someone watching
+            the service live at that moment; it is not stored. Cloudflare, which
+            provides the infrastructure, receives your IP address and request
+            details when your device connects, as any network provider does. How
+            Cloudflare handles that data is described in
+            <a href="https://www.cloudflare.com/privacypolicy/"
+              >Cloudflare's privacy policy</a
+            >.
+          </p>
+          <p>
+            <strong>How long data is kept.</strong> Your notes repo stays until
+            you delete it:
+          </p>
+          <ul>
+            <li>
+              Deleting a note moves it to the trash; removing it from the trash
+              takes it out of your notes, but earlier versions remain in the
+              history.
+            </li>
+            <li>
+              When you change your passphrase, you can choose to remove the
+              history. That deletes earlier versions and anything your current
+              notes no longer use.
+            </li>
+            <li>
+              You can delete the whole notes repo yourself under Settings,
+              Delete all data. It asks for your passphrase, removes every note,
+              image and earlier version and every shared link you created, and
+              takes effect immediately. It cannot be undone and there is no
+              backup.
+            </li>
+          </ul>
+          <p>
+            There is no server-side backup or recovery. If you lose your notes
+            repo ID or your passphrase, nobody can open your notes, including
+            us. Exporting your notes from the app is the only backup.
+          </p>
+
+          <h2>Shares</h2>
+          <p>
+            You can share an encrypted copy of a note as a link, optionally
+            protected with a password.
+          </p>
+          <ul>
+            <li>
+              The secret that decrypts the share is part of the link, after the
+              <code>#</code>. Browsers do not send that part to any server, so
+              neither GitHub Pages nor the storage service receives it. Anyone
+              who has the full link (and the password, if you set one) can read
+              the shared copy.
+            </li>
+            <li>
+              With Native storage, the shared copy and its images are stored,
+              encrypted, by the storage service in the same EU jurisdiction. The
+              service does not record which notes repo a share came from.
+            </li>
+            <li>
+              With GitHub, a share is a secret gist in your GitHub account; with
+              GitLab, a public snippet in your GitLab account. Its contents are
+              encrypted either way.
+            </li>
+            <li>
+              A share stays until you remove it in the app, which deletes it.
+              Shares do not expire on their own.
+            </li>
+          </ul>
+
+          <h2>On your device</h2>
+          <p>
+            The apps keep some data on your device so they can start quickly and
+            work offline: encrypted copies of your notes, unsaved drafts
+            (encrypted), and your settings. If you tick "Remember me", the app
+            also keeps your access token and your keys: in the browser's storage
+            for the web app, and in the system's secure storage (Keychain,
+            Android Keystore, or the desktop's keyring) for the iOS, Android and
+            Linux apps. Your passphrase is never stored. Logging out removes the
+            remembered session.
+          </p>
+
+          <h2>What we never collect</h2>
+          <ul>
+            <li>No accounts and no email addresses.</li>
+            <li>No advertising and no tracking across sites.</li>
+            <li>We never sell or share data for marketing.</li>
+            <li>We cannot read your notes, their names or your images.</li>
+          </ul>
+
+          <h2>Deleting your data</h2>
+          <p>
+            With Native storage, you delete your data yourself under Settings,
+            Delete all data, as described above. We cannot delete a notes repo
+            on request: nothing ties a notes repo to a person, so we have no way
+            to check who owns it.
+          </p>
+          <p>
+            With GitHub or GitLab, your notes are in your own repository and we
+            hold nothing. To delete them, delete the repository at GitHub or
+            GitLab; shared links are gists or snippets in your own account.
+          </p>
+
+          <h2>Changes to this notice</h2>
+          <p>
+            If this notice changes, the updated version will be published on
+            this page with a new date.
+          </p>
+        </article>
+      </div>
+    </main>
+    <footer class="site-footer">
+      <div class="container">
+        <span class="wordmark" aria-hidden="true"
+          >commit<span class="wordmark-regular"
+            >n<span class="wordmark-tail wordmark-tail-1">o</span
+            ><span class="wordmark-tail wordmark-tail-2">t</span
+            ><span class="wordmark-tail wordmark-tail-3">e</span></span
+          ></span
+        >
+        <nav class="footer-links" aria-label="Project">
+          <a href="https://github.com/marcinjahn/commitnote"
+            >Source on GitHub</a
+          >
+          <a href="https://github.com/marcinjahn/commitnote/releases/latest"
+            >Latest release</a
+          >
+          <a href="https://github.com/marcinjahn/commitnote/blob/main/LICENSE"
+            >GPL-3.0-or-later</a
+          >
+          <a href="privacy.html">Privacy</a>
+        </nav>
+        <p class="footer-note">No accounts, no cookies.</p>
+      </div>
+    </footer>
+  </body>
+</html>

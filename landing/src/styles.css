@@ -731,6 +731,45 @@ h3 {
   margin-left: auto;
 }
 
+.prose {
+  max-width: 70ch;
+  padding-block: clamp(40px, 7vw, 96px);
+}
+
+.prose h1 {
+  font-size: var(--landing-font-size-display);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-tighter);
+  line-height: 1.1;
+}
+
+.prose h2 {
+  margin-top: var(--space-6);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: 1.25;
+}
+
+.prose p,
+.prose ul {
+  margin-top: var(--space-3);
+}
+
+.prose h1 + p {
+  margin-top: var(--space-4);
+  color: var(--color-text-muted);
+}
+
+.prose ul {
+  padding-left: var(--space-4);
+  list-style: disc;
+}
+
+.prose li + li {
+  margin-top: var(--space-2);
+}
+
 @media (max-width: 960px) {
   .features {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -1,5 +1,5 @@
 import { access, readdir, readFile, stat } from "node:fs/promises";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   FAKE_FORGE_BANNER,
@@ -210,6 +210,9 @@ async function findServiceWorkerProblems(
 }
 
 const LANDING_TEXT_BUDGET_BYTES = 45_056;
+const PRIVACY_TEXT_BUDGET_BYTES = 20_480;
+const PRIVACY_PAGE = "privacy.html";
+const LANDING_PAGES = ["index.html", PRIVACY_PAGE] as const;
 const LANDING_PNG_BUDGET_BYTES = 409_600;
 
 function toPosix(path: string): string {
@@ -226,13 +229,14 @@ async function findExactCspProblems(
   target: CspTarget,
   mode: string,
 ): Promise<string[]> {
+  const file = `${label}/${basename(htmlPath)}`;
   if (!(await exists(htmlPath))) {
-    return [`${label}/index.html is missing`];
+    return [`${file} is missing`];
   }
   const html = await readFile(htmlPath, "utf8");
   const policy = readCspMeta(html);
   if (policy === undefined) {
-    return [`${label}/index.html has no Content-Security-Policy meta tag`];
+    return [`${file} has no Content-Security-Policy meta tag`];
   }
   const expected = buildCsp(
     target,
@@ -242,7 +246,7 @@ async function findExactCspProblems(
   return policy === expected
     ? []
     : [
-        `${label}/index.html CSP does not match the expected ${target} policy\n    expected: ${expected}\n    actual:   ${policy}`,
+        `${file} CSP does not match the expected ${target} policy\n    expected: ${expected}\n    actual:   ${policy}`,
       ];
 }
 
@@ -252,17 +256,19 @@ async function findLandingProblems(
   mode: string,
 ): Promise<string[]> {
   const problems: string[] = [];
-  const htmlPath = join(siteDir, "index.html");
-  if (!(await exists(htmlPath))) {
-    problems.push(`${name}/index.html is missing`);
-  } else {
+  for (const page of LANDING_PAGES) {
+    const htmlPath = join(siteDir, page);
+    if (!(await exists(htmlPath))) {
+      problems.push(`${name}/${page} is missing`);
+      continue;
+    }
     const html = await readFile(htmlPath, "utf8");
     const cspTags = html.match(
       /<meta\s+http-equiv="Content-Security-Policy"[^>]*>/g,
     );
     if (cspTags === null || cspTags.length !== 1) {
       problems.push(
-        `${name}/index.html must contain exactly one Content-Security-Policy meta tag, found ${cspTags?.length ?? 0}`,
+        `${name}/${page} must contain exactly one Content-Security-Policy meta tag, found ${cspTags?.length ?? 0}`,
       );
     } else {
       problems.push(
@@ -270,7 +276,7 @@ async function findLandingProblems(
       );
     }
     if (linkHrefs(html, "manifest").length > 0) {
-      problems.push(`${name}/index.html has a rel="manifest" link`);
+      problems.push(`${name}/${page} has a rel="manifest" link`);
     }
   }
   if (!(await exists(join(siteDir, "social.png")))) {
@@ -288,16 +294,23 @@ async function findLandingProblems(
 async function findLandingBudgetProblems(
   siteDir: string,
   name: string,
-): Promise<{ readonly problems: string[]; readonly textBytes: number }> {
+): Promise<{
+  readonly problems: string[];
+  readonly textBytes: number;
+  readonly privacyBytes: number;
+}> {
   const problems: string[] = [];
   let textBytes = 0;
+  let privacyBytes = 0;
   for (const file of await collectFiles(siteDir)) {
     const rel = toPosix(relative(siteDir, file));
     if (rel.startsWith("app/")) {
       continue;
     }
     const { size } = await stat(file);
-    if (/\.(html|css|js)$/.test(rel)) {
+    if (rel === PRIVACY_PAGE) {
+      privacyBytes = size;
+    } else if (/\.(html|css|js)$/.test(rel)) {
       textBytes += size;
     } else if (rel.endsWith(".png") && size > LANDING_PNG_BUDGET_BYTES) {
       problems.push(
@@ -310,7 +323,12 @@ async function findLandingBudgetProblems(
       `landing html, css and js in ${name}/ total ${textBytes} bytes, over the ${LANDING_TEXT_BUDGET_BYTES} byte budget`,
     );
   }
-  return { problems, textBytes };
+  if (privacyBytes > PRIVACY_TEXT_BUDGET_BYTES) {
+    problems.push(
+      `${name}/${PRIVACY_PAGE} is ${privacyBytes} bytes, over the ${PRIVACY_TEXT_BUDGET_BYTES} byte budget`,
+    );
+  }
+  return { problems, textBytes, privacyBytes };
 }
 
 async function findEndpointProblems(
@@ -509,7 +527,7 @@ async function main(): Promise<void> {
   }
 
   console.log(
-    `Bundle check passed: production build never ships fake forge fixtures, no web build contains the native core, the production landing page and app send visits to the configured endpoint, and serves the landing page at the root and the app under app/ with a complete web app manifest and service worker (${serviceWorkers.join("; ")}); landing html, css and js total ${budget.textBytes} of ${LANDING_TEXT_BUDGET_BYTES} bytes.`,
+    `Bundle check passed: production build never ships fake forge fixtures, no web build contains the native core, the production landing page and app send visits to the configured endpoint, and serves the landing page at the root and the app under app/ with a complete web app manifest and service worker (${serviceWorkers.join("; ")}); landing html, css and js total ${budget.textBytes} of ${LANDING_TEXT_BUDGET_BYTES} bytes; the privacy page is ${budget.privacyBytes} of ${PRIVACY_TEXT_BUDGET_BYTES} bytes.`,
   );
 }
 
