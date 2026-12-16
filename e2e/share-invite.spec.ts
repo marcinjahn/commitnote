@@ -5,7 +5,7 @@ import { openRecipientViewer, shareInvite, shareNote } from "./helpers/sharing";
 
 const NOTE_TEXT = "Notes stay private even to the forge that hosts them.";
 const INVITE_TEXT =
-  "Shared with commitnote: end-to-end encrypted notes kept in your own GitHub or GitLab repository.";
+  "Shared with commitnote: end-to-end encrypted markdown notes that only you can read.";
 
 function noteHeading(viewer: Page, name = "Welcome"): Locator {
   return viewer.getByRole("heading", { name, level: 1 }).first();

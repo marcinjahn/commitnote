@@ -4,10 +4,10 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <name>commitnote</name>
-  <summary>Encrypted markdown notes in Git</summary>
+  <summary>Encrypted markdown notes</summary>
   <description>
-    <p>commitnote is a note-taking app for markdown notes. Notes are encrypted on your device before they leave it and are stored in a Git repository that you own, so nobody else can read them.</p>
-    <p>Every change is a commit, so earlier versions of a note can be browsed and restored, and the same notes repository works with the commitnote web app.</p>
+    <p>commitnote is a note-taking app for markdown notes. Notes are encrypted on your device before they leave it and are stored either in Native storage, commitnote's storage service, or in a Git repository that you own, so nobody else can read them.</p>
+    <p>Every saved change is kept, so earlier versions of a note can be browsed and restored, and the same notes work with the commitnote web app.</p>
     <p>Features:</p>
     <ul>
       <li>Markdown editing with a live preview, tables and images</li>

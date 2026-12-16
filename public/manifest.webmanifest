@@ -4,7 +4,7 @@
   "scope": "./",
   "name": "commitnote",
   "short_name": "commitnote",
-  "description": "Encrypted markdown notes, stored in a Git repository you own.",
+  "description": "Encrypted markdown notes that only you can read.",
   "lang": "en",
   "dir": "ltr",
   "categories": ["productivity"],

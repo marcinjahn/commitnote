@@ -66,7 +66,7 @@ describe("share invite texts", () => {
   it("keeps the exact invite texts", () => {
     expect(SHARE_INVITE_LABEL).toBe("About commitnote");
     expect(SHARE_INVITE_TEXT).toBe(
-      "Shared with commitnote: end-to-end encrypted notes kept in your own GitHub or GitLab repository.",
+      "Shared with commitnote: end-to-end encrypted markdown notes that only you can read.",
     );
     expect(SHARE_INVITE_LINK_LABEL).toBe("Try commitnote yourself");
     expect(SHARE_INVITE_DISMISS_LABEL).toBe("No thanks");

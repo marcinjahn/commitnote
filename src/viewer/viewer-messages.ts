@@ -9,7 +9,7 @@ export const UNLOCK_LABEL = "Unlock";
 export const UNLOCKING_LABEL = "Unlocking…";
 export const SHARE_INVITE_LABEL = "About commitnote";
 export const SHARE_INVITE_TEXT =
-  "Shared with commitnote: end-to-end encrypted notes kept in your own GitHub or GitLab repository.";
+  "Shared with commitnote: end-to-end encrypted markdown notes that only you can read.";
 export const SHARE_INVITE_LINK_LABEL = "Try commitnote yourself";
 export const SHARE_INVITE_DISMISS_LABEL = "No thanks";
 

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tagline">Encrypted markdown notes in your own git repository.</string>
+    <string name="tagline">Encrypted markdown notes that only you can read.</string>
 
     <string name="action_back">Back</string>
     <string name="action_cancel">Cancel</string>

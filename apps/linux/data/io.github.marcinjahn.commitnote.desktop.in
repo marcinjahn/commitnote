@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=@NAME@
-Comment=Encrypted markdown notes, stored in a Git repository you own
+Comment=Encrypted markdown notes that only you can read
 Exec=commitnote %U
 Icon=@APP_ID@
 Terminal=false
