@@ -2,8 +2,10 @@
 set -eu
 
 package=io.github.marcinjahn.commitnote
-# The startup screens are transient, so wait for a marker that only the login screen shows.
-login_marker='Access token'
+# The startup screens are transient, so wait for a marker that only the login screen shows: its title.
+# The form below it depends on which storage is preselected, the title does not. The whole text is
+# matched, so the startup screen's "Log in again" button does not count.
+login_marker='text="Log In"'
 startup_failure='Commitnote can.{1,10}t start'
 timeout_seconds=60
 poll_seconds=2

@@ -22,7 +22,7 @@ Run them from the repository root as `just android <recipe>`:
 - `release-check`: `release`, then fail if the artifacts are unsafe to ship (fake core, wrong
   package, debuggable, unexpected permissions or ABIs).
 - `release-smoke`: start the debug-signed release APK on the emulator the host's adb server sees and
-  wait for the login screen (needs `/dev/kvm`).
+  wait for the login screen, whichever storage it preselects (needs `/dev/kvm`).
 - `landing-screenshots [out-dir]`: capture the landing page screenshots of the showcase repository
   on the emulator the host's adb server sees (needs `/dev/kvm`). The "Android screenshots" workflow
   runs it and turns the captures into the landing images.
