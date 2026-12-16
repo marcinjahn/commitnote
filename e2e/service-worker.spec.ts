@@ -92,7 +92,7 @@ test("the service worker is scoped to the app path and leaves the landing page a
   await expect(
     page.getByRole("heading", {
       level: 1,
-      name: "Encrypted markdown notes in your own git repository.",
+      name: "Encrypted markdown notes that only you can read.",
     }),
   ).toBeVisible();
   expect(

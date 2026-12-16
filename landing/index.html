@@ -8,22 +8,22 @@
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0b0b" />
     <!--landing-boot-->
-    <title>commitnote · Encrypted markdown notes in your own git repository</title>
-    <meta name="description" content="Encrypted markdown notes in a GitHub or GitLab repository you own. Encrypted on your device, one commit per save, no backend." />
+    <title>commitnote · Encrypted markdown notes that only you can read</title>
+    <meta name="description" content="Encrypted markdown notes, kept in Native storage or in a GitHub or GitLab repository you own. Encrypted on your device, every saved version kept." />
     <link rel="canonical" href="https://commitnote.eu/" />
     <link rel="icon" type="image/svg+xml" href="../src/assets/favicon.svg" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="commitnote" />
-    <meta property="og:title" content="commitnote · Encrypted markdown notes in your own git repository" />
-    <meta property="og:description" content="Encrypted markdown notes in a GitHub or GitLab repository you own. Encrypted on your device, one commit per save, no backend." />
+    <meta property="og:title" content="commitnote · Encrypted markdown notes that only you can read" />
+    <meta property="og:description" content="Encrypted markdown notes, kept in Native storage or in a GitHub or GitLab repository you own. Encrypted on your device, every saved version kept." />
     <meta property="og:url" content="https://commitnote.eu/" />
     <meta property="og:image" content="https://commitnote.eu/social.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="The commitnote editor with a note open next to the notes tree" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="commitnote · Encrypted markdown notes in your own git repository" />
-    <meta name="twitter:description" content="Encrypted markdown notes in a GitHub or GitLab repository you own. Encrypted on your device, one commit per save, no backend." />
+    <meta name="twitter:title" content="commitnote · Encrypted markdown notes that only you can read" />
+    <meta name="twitter:description" content="Encrypted markdown notes, kept in Native storage or in a GitHub or GitLab repository you own. Encrypted on your device, every saved version kept." />
     <meta name="twitter:image" content="https://commitnote.eu/social.png" />
     <link rel="stylesheet" href="./src/styles.css" />
     <script type="module" src="./src/main.ts"></script>
@@ -43,8 +43,8 @@
       <section class="hero" aria-labelledby="hero-title">
         <div class="container">
           <div class="wordmark hero-wordmark" aria-hidden="true"><span class="wordmark-letter">c</span><span class="wordmark-letter">o</span><span class="wordmark-letter">m</span><span class="wordmark-letter">m</span><span class="wordmark-letter">i</span><span class="wordmark-letter">t</span><span class="wordmark-letter wordmark-regular">n</span><span class="wordmark-letter wordmark-regular wordmark-tail wordmark-tail-1">o</span><span class="wordmark-letter wordmark-regular wordmark-tail wordmark-tail-2">t</span><span class="wordmark-letter wordmark-regular wordmark-tail wordmark-tail-3">e</span><span class="wordmark-caret"></span></div>
-          <h1 id="hero-title">Encrypted markdown notes in your own git repository.</h1>
-          <p class="lede">Write in a fast live-preview editor. Every note is encrypted on your device and committed to a GitHub or GitLab repository you own. No backend, no sign-up.</p>
+          <h1 id="hero-title">Encrypted markdown notes that only you can read.</h1>
+          <p class="lede">Write in a fast live-preview editor. Every note is encrypted on your device, then saved to Native storage or to a GitHub or GitLab repository you own. No sign-up.</p>
           <div class="actions">
             <a class="button button-primary button-large" href="app/">Open app</a>
             <a class="button button-large" href="https://github.com/marcinjahn/commitnote/releases/latest/download/commitnote-x86_64.flatpak">Download for Linux</a>
@@ -61,7 +61,7 @@
         <div class="container">
           <div class="section-head">
             <h2 id="how-it-works-title">How it works</h2>
-            <p>Your notes go from the editor to your repository without passing through anyone else&rsquo;s server.</p>
+            <p>Your notes are encrypted before they leave the editor, and only your passphrase can open them.</p>
           </div>
           <ol class="steps" role="list">
             <li>
@@ -73,8 +73,8 @@
               <p>Your passphrase derives the keys in your browser. It is never stored or sent anywhere. Argon2id and AES-256-GCM.</p>
             </li>
             <li>
-              <h3>Committed to your repository</h3>
-              <p>Each save is one commit to your GitHub or GitLab repository, with encrypted contents and encrypted file names.</p>
+              <h3>Saved where you choose</h3>
+              <p>With Native storage, each save goes to commitnote&rsquo;s storage service. With GitHub or GitLab, each save is one commit to your repository. Contents and file names are encrypted either way.</p>
             </li>
           </ol>
           <div class="privacy">
@@ -98,7 +98,11 @@
               </div>
             </div>
             <ul class="privacy-list">
-              <li>No backend: your notes go only to GitHub or GitLab.</li>
+              <li>With GitHub or GitLab, your notes go only to your own repository.</li>
+              <li>With Native storage, they go to commitnote&rsquo;s storage service, which runs on Cloudflare and stores them in the EU.</li>
+              <li>The storage service keeps your encrypted notes and file names, a history of when you saved, the public parameters for deriving your keys, and a hash that checks your device knows the passphrase. It cannot read your notes.</li>
+              <li>With Native storage, Settings, Delete all data deletes your notes repo and every shared link you created. Deletion is immediate, cannot be undone and there is no backup.</li>
+              <li>With GitHub or GitLab, commitnote stores nothing on its side: you delete your notes by deleting the repository.</li>
               <li>Your passphrase never leaves your device and is never stored.</li>
               <li>Commit messages never contain note names or contents.</li>
             </ul>
@@ -110,7 +114,7 @@
         <div class="container">
           <div class="section-head">
             <h2 id="features-title">Features</h2>
-            <p>A focused notes app that keeps everything in a repository you control.</p>
+            <p>A focused notes app that keeps your notes encrypted wherever they are stored.</p>
           </div>
           <ul class="features">
             <li>
@@ -122,8 +126,8 @@
               <p>Argon2id and AES-256-GCM in your browser, with encrypted file and folder names.</p>
             </li>
             <li>
-              <h3>Your GitHub or GitLab repository</h3>
-              <p>One commit per save to a repository you own, with no backend in between.</p>
+              <h3>Native storage, GitHub or GitLab</h3>
+              <p>Keep notes in Native storage with just a passphrase, or in a GitHub or GitLab repository you own, one commit per save.</p>
             </li>
             <li>
               <h3>Sync across devices</h3>
@@ -139,7 +143,7 @@
             </li>
             <li>
               <h3>Images, encrypted too</h3>
-              <p>Paste or drop images into a note. They are compressed on your device and stored encrypted in your repository.</p>
+              <p>Paste or drop images into a note. They are compressed on your device and stored encrypted with your notes.</p>
             </li>
             <li>
               <h3>Installable, works offline</h3>
@@ -178,7 +182,7 @@
               <div class="platform-text">
                 <p class="platform-name">iOS</p>
                 <h3 id="platform-ios">On iPhone and iPad</h3>
-                <p>A native app with the same editor, encryption and repository. It is not on the App Store yet.</p>
+                <p>A native app with the same editor, encryption and notes. It is not on the App Store yet.</p>
               </div>
               <div class="platform-media platform-media-phone">
                 <div class="frame frame-shaped">
@@ -195,7 +199,7 @@
               <div class="platform-text">
                 <p class="platform-name">Android</p>
                 <h3 id="platform-android">On your Android phone</h3>
-                <p>A native app with the same editor, encryption and repository. It is not on Google Play: install the APK from GitHub releases.</p>
+                <p>A native app with the same editor, encryption and notes. It is not on Google Play: install the APK from GitHub releases.</p>
                 <a class="button" href="https://github.com/marcinjahn/commitnote/releases?q=android&amp;expanded=true">Download the APK</a>
               </div>
               <div class="platform-media platform-media-phone">
@@ -231,20 +235,16 @@
         <div class="container">
           <div class="section-head">
             <h2 id="what-you-need-title">What you need</h2>
-            <p>Three things to set up once. The app links straight to the forms for the last two.</p>
+            <p>Choose where your notes live when you first open the app.</p>
           </div>
           <ul class="needs">
             <li>
-              <h3>A GitHub or GitLab account</h3>
-              <p>Your notes live with a git host you already use.</p>
+              <h3>For Native storage: a passphrase</h3>
+              <p>The app creates a notes repo and shows its notes repo ID. No email address, no account. Keep the ID and the passphrase safe: neither can be recovered, and exporting your notes from the app is the only backup. You can also <a href="https://github.com/marcinjahn/commitnote#running-your-own-storage-service">run the storage service yourself</a>.</p>
             </li>
             <li>
-              <h3>An empty private repository</h3>
-              <p>One repository just for your notes. The app links to the form that creates it.</p>
-            </li>
-            <li>
-              <h3>An access token for it</h3>
-              <p>Fine-grained on GitHub, with the <code>api</code> scope on GitLab. The app links straight to a prefilled token form.</p>
+              <h3>For GitHub or GitLab: an account, a repository and a token</h3>
+              <p>One empty private repository for your notes and an access token for it: fine-grained on GitHub, with the <code>api</code> scope on GitLab. The app links straight to the forms that create both.</p>
             </li>
           </ul>
         </div>
@@ -252,7 +252,7 @@
 
       <section class="cta" aria-labelledby="cta-title">
         <div class="container">
-          <h2 id="cta-title">Your notes. Your repository.</h2>
+          <h2 id="cta-title">Your notes. Your keys.</h2>
           <p>Open the app in your browser, or download it for Linux, and start writing.</p>
           <div class="actions">
             <a class="button button-primary button-large" href="app/">Open app</a>
@@ -269,7 +269,7 @@
           <a href="https://github.com/marcinjahn/commitnote/releases/latest">Latest release</a>
           <a href="https://github.com/marcinjahn/commitnote/blob/main/LICENSE">GPL-3.0-or-later</a>
         </nav>
-        <p class="footer-note">No accounts, no cookies, no backend.</p>
+        <p class="footer-note">No accounts, no cookies.</p>
       </div>
     </footer>
   </body>

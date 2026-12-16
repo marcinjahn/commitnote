@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { test, expect, FAKE_ANALYTICS_ORIGIN } from "./fixtures";
 import { expectNoA11yViolations } from "./helpers/a11y";
 
-const HEADING = "Encrypted markdown notes in your own git repository.";
+const HEADING = "Encrypted markdown notes that only you can read.";
 const REPOSITORY = "https://github.com/marcinjahn/commitnote";
 const FLATPAK = `${REPOSITORY}/releases/latest/download/commitnote-x86_64.flatpak`;
 const LATEST_RELEASE = `${REPOSITORY}/releases/latest`;
