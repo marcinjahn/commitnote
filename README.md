@@ -8,7 +8,7 @@
   </picture>
 </h1>
 
-<p align="center">Encrypted markdown notes in a GitHub or GitLab repository you own.</p>
+<p align="center">Encrypted markdown notes that only you can read, in Native storage or in a GitHub or GitLab repository you own.</p>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="landing/screenshots/desktop-editor-dark@1x.png" />
@@ -17,16 +17,16 @@
 
 ## Why
 
-Most notes apps keep your notes on their own servers. commitnote keeps them in a git repository on
-your own GitHub or GitLab account, encrypted before they leave your device. It's a markdown editor
-with live preview, and there is no backend: your notes only ever go to GitHub or GitLab.
+Most notes apps can read the notes they keep for you. commitnote encrypts every note on your device
+before it's saved anywhere, and you choose where it goes: Native storage, commitnote's own storage
+service, which needs nothing but a passphrase, or a git repository on your own GitHub or GitLab
+account. It's a markdown editor with live preview.
 
 - Your passphrase derives the keys (Argon2id) and never leaves the device. Note contents are
   encrypted with AES-256-GCM, and file and folder names are encrypted too.
-- Every save is one commit. The commit message is fixed text plus a few trailers, so it never
-  contains a note's name or contents.
-- Since it's git, every version is kept: open an earlier one and restore it. Deleted notes go to a
-  trash first.
+- Every save is one commit. On GitHub and GitLab the commit message is fixed text plus a few
+  trailers, so it never contains a note's name or contents.
+- Every version is kept: open an earlier one and restore it. Deleted notes go to a trash first.
 - Edits from several devices are merged without losing text. If two edits change the same lines,
   you pick one version or edit the merged text.
 
@@ -127,7 +127,7 @@ Android asks, or install it from a computer with `adb install <file>`.
 
 The builds are debug-signed for now, so a newer one can't be installed over an older one. Uninstall
 the app first, which also removes its data on the phone, including the remembered session; your
-notes stay in the repository. Like the Flatpak, each release has a `SHA256SUMS` file and a build
+notes stay where you stored them. Like the Flatpak, each release has a `SHA256SUMS` file and a build
 provenance attestation:
 
 ```sh
@@ -137,21 +137,85 @@ gh attestation verify commitnote-android-arm64-v8a-debugsigned.apk --repo marcin
 
 ## First login
 
+The login screen offers Native storage, GitHub and GitLab.
+
+### Native storage
+
+Pick Native storage and choose a passphrase. The app creates a notes repo and shows its notes repo
+ID; to open your notes on another device, enter the ID and the passphrase there. There's no email
+address and no account, so the ID and the passphrase are all there is: keep both somewhere safe,
+such as a password manager. Settings shows the ID again, and so does the sidebar of the web app on
+wide screens.
+
+Your notes go to commitnote's storage service at api.commitnote.eu. It runs on Cloudflare Workers
+and Durable Objects; notes repos and shares are stored by Durable Objects restricted to the EU,
+while the Worker that routes each request runs at the Cloudflare location nearest to you. The
+service stores the encrypted contents and names of your notes and images, their saved versions, your
+encrypted share links, the public parameters that derive your keys from the passphrase (salt, key
+derivation settings and key check), and a hash of the token your device sends to prove it knows the
+passphrase. It never receives the passphrase or a key, so it can't read your notes. It keeps no
+request logs, but Cloudflare sees the IP address of each request.
+
+The service runs on Cloudflare's free plan and is set up so that it can't cost anything: when a
+limit is reached, requests are refused, not billed.
+
+- A notes repo holds up to 200 MB. Past that, saves are refused with "storage full".
+- One request is limited to 7 MiB, so a larger file is refused as too large. Images up to 5 MB work.
+- Everyone shares the free plan's daily allowance. When it runs out, the service refuses requests
+  until 00:00 UTC. The app shows "service limit reached" or, in a browser, usually a connection
+  error.
+
+There's no server-side recovery and no off-site backup, and a deleted notes repo can't be restored.
+Export your notes now and then (Settings, Export notes): the export is the only backup.
+
+To delete everything, open Settings and choose Delete all data. After you confirm with your
+passphrase, it deletes your notes repo and every shared link you created from it. Deletion is
+immediate, it can't be undone and there's no backup. Your other devices then show that the notes
+repo no longer exists and let you remove their copy.
+
+### GitHub or GitLab
+
 You need a private repository (empty, or holding only a README, LICENSE or .gitignore) and an
 access token for it. On GitHub that's a fine-grained token with "Contents: read and write", plus
 "Gists: read and write" if you want share links; the login screen has a link that opens GitHub's
 token form with those already filled in. On GitLab (gitlab.com only for now) it's a personal access
 token with the `api` scope. Paste the token, pick the repository, choose a passphrase, done.
 
+Your notes stay in your own repository, and commitnote stores nothing on its side. To delete them,
+delete the repository on GitHub or GitLab; Settings, Delete all data says where to find that. Shared
+links are secret gists on GitHub and snippets on GitLab, in your own account.
+
 A few things to know:
 
 - There's no passphrase recovery. Lose it and the notes are gone.
-- "Remember me" keeps the token and the derived keys (not the passphrase) in the browser profile, so
-  anyone with access to that profile can read your notes. The installed web app always remembers.
-- In a public repository the notes stay encrypted, but anyone can see how many files there are and
-  how big they are.
-- Removing an image from a note doesn't remove it from git history. Changing the passphrase with
-  "Also delete the old history" does.
+- "Remember me" keeps the derived keys (not the passphrase), plus the access token on GitHub or
+  GitLab, in the browser profile, so anyone with access to that profile can read your notes. The
+  installed web app always remembers.
+- On GitHub or GitLab, in a public repository the notes stay encrypted, but anyone can see how many
+  files there are and how big they are.
+- Removing an image from a note doesn't remove it from the saved history. Changing the passphrase
+  with "Also delete the old history" does.
+
+## Running your own storage service
+
+The apps use commitnote's storage service by default. You can run your own on your Cloudflare
+account (the Free plan is enough) and a domain that Cloudflare serves.
+[services/storage/README.md](services/storage/README.md) has the prerequisites, the configuration
+and how to check a deployment.
+
+1. In `services/storage/wrangler.toml`, set your API host in `routes` and your web app's origin in
+   `ALLOWED_ORIGINS`, and change the limits in `[vars]` if you like.
+2. Deploy with Wrangler from `services/storage/`: `npm ci`, `node_modules/.bin/wrangler login`,
+   `node_modules/.bin/wrangler deploy`. In a fork, you can instead add the secrets
+   `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` and let the "Storage service" workflow
+   (`.github/workflows/storage.yml`) deploy it.
+3. Build the web app against your service URL, for example
+   `VITE_STORAGE_SERVICE_URL=https://notes-api.example.com just build`, and host `dist/`. In a fork
+   published by the Pages workflow, set the repository variable `STORAGE_SERVICE_URL` instead.
+
+The released Linux, iOS and Android apps always use commitnote's storage service. A zone with
+Browser Integrity Check on may refuse unusual User-Agents; see
+[Checking a deployment](services/storage/README.md#checking-a-deployment).
 
 ## Development
 
@@ -166,15 +230,19 @@ just                # lists every recipe, including the linux, ios and android m
 
 The ones you'll use most:
 
-| Recipe                   | What it does                                                    |
-| ------------------------ | --------------------------------------------------------------- |
-| `just dev-fake`          | Dev server against in-memory fixture repos, no network          |
-| `just check`             | svelte-check and tsc                                            |
-| `just test`              | Vitest; `just test-related <files>` runs only the related tests |
-| `just test-e2e`          | Playwright against the test-mode build                          |
-| `just validate`          | `check`, `test`, `check-bundle` and `test-e2e` in turn          |
-| `just build`             | Production site in `dist/`: landing at `/`, app at `/app/`      |
-| `just build-native-core` | The core bundle the native apps run                             |
+| Recipe                      | What it does                                                    |
+| --------------------------- | --------------------------------------------------------------- |
+| `just dev-fake`             | Dev server against in-memory fixture repos, no network          |
+| `just check`                | svelte-check and tsc                                            |
+| `just test`                 | Vitest; `just test-related <files>` runs only the related tests |
+| `just test-e2e`             | Playwright against the test-mode build                          |
+| `just validate`             | `check`, `test`, `check-bundle` and `test-e2e` in turn          |
+| `just build`                | Production site in `dist/`: landing at `/`, app at `/app/`      |
+| `just build-native-core`    | The core bundle the native apps run                             |
+| `just test-native-contract` | The adapter contract suite against a local storage service      |
+
+The storage service has its own recipes (`just -f services/storage/justfile`); none of them needs a
+Cloudflare account. See [services/storage/README.md](services/storage/README.md).
 
 Recipe arguments go straight to the tool: `just test src/sync`, `just test-e2e e2e/login.spec.ts`.
 
@@ -208,7 +276,8 @@ Some things that will bite you otherwise:
 Playwright specs. `apps/linux/`, `apps/ios/` and `apps/android/` are the native apps. All three run
 the same TypeScript core (`src/native-core/`), in JavaScriptCore or V8, so they read and write
 exactly what the web app does; `apps/test-vectors/` holds the JSON vectors the TypeScript, Rust,
-Swift and Kotlin tests share.
+Swift and Kotlin tests share. `services/storage/` is the storage service behind Native storage, a
+Rust Cloudflare Worker with Durable Objects.
 
 ### Linux app
 
@@ -281,6 +350,11 @@ has the rest, including how releases are cut.
 
 Every push to `main` type-checks, runs the unit tests and the bundle check, then publishes `dist/` to
 GitHub Pages at [commitnote.eu](https://commitnote.eu).
+
+Pushes that change `services/storage/` also check the storage service and deploy it to
+`api.commitnote.eu` (`.github/workflows/storage.yml`). The web app offers Native storage when the
+repository variable `STORAGE_SERVICE_URL` holds the service URL: the Pages workflow passes it to the
+build as `VITE_STORAGE_SERVICE_URL`, and the native app builds receive it the same way.
 
 If a broken service worker ever ships, commit this as `public/sw.js`. The build ships it in place of
 the generated worker; it clears commitnote's caches and unregisters itself. Delete the file again to

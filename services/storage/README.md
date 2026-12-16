@@ -101,13 +101,15 @@ Zero cost is absolute: nothing billable is ever enabled.
   `limits`, placement or environments, on enabled logs or traces, and on `workers_dev` or
   `preview_urls`.
 - Persisted logs, invocation logs and traces are off.
-- When a free daily allowance runs out, Cloudflare refuses work until 00:00 UTC and clients show
-  "service limit reached". Nothing is billed.
+- When a free daily allowance runs out, Cloudflare refuses work until 00:00 UTC. Clients show
+  "service limit reached" when they can read the refusal; in a browser it usually appears as a
+  network error, because Cloudflare's refusal carries no CORS headers. Nothing is billed.
 
 ## Deployment
 
-The service is deployed only from GitHub Actions (`.github/workflows/storage.yml`). Do not deploy from
-a workstation.
+The official service is deployed only from GitHub Actions (`.github/workflows/storage.yml`). Do not
+deploy it from a workstation. To run your own service, see "Running your own storage service" in the
+[repository README](../../README.md#running-your-own-storage-service).
 
 - On every change under `services/storage/`, the workflow builds, checks and tests the service.
 - Its deploy job runs on `main` only when both secrets `CLOUDFLARE_API_TOKEN` and
@@ -126,8 +128,8 @@ they never fill a notes repo and never run the timing probe. One run of both on 
 plan uses and leaves behind the following.
 
 - Daily allowances used: about 950 Worker requests and 950 Durable Object requests (under 1 percent
-  of 100,000 each; the `http` target makes about 25 delete requests and the contract run up to about
-  70), about 6,400 rows written (under 7 percent of 100,000) and about 3,800 rows read (under 0.1
+  of 100,000 each; the `http` target makes about 25 delete requests and the contract run about
+  94), about 6,400 rows written (under 7 percent of 100,000) and about 3,800 rows read (under 0.1
   percent of 5,000,000).
 - Data left behind: both suites delete the notes repos they create. What remains is the shares the
   suites do not delete, about 25 per run and under 7 MB with the rest of a run's data. Their IDs are
@@ -192,7 +194,4 @@ The service has no restore operation, so it promises no server-side recovery. Cl
 point-in-time recovery for SQLite-backed Durable Objects over the last 30 days, but the service does
 not use it. A user's own export is their only backup. There is no off-site backup.
 
-Deleting a notes repo is immediate, and the service cannot restore a deleted notes repo. Cloudflare's
-documentation does not say whether deleting all of an object's storage also discards its
-point-in-time recovery data, so the platform's own recovery window (up to 30 days according to
-Cloudflare's documentation) may still apply.
+Deleting a notes repo is immediate and cannot be undone, and there is no backup to restore it from.
