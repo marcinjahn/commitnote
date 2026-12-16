@@ -67,6 +67,32 @@ test("the picker offers Native storage first and selects it", async ({
   await expect(page.getByLabel("Access token")).toHaveCount(0);
 });
 
+for (const { width, layout } of [
+  { width: 1280, layout: "share one row" },
+  { width: 320, layout: "stack full-width" },
+] as const) {
+  test(`at ${width} px wide the storage options ${layout} inside the login card`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("./");
+
+    const card = (await page.locator(".login-card").boundingBox())!;
+    const options = page.getByRole("group", { name: "Storage" }).locator("label");
+    await expect(options).toHaveCount(3);
+    const boxes = await Promise.all(
+      (await options.all()).map(async (option) => (await option.boundingBox())!),
+    );
+    for (const box of boxes) {
+      expect(box.x).toBeGreaterThanOrEqual(card.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width);
+      expect(Math.abs(box.width - boxes[0]!.width)).toBeLessThanOrEqual(1);
+    }
+    const rows = new Set(boxes.map((box) => Math.round(box.y))).size;
+    expect(rows).toBe(layout === "share one row" ? 1 : boxes.length);
+  });
+}
+
 test("a returning GitHub user finds GitHub selected", async ({ page }) => {
   await page.addInitScript(() =>
     localStorage.setItem("commitnote.provider", "github"),

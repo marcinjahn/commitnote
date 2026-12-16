@@ -23,6 +23,11 @@
 
   type Mode = "create" | "open";
 
+  const MODE_OPTIONS: readonly { readonly id: Mode; readonly label: string }[] = [
+    { id: "create", label: "Create a notes repo" },
+    { id: "open", label: "Open a notes repo" },
+  ];
+
   interface Props {
     wording: ProviderWording;
     /** Opens an existing notes repo first, as for someone who logged in here before. */
@@ -219,27 +224,23 @@
 {#if created === null}
   <fieldset class="provider-picker" disabled={busy}>
     <legend>Notes repo</legend>
-    <div class="provider-options">
-      <label class="provider-option">
-        <input
-          type="radio"
-          name="login-notes-repo-mode"
-          value="create"
-          checked={mode === "create"}
-          onchange={() => selectMode("create")}
-        />
-        <span>Create a notes repo</span>
-      </label>
-      <label class="provider-option">
-        <input
-          type="radio"
-          name="login-notes-repo-mode"
-          value="open"
-          checked={mode === "open"}
-          onchange={() => selectMode("open")}
-        />
-        <span>Open a notes repo</span>
-      </label>
+    <div
+      class="segmented"
+      style:--segment-count={MODE_OPTIONS.length}
+      style:--segment-min-width="9rem"
+    >
+      {#each MODE_OPTIONS as option (option.id)}
+        <label class="segment">
+          <input
+            type="radio"
+            name="login-notes-repo-mode"
+            value={option.id}
+            checked={mode === option.id}
+            onchange={() => selectMode(option.id)}
+          />
+          <span>{option.label}</span>
+        </label>
+      {/each}
     </div>
   </fieldset>
 {/if}

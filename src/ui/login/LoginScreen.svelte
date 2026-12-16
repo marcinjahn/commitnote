@@ -440,9 +440,9 @@
           disabled={listing || submitting || notesRepoIdLocked}
         >
           <legend>{providerPickerLabel(providers)}</legend>
-          <div class="provider-options">
+          <div class="segmented" style:--segment-count={providers.length}>
             {#each providers as option (option.id)}
-              <label class="provider-option">
+              <label class="segment">
                 <input
                   type="radio"
                   name="login-provider"
